@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.AnchorPane?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.text.Font?>
+
+<BorderPane fx:id="rootPane" prefHeight="600.0" prefWidth="900.0"
+            xmlns="http://javafx.com/javafx/21"
+            xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="medipharm.controllers.DashboardController">
+
+    <top>
+        <VBox alignment="CENTER" spacing="5" style="-fx-padding: 10;">
+            <Label text="MEDIPHARM" textFill="#0956fc">
+                <font><Font size="20"/></font>
+            </Label>
+            <Label fx:id="welcomeLabel" text="Welcome, User" textFill="#333333">
+                <font><Font size="14"/></font>
+            </Label>
+            <Label text="Total Drugs: 0" fx:id="totalDrugsLabel" textFill="#333333">
+                <font><Font size="13"/></font>
+            </Label>
+        </VBox>
+    </top>
+
+    <left>
+        <VBox prefWidth="150.0" spacing="10.0" style="-fx-background-color: #f2f2f2; -fx-padding: 10;">
+            <Label text="MENU" textFill="#b20578">
+                <font><Font name="Arial Black" size="14"/></font>
+            </Label>
+            <Button fx:id="OverviewButton" maxWidth="Infinity" text="Overview" onAction="#handleOverview"/>
+            <Button fx:id="dispenseButton" maxWidth="Infinity" text="Dispense" onAction="#handleDispense"/>
+            <Button fx:id="inventoryButton" maxWidth="Infinity" text="Inventory" onAction="#handleInventory"/>
+            <Button fx:id="reportsButton" maxWidth="Infinity" text="Reports" onAction="#handleReports"/>
+            <Button fx:id="userManagerButton" maxWidth="Infinity" text="User Manager" onAction="#handleUsers"/>
+            <Button fx:id="logOutButton" maxWidth="Infinity" text="Logout" onAction="#handleLogout"/>
+        </VBox>
+    </left>
+
+    <center>
+        <AnchorPane fx:id="centerPane" style="-fx-padding: 15;"/>
+    </center>
+
+    <bottom>
+        <Label text="AKRAM JOES TECHNOLOGIES" textFill="#d31717" prefHeight="20.0" alignment="CENTER">
+            <font><Font name="Bookman Old Style Italic" size="12"/></font>
+        </Label>
+    </bottom>
+
+</BorderPane>
