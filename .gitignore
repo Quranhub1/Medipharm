@@ -1,0 +1,19 @@
+# Java / IntelliJ
+*.class
+out/
+bin/
+target/
+.idea/
+*.iml
+
+# JavaFX / build output
+build/
+
+# Local database files
+*.db-journal
+*.db-wal
+*.db-shm
+
+# OS files
+.DS_Store
+Thumbs.db
