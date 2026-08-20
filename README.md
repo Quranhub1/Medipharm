@@ -1,27 +1,36 @@
 # Medipharm
 
-A desktop pharmacy management system for medicine inventory, dispensing, sales, reporting, user management, batch tracking, expiry monitoring, and FEFO/FIFO stock management. Built with Java, JavaFX, and SQLite.
+Desktop pharmacy management system built for Java 21 + JavaFX 21.0.2 + SQLite.
 
-## Current development baseline
+## Architecture
+- `medipharm.config` — application/database configuration
+- `medipharm.models` — domain models
+- `medipharm.database` — DAO/data-access layer; every operation owns and closes its connection
+- `medipharm.services` — business rules such as stock calculations and dispensing
+- `medipharm.controllers` — JavaFX controllers
+- `src/views` — FXML UI screens
+- `src/main/resources` is not required by the current IntelliJ layout; resources remain under `src/views` for compatibility with the existing project
+- `database/schema.sql` — reference schema
+- `data/Medipharm.db` — local runtime database, not committed
 
-This repository records the Medipharm state reached during the current development cycle before the next repair cycle.
+## Design decisions
+1. JavaFX FXML targets **JavaFX 21**, matching the installed runtime. The previous API 25 warning is removed.
+2. Dashboard navigation loads `Parent` into a `StackPane`; screens are no longer forced to be `AnchorPane`. This removes the `BorderPane/VBox cannot be cast to AnchorPane` failures.
+3. SQLite connections are opened per DAO operation with try-with-resources. A closed shared connection can therefore no longer poison later screens.
+4. Database schema initialization happens once at application startup.
+5. Maven is included so the project has a reproducible CLI build/run path.
 
-### Test environment
+## First login
+- Username: `admin`
+- Password: `admin123`
 
-- Java: JDK 21.0.10
-- JavaFX: 21.0.2
-- SQLite JDBC: 3.51.3.0
-- IntelliJ IDEA: 2025.3.4
-- Windows desktop environment
+Change authentication to password hashing before production deployment.
 
-### Known issues from the latest local test
+## CLI
+With Maven installed:
 
-1. `MedicineDAO.getAllMedicines()` can throw `java.sql.SQLException: database connection closed`.
-2. `DashboardController.loadScreen()` currently casts every loaded FXML root to `AnchorPane`; some screens are `BorderPane` or `VBox`, causing `ClassCastException`.
-3. `InventoryController.initialize()` reports `SearchButton` as null, indicating an FXML/controller `fx:id` mismatch or missing control.
-4. `Users.fxml` has a resource-location problem (`IllegalStateException: Location is not set`).
-5. Some FXML files were authored with JavaFX API 25 while the application runtime is JavaFX 21.0.2. Dashboard.fxml has been aligned to JavaFX 21 in this baseline.
+```text
+mvn clean javafx:run
+```
 
-## Development workflow
-
-This repository is intended to be the working source for the ongoing Medipharm repair. Changes will be made incrementally, tested through the local/CLI JavaFX runtime, and committed after verification.
+The next development phase is to rebuild each module from this clean baseline, then test from login -> dashboard -> inventory -> dispensing -> reports -> users, fixing each error at its source rather than patching symptoms.

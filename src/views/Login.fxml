@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="medipharm.controllers.LoginController" prefWidth="900" prefHeight="600">
+ <center><VBox alignment="CENTER" spacing="14" maxWidth="360"><Label text="MEDIPHARM" style="-fx-font-size:28px;-fx-font-weight:bold;"/><Label text="Pharmacy Management System"/><TextField fx:id="usernameField" promptText="Username"/><PasswordField fx:id="passwordField" promptText="Password"/><Button text="Login" maxWidth="Infinity" onAction="#handleLogin"/><Button text="Exit" maxWidth="Infinity" onAction="#handleExit"/><Label fx:id="statusLabel" textFill="#c62828" wrapText="true"/></VBox></center>
+</BorderPane>
