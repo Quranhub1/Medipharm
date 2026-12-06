@@ -14,7 +14,7 @@ import medipharm.services.AlertService.Settings;
 
 public class AlertsController implements UserAwareController {
     @FXML private TableView<AlertItem> alertsTable;
-    @FXML private TableColumn<AlertItem,String> severityColumn,typeColumn,medicineColumn,batchColumn,expiryColumn,stockColumn,statusColumn;
+    @FXML private TableColumn<AlertItem,String> severityColumn,typeColumn,medicineColumn,batchColumn,expiryColumn,stockColumn,messageColumn,statusColumn;
     @FXML private TextField warningDaysField,criticalDaysField,criticalStockField,refreshSecondsField;
     @FXML private CheckBox expiredEnabled,expiryEnabled,lowStockEnabled,outOfStockEnabled;
     @FXML private Button saveSettingsButton,acknowledgeButton;
@@ -37,6 +37,7 @@ public class AlertsController implements UserAwareController {
         batchColumn.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().batch()));
         expiryColumn.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().expiry() == null ? "—" : c.getValue().expiry()));
         stockColumn.setCellValueFactory(c -> new SimpleStringProperty(String.valueOf(c.getValue().stock())));
+        messageColumn.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().message()));
         statusColumn.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().status()));
         alertsTable.setPlaceholder(new Label("No active inventory alerts. Your stock is within the configured thresholds."));
         try {
