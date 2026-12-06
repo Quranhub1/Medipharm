@@ -1,3 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.control.*?><?import javafx.scene.layout.*?>
-<AnchorPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="medipharm.controllers.DispenseController"><VBox spacing="15" style="-fx-padding:25;"><Label text="Dispense Medicine" style="-fx-font-size:22px;-fx-font-weight:bold;"/><ComboBox fx:id="medicineBox" promptText="Select medicine"/><TextField fx:id="quantityField" promptText="Quantity"/><Button text="Dispense" onAction="#handleDispense"/><Label fx:id="statusLabel" wrapText="true"/></VBox></AnchorPane>
+<AnchorPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="medipharm.controllers.DispenseController">
+ <VBox spacing="15" style="-fx-padding:25;">
+  <Label text="Dispense Medicine" style="-fx-font-size:22px;-fx-font-weight:bold;"/>
+  <Label text="Medicine batch"/>
+  <ComboBox fx:id="medicineBox" promptText="Select an in-stock, unexpired medicine batch" maxWidth="Infinity"/>
+  <Label text="Patient (optional)"/>
+  <ComboBox fx:id="patientBox" promptText="Select a registered patient (optional)" maxWidth="Infinity"/>
+  <TextField fx:id="quantityField" promptText="Quantity to dispense"/>
+  <Button text="Dispense" onAction="#handleDispense"/>
+  <Label fx:id="statusLabel" wrapText="true"/>
+ </VBox>
+</AnchorPane>
