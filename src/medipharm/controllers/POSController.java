@@ -4,8 +4,9 @@ import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
-import javafx.scene.layout.VBox;
-import javafx.scene.text.Text;
+import javafx.concurrent.Worker;
+import javafx.scene.Node;
+import javafx.scene.web.WebView;
 import javafx.print.PrinterJob;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.SimpleObjectProperty;
@@ -49,5 +50,52 @@ public class POSController implements UserAwareController {
     @FXML private void handleCheckout(){try{if(user==null)throw new IllegalStateException("No authenticated cashier session.");double discount=parseMoney(discountField.getText(),"Discount"),paid=parseMoney(paidField.getText(),"Amount paid");SalesService.CheckoutResult result=SalesService.checkout(user,new ArrayList<>(cart),discount,paid,paymentMethodBox.getValue());String receipt=SalesService.receipt(result.saleId());cart.clear();loadMedicines();updateTotals();statusLabel.setText("Sale completed. Receipt "+result.receiptNo());showReceipt(receipt);}catch(Exception e){statusLabel.setText("Checkout failed: "+e.getMessage());}}
     private void updateTotals(){double subtotal=cart.stream().mapToDouble(SaleLine::getLineTotal).sum(),discount=0,paid=0;try{discount=discountField.getText().isBlank()?0:Double.parseDouble(discountField.getText());}catch(Exception ignored){}try{paid=paidField.getText().isBlank()?0:Double.parseDouble(paidField.getText());}catch(Exception ignored){}double total=Math.max(0,subtotal-discount);subtotalLabel.setText(String.format(Locale.ROOT,"%.2f",subtotal));totalLabel.setText(String.format(Locale.ROOT,"%.2f",total));changeLabel.setText(String.format(Locale.ROOT,"%.2f",Math.max(0,paid-total)));}
     private double parseMoney(String value,String field){try{double n=Double.parseDouble(value.trim());if(!Double.isFinite(n)||n<0)throw new NumberFormatException();return n;}catch(Exception e){throw new IllegalArgumentException(field+" must be a valid non-negative amount.");}}
-    private void showReceipt(String receipt){TextArea area=new TextArea(receipt);area.setEditable(false);area.setWrapText(false);area.setPrefColumnCount(42);area.setPrefRowCount(24);ButtonType print=new ButtonType("PRINT",ButtonBar.ButtonData.OTHER),close=new ButtonType("CLOSE",ButtonBar.ButtonData.CANCEL_CLOSE);Dialog<ButtonType> dialog=new Dialog<>();dialog.setTitle("Sales receipt");dialog.getDialogPane().getButtonTypes().addAll(print,close);dialog.getDialogPane().setContent(new VBox(area));dialog.showAndWait().ifPresent(choice->{if(choice==print){PrinterJob job=PrinterJob.createPrinterJob();if(job!=null&&job.showPrintDialog(area.getScene().getWindow())){if(job.printPage(new Text(receipt)))job.endJob();else job.cancelJob();}}});}
+    private void showReceipt(String receipt) {
+        WebView webView = new WebView();
+        webView.setPrefSize(720, 820);
+        webView.getEngine().loadContent(receipt, "text/html");
+
+        ButtonType print = new ButtonType("PRINT", ButtonBar.ButtonData.OTHER);
+        ButtonType close = new ButtonType("CLOSE", ButtonBar.ButtonData.CANCEL_CLOSE);
+
+        Dialog<ButtonType> dialog = new Dialog<>();
+        dialog.setTitle("MEDIPHARM - Pharmacy Sales Receipt");
+        dialog.getDialogPane().getButtonTypes().addAll(print, close);
+        dialog.getDialogPane().setContent(webView);
+        dialog.getDialogPane().setPrefSize(760, 900);
+
+        Node printButton = dialog.getDialogPane().lookupButton(print);
+        printButton.setDisable(true);
+        webView.getEngine().getLoadWorker().stateProperty().addListener(
+                (observable, oldState, newState) -> {
+                    if (newState == Worker.State.SUCCEEDED) {
+                        printButton.setDisable(false);
+                    } else if (newState == Worker.State.FAILED) {
+                        statusLabel.setText("Receipt preview could not be loaded.");
+                    }
+                }
+        );
+
+        dialog.showAndWait().ifPresent(choice -> {
+            if (choice == print) {
+                PrinterJob job = PrinterJob.createPrinterJob();
+                if (job == null) {
+                    statusLabel.setText("Could not initialize the printer.");
+                    return;
+                }
+                if (job.showPrintDialog(dialog.getDialogPane().getScene().getWindow())) {
+                    try {
+                        webView.getEngine().print(job);
+                        job.endJob();
+                        statusLabel.setText("Receipt sent to printer.");
+                    } catch (Exception e) {
+                        job.cancelJob();
+                        statusLabel.setText("Receipt printing failed: " + e.getMessage());
+                    }
+                } else {
+                    job.cancelJob();
+                }
+            }
+        });
+    }
 }
