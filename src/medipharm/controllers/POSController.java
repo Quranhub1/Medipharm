@@ -79,15 +79,11 @@ public class POSController implements UserAwareController {
         updateTotals();
         statusLabel.setText("Sale completed. Receipt " + result.receiptNo());
 
-        try {
-            String formattedReceipt = SalesService.receipt(result.saleId());
-            showReceipt(formattedReceipt, () -> openFormattedReceiptInBrowser(
-                    formattedReceipt, result, soldItems));
-        } catch (Exception e) {
-            statusLabel.setText("Sale completed (" + result.receiptNo()
-                    + "), but the designed receipt could not be generated: " + describeError(e));
-            showPlainReceipt(result, soldItems);
-        }
+        // Render directly from the immutable checkout snapshot. Do not perform a
+        // second database read to produce the customer's receipt after the sale commits.
+        String formattedReceipt = buildDesignedReceipt(result, soldItems);
+        showReceipt(formattedReceipt, () -> openFormattedReceiptInBrowser(
+                formattedReceipt, result, soldItems));
     }
 
     private String describeError(Throwable error) {
@@ -98,6 +94,88 @@ public class POSController implements UserAwareController {
         String message = root.getMessage();
         return root.getClass().getSimpleName()
                 + (message == null || message.isBlank() ? "" : ": " + message);
+    }
+
+    private String buildDesignedReceipt(SalesService.CheckoutResult result,
+                                          List<SaleLine> soldItems) {
+        StringBuilder rows = new StringBuilder();
+        for (SaleLine line : soldItems) {
+            rows.append("<tr><td><strong>").append(escapeReceiptHtml(line.getMedicineName()))
+                    .append("</strong><div class='muted'>")
+                    .append(escapeReceiptHtml(Objects.toString(line.getStrength(), "")))
+                    .append("</div><div class='muted'>Batch: ")
+                    .append(escapeReceiptHtml(Objects.toString(line.getBatch(), "")))
+                    .append("</div></td><td class='number'>").append(line.getQuantity())
+                    .append("</td><td class='number'>").append(money(line.getUnitPrice()))
+                    .append("</td><td class='number'>").append(money(line.getLineTotal()))
+                    .append("</td></tr>");
+        }
+        String logoMarkup = "";
+        try (var input = getClass().getResourceAsStream("/assets/medipharm-logo.png")) {
+            if (input != null) {
+                String encoded = java.util.Base64.getEncoder().encodeToString(input.readAllBytes());
+                logoMarkup = "<img class='logo' src='data:image/png;base64," + encoded
+                        + "' alt='MEDIPHARM logo'>";
+            }
+        } catch (Exception ignored) {
+            // The branded wordmark below remains visible if the optional image is unavailable.
+        }
+        String cashier = user == null ? "" : user.username;
+        String date = java.time.LocalDateTime.now()
+                .format(java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm:ss"));
+        return """
+                <!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">
+                <meta name="viewport" content="width=device-width, initial-scale=1">
+                <title>MEDIPHARM Receipt %s</title><style>
+                @page{size:A4;margin:14mm}*{box-sizing:border-box}
+                body{margin:0;padding:24px;background:#eef2f7;color:#172b4d;font-family:Arial,Helvetica,sans-serif}
+                .receipt{max-width:760px;margin:0 auto;padding:38px 42px;background:#fff;border:1px solid #e1e7ef;border-radius:12px}
+                .header{display:flex;align-items:center;gap:18px;padding-bottom:22px;border-bottom:3px solid #145da0}
+                .logo{width:94px;height:76px;object-fit:contain}.brand-mark{width:70px;height:70px;display:grid;place-items:center;border-radius:14px;background:#145da0;color:#fff;font-size:38px;font-weight:800}
+                h1{margin:0;color:#145da0;font-size:27px;letter-spacing:2px}.tagline{margin-top:6px;color:#64748b;font-size:11px;letter-spacing:1.7px}
+                .receipt-title{margin:25px 0 16px;text-align:center;font-size:16px;font-weight:800;letter-spacing:2px}
+                .meta{display:grid;grid-template-columns:1fr 1fr;gap:12px 24px;padding:16px;background:#f5f8fc;border-radius:8px;font-size:12px}
+                .meta span{color:#64748b}.meta strong{display:block;margin-top:4px;color:#172b4d;overflow-wrap:anywhere}
+                table{width:100%;margin-top:24px;border-collapse:collapse;font-size:12px}th{padding:12px 9px;background:#145da0;color:#fff;text-align:left}
+                td{padding:13px 9px;border-bottom:1px solid #e8edf3;vertical-align:top}.number{text-align:right;white-space:nowrap}
+                .muted{margin-top:3px;color:#718096;font-size:10px}.totals{width:310px;max-width:100%;margin:20px 0 0 auto;font-size:12px}
+                .total-row{display:flex;justify-content:space-between;gap:20px;padding:7px 0}
+                .grand-total{margin-top:6px;padding:13px 11px;background:#eaf2fb;color:#145da0;font-size:17px;font-weight:800;border-radius:6px}
+                .payment{margin-top:20px;padding-top:14px;border-top:1px dashed #cbd5e1;font-size:12px}
+                .footer{margin-top:30px;padding-top:17px;border-top:1px solid #e8edf3;text-align:center;color:#64748b;font-size:11px;line-height:1.8}
+                @media print{body{padding:0;background:#fff}.receipt{max-width:none;padding:0;border:0;border-radius:0}}
+                </style></head><body><main class="receipt"><header class="header">
+                %s<div><h1>MEDIPHARM</h1><div class="tagline">PHARMACY MANAGEMENT SYSTEM</div></div>
+                </header><div class="receipt-title">SALES RECEIPT</div><section class="meta">
+                <div><span>Receipt number</span><strong>%s</strong></div><div><span>Date and time</span><strong>%s</strong></div>
+                <div><span>Cashier</span><strong>%s</strong></div><div><span>Payment method</span><strong>%s</strong></div>
+                </section><table><thead><tr><th>Medicine / Description</th><th class="number">Qty</th>
+                <th class="number">Unit price</th><th class="number">Amount</th></tr></thead><tbody>%s</tbody></table>
+                <section class="totals"><div class="total-row"><span>Subtotal</span><strong>%s</strong></div>
+                <div class="total-row"><span>Discount</span><strong>%s</strong></div>
+                <div class="total-row grand-total"><span>TOTAL</span><strong>%s</strong></div></section>
+                <section class="payment"><div class="total-row"><span>Amount paid</span><strong>%s</strong></div>
+                <div class="total-row"><span>Change due</span><strong>%s</strong></div></section>
+                <footer class="footer"><strong>Thank you for choosing MEDIPHARM.</strong><br>
+                Please keep this receipt for your records.<br>Medicines should be used as directed by a qualified healthcare professional.</footer>
+                </main></body></html>
+                """.formatted(escapeReceiptHtml(result.receiptNo()),
+                logoMarkup.isBlank() ? "<div class='brand-mark'>M</div>" : logoMarkup,
+                escapeReceiptHtml(result.receiptNo()), escapeReceiptHtml(date),
+                escapeReceiptHtml(cashier), escapeReceiptHtml(Objects.toString(paymentMethodBox.getValue(), "")),
+                rows, money(result.subtotal()), money(result.discount()), money(result.total()),
+                money(result.paid()), money(result.change()));
+    }
+
+    private String money(double value) {
+        return String.format(Locale.ROOT, "%,.2f", value);
+    }
+
+    private String escapeReceiptHtml(String value) {
+        if (value == null) return "";
+        return value.replace("&", "&amp;").replace("<", "&lt;")
+                .replace(">", "&gt;").replace("\"", "&quot;")
+                .replace("'", "&#39;");
     }
 
     /**
