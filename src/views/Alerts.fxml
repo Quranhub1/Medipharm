@@ -69,7 +69,7 @@
      <HBox alignment="CENTER_RIGHT">
       <Button fx:id="saveSettingsButton" text="SAVE ALERT SETTINGS" onAction="#handleSaveSettings"/>
      </HBox>
-     <Label text="Low-stock and critical-stock thresholds are global unit counts. Expiry dates are evaluated per batch." wrapText="true" style="-fx-text-fill:#64748b;-fx-font-size:11px;"/>
+     <Label text="The global low-stock value is used for batches at the standard default (10); a medicine-specific low_stock_level overrides it. Expiry dates are evaluated per batch." wrapText="true" style="-fx-text-fill:#64748b;-fx-font-size:11px;"/>
     </VBox>
    </content>
   </TitledPane>
