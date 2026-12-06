@@ -100,10 +100,10 @@ public class POSController implements UserAwareController {
 
     private void showPlainReceipt(SalesService.CheckoutResult result, List<SaleLine> soldItems) {
         StringBuilder text = new StringBuilder();
-        text.append("MEDIPHARM - SALES RECEIPT\\n")
-                .append("Receipt: ").append(result.receiptNo()).append('\\n')
-                .append("Cashier: ").append(user == null ? "" : user.username).append('\\n')
-                .append("Date: ").append(java.time.LocalDateTime.now()).append("\\n\\n")
+        text.append("MEDIPHARM - SALES RECEIPT\n")
+                .append("Receipt: ").append(result.receiptNo()).append('\n')
+                .append("Cashier: ").append(user == null ? "" : user.username).append('\n')
+                .append("Date: ").append(java.time.LocalDateTime.now()).append("\n\n")
                 .append(String.format(Locale.ROOT, "%-28s %5s %12s %12s%n",
                         "MEDICINE", "QTY", "PRICE", "TOTAL"));
         for (SaleLine line : soldItems) {
@@ -112,13 +112,13 @@ public class POSController implements UserAwareController {
             text.append(String.format(Locale.ROOT, "%-28s %5d %12.2f %12.2f%n",
                     name, line.getQuantity(), line.getUnitPrice(), line.getLineTotal()));
         }
-        text.append("\\nSubtotal: ").append(String.format(Locale.ROOT, "%.2f", result.subtotal()))
-                .append("\\nDiscount: ").append(String.format(Locale.ROOT, "%.2f", result.discount()))
-                .append("\\nTOTAL: ").append(String.format(Locale.ROOT, "%.2f", result.total()))
-                .append("\\nPaid: ").append(String.format(Locale.ROOT, "%.2f", result.paid()))
-                .append("\\nChange: ").append(String.format(Locale.ROOT, "%.2f", result.change()))
-                .append("\\nPayment: ").append(paymentMethodBox.getValue())
-                .append("\\n\\nThank you for choosing MEDIPHARM.");
+        text.append("\nSubtotal: ").append(String.format(Locale.ROOT, "%.2f", result.subtotal()))
+                .append("\nDiscount: ").append(String.format(Locale.ROOT, "%.2f", result.discount()))
+                .append("\nTOTAL: ").append(String.format(Locale.ROOT, "%.2f", result.total()))
+                .append("\nPaid: ").append(String.format(Locale.ROOT, "%.2f", result.paid()))
+                .append("\nChange: ").append(String.format(Locale.ROOT, "%.2f", result.change()))
+                .append("\nPayment: ").append(paymentMethodBox.getValue())
+                .append("\n\nThank you for choosing MEDIPHARM.");
 
         TextArea area = new TextArea(text.toString());
         area.setEditable(false);
