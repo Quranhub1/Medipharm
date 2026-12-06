@@ -126,7 +126,7 @@ public final class SalesService {
                     td { padding: 12px 8px; border-bottom: 1px solid #e8edf3; vertical-align: top; }
                     .number { text-align: right; white-space: nowrap; }
                     .muted { margin-top: 3px; color: #718096; font-size: 10px; }
-                    .totals { width: 290px; max-width: 100%; margin: 18px 0 0 auto; font-size: 12px; }
+                    .totals { width: 290px; max-width: 100%%; margin: 18px 0 0 auto; font-size: 12px; }
                     .total-row { display: flex; justify-content: space-between; gap: 20px; padding: 6px 0; }
                     .grand-total { margin-top: 5px; padding: 12px 10px; background: #eaf2fb; color: #145da0; font-size: 16px; font-weight: 800; border-radius: 6px; }
                     .payment { margin-top: 18px; padding-top: 13px; border-top: 1px dashed #cbd5e1; font-size: 12px; }
