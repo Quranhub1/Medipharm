@@ -26,8 +26,9 @@ public class DashboardController {
     public void setUser(User user){currentUser=user;if(welcomeLabel!=null)welcomeLabel.setText("Welcome, "+user.username+" ("+user.role+")");if(user.mustChangePassword)loadChangePasswordScreen();else loadScreen("Overview.fxml");}
     @FXML private void handleOverview(){loadScreen("Overview.fxml");}
     @FXML private void handlePOS(){loadScreen("POS.fxml");}
-    @FXML private void handleDispense(){if(!hasRole("ADMIN","PHARMACIST")){deny();return;}loadScreen("Dispense.fxml");}
     @FXML private void handleInventory(){loadScreen("Inventory.fxml");}
+    @FXML private void handleAlerts(){loadScreen("Alerts.fxml");}
+    @FXML private void handleDispense(){if(!hasRole("ADMIN","PHARMACIST")){deny();return;}loadScreen("Dispense.fxml");}
     @FXML private void handlePurchases(){if(!hasRole("ADMIN","PHARMACIST")){deny();return;}loadScreen("Purchases.fxml");}
     @FXML private void handlePatients(){loadScreen("Patients.fxml");}
     @FXML private void handleReports(){loadScreen("Reports.fxml");}
