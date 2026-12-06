@@ -70,7 +70,6 @@ def main() -> int:
         )
     ).decode("ascii")
 
-    # Clear references as soon as the derived key has been produced.
     first_password = ""
     confirmation = ""
 
@@ -78,9 +77,10 @@ def main() -> int:
     statements = [
         "BEGIN IMMEDIATE;",
         "UPDATE users",
-        "SET password = '[managed]',",
-        f"    password_hash = '{password_hash}',",
-        f"    password_salt = '{salt}'" + ("," if has_first_login_flag else ""),
+        "SET password_hash =",
+        f"    '{password_hash}',",
+        "    password_salt =",
+        f"    '{salt}'" + ("," if has_first_login_flag else ""),
     ]
     if has_first_login_flag:
         statements.append("    must_change_password = 0")
