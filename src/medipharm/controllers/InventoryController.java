@@ -6,34 +6,55 @@ import javafx.scene.control.*;
 import medipharm.database.MedicineDAO;
 import medipharm.models.Medicine;
 import medipharm.models.User;
-
 import java.time.LocalDate;
-import java.util.Locale;
 
 public class InventoryController implements UserAwareController {
     private static final String[] DOSAGE_FORMS = {
-        "Tablet", "Capsule", "Caplet", "Chewable tablet", "Dispersible tablet",
-        "Effervescent tablet", "Orodispersible tablet", "Sublingual tablet",
-        "Buccal tablet", "Modified-release tablet", "Enteric-coated tablet",
-        "Powder", "Granules", "Oral solution", "Syrup", "Suspension",
-        "Emulsion", "Oral drops", "Oral gel", "Lozenge", "Pastille",
-        "Mouthwash", "Gargle", "Mouth spray", "Injection", "Infusion",
-        "Eye drops", "Eye ointment", "Eye gel", "Ear drops", "Nasal drops",
-        "Nasal spray", "Inhaler", "Metered-dose inhaler", "Dry-powder inhaler",
-        "Nebuliser solution", "Cream", "Ointment", "Gel", "Lotion", "Paste",
-        "Topical solution", "Topical spray", "Foam", "Transdermal patch",
-        "Suppository", "Pessary", "Enema", "Medicated shampoo", "Medicated soap",
-        "Oral rehydration salts"
+        "Tablet","Capsule","Caplet","Chewable tablet","Dispersible tablet",
+        "Effervescent tablet","Orodispersible tablet","Sublingual tablet","Buccal tablet",
+        "Modified-release tablet","Enteric-coated tablet","Powder","Granules",
+        "Oral solution","Syrup","Suspension","Emulsion","Oral drops","Oral gel",
+        "Lozenge","Pastille","Mouthwash","Gargle","Mouth spray","Injection","Infusion",
+        "Eye drops","Eye ointment","Eye gel","Ear drops","Nasal drops","Nasal spray",
+        "Inhaler","Metered-dose inhaler","Dry-powder inhaler","Nebuliser solution",
+        "Cream","Ointment","Gel","Lotion","Paste","Topical solution","Topical spray",
+        "Foam","Transdermal patch","Suppository","Pessary","Enema","Medicated shampoo",
+        "Medicated soap","Oral rehydration salts"
     };
 
+    // Broad therapeutic classes for routine community and hospital pharmacy stock classification.
     private static final String[] MEDICINE_CATEGORIES = {
-        "Analgesics & antipyretics", "Antibiotics", "Antimalarials", "Antifungals",
-        "Antivirals", "Anthelmintics", "Antihistamines & allergy", "Respiratory",
-        "Gastrointestinal", "Cardiovascular", "Antihypertensives", "Antidiabetics",
-        "Dermatological", "Ophthalmic", "Ear, nose & throat", "Vitamins & minerals",
-        "Reproductive & maternal health", "Hormonal medicines", "Mental health & CNS",
-        "Musculoskeletal", "Antiseptics & disinfectants", "First aid",
-        "Oral health", "Medical devices & supplies", "Other"
+        "Analgesics (pain relief)","Antipyretics (fever)","NSAIDs & anti-inflammatory medicines",
+        "Opioid analgesics","Local anaesthetics","General anaesthetics","Antibiotics",
+        "Antimalarials","Antifungals","Antivirals","Antiretrovirals (HIV)",
+        "Antituberculosis medicines","Antileprosy medicines","Anthelmintics (deworming)",
+        "Antiprotozoals","Antiseptics & disinfectants","Antihistamines","Allergy & anaphylaxis",
+        "Cough, cold & flu preparations","Decongestants","Bronchodilators",
+        "Asthma & COPD medicines","Corticosteroids","Gastrointestinal medicines",
+        "Antacids","Anti-ulcer & acid-reducing medicines","Antiemetics (nausea & vomiting)",
+        "Antidiarrhoeals","Laxatives & constipation","Antispasmodics",
+        "Oral rehydration & electrolyte preparations","Cardiovascular medicines",
+        "Antihypertensives (blood pressure)","Antianginals","Antiarrhythmics",
+        "Heart failure medicines","Anticoagulants","Antiplatelets","Thrombolytics",
+        "Lipid-lowering medicines","Diuretics","Antidiabetic medicines",
+        "Insulins & glucose-lowering medicines","Thyroid medicines",
+        "Other endocrine & hormonal medicines","Contraceptives & family planning",
+        "Fertility medicines","Obstetric & maternal health medicines",
+        "Gynaecological medicines","Urological medicines","Renal medicines",
+        "Vitamins","Minerals & nutritional supplements","Iron & haematinics",
+        "Blood products & haemostatic agents","Anticancer medicines",
+        "Immunosuppressants","Immunomodulators & biologics","Vaccines",
+        "Antiallergic & immunological products","Antiepileptics (seizures)",
+        "Antidepressants","Antipsychotics","Anxiolytics & sedatives",
+        "Medicines for Parkinson's disease","Dementia medicines",
+        "Other neurological medicines","Muscle relaxants","Rheumatology medicines",
+        "Gout medicines","Bone & osteoporosis medicines","Dermatological medicines",
+        "Wound care & dressings","Scabies & lice treatments","Ophthalmic medicines (eye)",
+        "Otic medicines (ear)","Nasal & sinus medicines","Dental & oral health medicines",
+        "Smoking cessation medicines","Antidotes & poisoning treatment",
+        "Emergency & resuscitation medicines","Diagnostic agents & contrast media",
+        "Medical gases","Medical devices & consumables","Skin care & emollients",
+        "Herbal & traditional medicines","Other / unclassified"
     };
 
     @FXML private TableView<Medicine> medicineTable;
@@ -55,7 +76,7 @@ public class InventoryController implements UserAwareController {
         dosageFormCombo.setItems(FXCollections.observableArrayList(DOSAGE_FORMS));
         categoryCombo.setItems(FXCollections.observableArrayList(MEDICINE_CATEGORIES));
         dosageFormCombo.setVisibleRowCount(14);
-        categoryCombo.setVisibleRowCount(12);
+        categoryCombo.setVisibleRowCount(16);
         nameColumn.setCellValueFactory(c->new javafx.beans.property.SimpleStringProperty(c.getValue().getName()));
         batchColumn.setCellValueFactory(c->new javafx.beans.property.SimpleStringProperty(c.getValue().getBatch()));
         expiryColumn.setCellValueFactory(c->new javafx.beans.property.SimpleStringProperty(c.getValue().getExpiry()));
