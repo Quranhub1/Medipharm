@@ -3,6 +3,8 @@ package medipharm.database;
 import medipharm.config.Database;
 import medipharm.models.Medicine;
 import java.sql.*;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.*;
 
 public final class MedicineDAO {
@@ -11,13 +13,25 @@ public final class MedicineDAO {
     private static final String FEFO=" ORDER BY name,CASE WHEN expiry IS NULL OR expiry='' THEN 1 ELSE 0 END,date(expiry),batch";
     public static List<Medicine> getAllMedicines()throws SQLException{return query(SELECT+FEFO,null);}
     public static List<Medicine> searchMedicine(String term)throws SQLException{String q="%"+(term==null?"":term.trim())+"%";return query(SELECT+" WHERE name LIKE ? OR strength LIKE ? OR batch LIKE ? OR barcode LIKE ?"+FEFO,p->{for(int i=1;i<=4;i++)p.setString(i,q);});}
-    public static void add(Medicine m)throws SQLException{validate(m);String sql="INSERT INTO medicines(name,strength,price,stock,voucher,batch,expiry,entry_date,barcode,category,cost_price,dosage_form) VALUES(?,?,?,?,?,?,?,COALESCE(?,CURRENT_DATE),?,?,?,?)";try(Connection c=Database.getConnection();PreparedStatement p=c.prepareStatement(sql)){p.setString(1,m.getName().trim());p.setString(2,m.getStrength());p.setDouble(3,m.getPrice());p.setInt(4,m.getStock());p.setString(5,m.getVoucher());p.setString(6,m.getBatch());p.setString(7,m.getExpiry());p.setString(8,m.getEntryDate());p.setString(9,m.getBarcode());p.setString(10,m.getCategory());p.setDouble(11,m.getCostPrice());p.setString(12,m.getDosageForm());p.executeUpdate();}}
-    public static void update(Medicine m)throws SQLException{validate(m);String sql="UPDATE medicines SET name=?,strength=?,price=?,stock=?,voucher=?,batch=?,expiry=?,barcode=?,category=?,cost_price=?,dosage_form=? WHERE id=?";try(Connection c=Database.getConnection();PreparedStatement p=c.prepareStatement(sql)){p.setString(1,m.getName().trim());p.setString(2,m.getStrength());p.setDouble(3,m.getPrice());p.setInt(4,m.getStock());p.setString(5,m.getVoucher());p.setString(6,m.getBatch());p.setString(7,m.getExpiry());p.setString(8,m.getBarcode());p.setString(9,m.getCategory());p.setDouble(10,m.getCostPrice());p.setString(11,m.getDosageForm());p.setInt(12,m.getId());if(p.executeUpdate()!=1)throw new SQLException("Medicine not found");}}
+    public static void add(Medicine m)throws SQLException{validate(m);String sql="INSERT INTO medicines(name,strength,price,stock,voucher,batch,expiry,entry_date,barcode,category,cost_price,dosage_form) VALUES(?,?,?,?,?,?,?,COALESCE(?,CURRENT_DATE),?,?,?,?)";try(Connection c=Database.getConnection();PreparedStatement p=c.prepareStatement(sql)){p.setString(1,optionalName(m.getName()));p.setString(2,blank(m.getStrength()));p.setDouble(3,m.getPrice());p.setInt(4,m.getStock());p.setString(5,blank(m.getVoucher()));p.setString(6,m.getBatch().trim());p.setString(7,m.getExpiry());p.setString(8,m.getEntryDate());p.setString(9,blank(m.getBarcode()));p.setString(10,blank(m.getCategory()));p.setDouble(11,m.getCostPrice());p.setString(12,m.getDosageForm().trim());p.executeUpdate();}}
+    public static void update(Medicine m)throws SQLException{validate(m);String sql="UPDATE medicines SET name=?,strength=?,price=?,stock=?,voucher=?,batch=?,expiry=?,barcode=?,category=?,cost_price=?,dosage_form=? WHERE id=?";try(Connection c=Database.getConnection();PreparedStatement p=c.prepareStatement(sql)){p.setString(1,optionalName(m.getName()));p.setString(2,blank(m.getStrength()));p.setDouble(3,m.getPrice());p.setInt(4,m.getStock());p.setString(5,blank(m.getVoucher()));p.setString(6,m.getBatch().trim());p.setString(7,m.getExpiry());p.setString(8,blank(m.getBarcode()));p.setString(9,blank(m.getCategory()));p.setDouble(10,m.getCostPrice());p.setString(11,m.getDosageForm().trim());p.setInt(12,m.getId());if(p.executeUpdate()!=1)throw new SQLException("Medicine not found");}}
     public static void delete(int id)throws SQLException{try(Connection c=Database.getConnection();PreparedStatement p=c.prepareStatement("DELETE FROM medicines WHERE id=?")){p.setInt(1,id);if(p.executeUpdate()!=1)throw new SQLException("Medicine not found");}}
     public static void updateStock(int id,int delta)throws SQLException{try(Connection c=Database.getConnection();PreparedStatement p=c.prepareStatement("UPDATE medicines SET stock=stock+? WHERE id=? AND stock+?>=0")){p.setInt(1,delta);p.setInt(2,id);p.setInt(3,delta);if(p.executeUpdate()!=1)throw new SQLException("Medicine not found or insufficient stock");}}
     public static List<Medicine> lowStock()throws SQLException{return query(SELECT+" WHERE stock<=low_stock_level"+FEFO,null);}
     public static List<Medicine> expiringWithin(int days)throws SQLException{if(days<0)throw new IllegalArgumentException("Days cannot be negative");return query(SELECT+" WHERE expiry IS NOT NULL AND date(expiry)<=date('now','+'||?||' days')"+FEFO,p->p.setInt(1,days));}
     private interface Binder{void bind(PreparedStatement p)throws SQLException;}
     private static List<Medicine> query(String sql,Binder binder)throws SQLException{List<Medicine> list=new ArrayList<>();try(Connection c=Database.getConnection();PreparedStatement p=c.prepareStatement(sql)){if(binder!=null)binder.bind(p);try(ResultSet r=p.executeQuery()){while(r.next())list.add(new Medicine(r.getInt("id"),r.getString("name"),r.getString("strength"),r.getDouble("price"),r.getInt("stock"),r.getString("voucher"),r.getString("batch"),r.getString("expiry"),r.getString("entry_date"),r.getString("barcode"),r.getString("category"),r.getDouble("cost_price"),r.getString("dosage_form")));}}return list;}
-    private static void validate(Medicine m){if(m==null||m.getName()==null||m.getName().isBlank())throw new IllegalArgumentException("Medicine name is required");if(m.getPrice()<0||m.getCostPrice()<0||m.getStock()<0)throw new IllegalArgumentException("Prices and stock cannot be negative");}
+    private static void validate(Medicine m){
+        if(m==null)throw new IllegalArgumentException("Medicine details are required.");
+        if(!Double.isFinite(m.getPrice())||m.getPrice()<=0)throw new IllegalArgumentException("Selling price must be greater than zero.");
+        if(!Double.isFinite(m.getCostPrice())||m.getCostPrice()<=0)throw new IllegalArgumentException("Buying price must be greater than zero.");
+        if(m.getStock()<=0)throw new IllegalArgumentException("Stock amount must be a whole number greater than zero.");
+        if(blank(m.getBatch())==null)throw new IllegalArgumentException("Batch number is required.");
+        if(blank(m.getDosageForm())==null)throw new IllegalArgumentException("Dosage form is required.");
+        if(blank(m.getExpiry())==null)throw new IllegalArgumentException("Expiry date is required.");
+        try{LocalDate expiry=LocalDate.parse(m.getExpiry().trim());if(expiry.isBefore(LocalDate.now()))throw new IllegalArgumentException("Expiry date cannot be in the past.");}
+        catch(DateTimeParseException e){throw new IllegalArgumentException("Expiry date must use a valid YYYY-MM-DD date.");}
+    }
+    private static String optionalName(String value){return blank(value)==null?"Unspecified medicine":value.trim();}
+    private static String blank(String value){return value==null||value.isBlank()?null:value.trim();}
 }

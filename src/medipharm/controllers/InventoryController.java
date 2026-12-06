@@ -6,26 +6,63 @@ import javafx.scene.control.*;
 import medipharm.database.MedicineDAO;
 import medipharm.models.Medicine;
 import medipharm.models.User;
+import java.time.LocalDate;
 
 public class InventoryController implements UserAwareController {
     private static final String[] DOSAGE_FORMS = {
-        "Tablet", "Capsule", "Caplet", "Chewable tablet", "Dispersible tablet",
-        "Effervescent tablet", "Orodispersible tablet", "Sublingual tablet",
-        "Buccal tablet", "Modified-release tablet", "Powder", "Granules",
-        "Oral solution", "Syrup", "Suspension", "Emulsion", "Oral drops",
-        "Lozenge", "Pastille", "Mouthwash", "Injection", "Infusion",
-        "Eye drops", "Eye ointment", "Ear drops", "Nasal drops", "Nasal spray",
-        "Inhaler", "Nebuliser solution", "Cream", "Ointment", "Gel", "Lotion",
-        "Paste", "Topical solution", "Topical spray", "Foam",
-        "Transdermal patch", "Suppository", "Pessary", "Enema",
-        "Medicated shampoo"
+        "Tablet","Capsule","Caplet","Chewable tablet","Dispersible tablet",
+        "Effervescent tablet","Orodispersible tablet","Sublingual tablet","Buccal tablet",
+        "Modified-release tablet","Enteric-coated tablet","Powder","Granules",
+        "Oral solution","Syrup","Suspension","Emulsion","Oral drops","Oral gel",
+        "Lozenge","Pastille","Mouthwash","Gargle","Mouth spray","Injection","Infusion",
+        "Eye drops","Eye ointment","Eye gel","Ear drops","Nasal drops","Nasal spray",
+        "Inhaler","Metered-dose inhaler","Dry-powder inhaler","Nebuliser solution",
+        "Cream","Ointment","Gel","Lotion","Paste","Topical solution","Topical spray",
+        "Foam","Transdermal patch","Suppository","Pessary","Enema","Medicated shampoo",
+        "Medicated soap","Oral rehydration salts"
+    };
+
+    // Broad therapeutic classes for routine community and hospital pharmacy stock classification.
+    private static final String[] MEDICINE_CATEGORIES = {
+        "Analgesics (pain relief)","Antipyretics (fever)","NSAIDs & anti-inflammatory medicines",
+        "Opioid analgesics","Local anaesthetics","General anaesthetics","Antibiotics",
+        "Antimalarials","Antifungals","Antivirals","Antiretrovirals (HIV)",
+        "Antituberculosis medicines","Antileprosy medicines","Anthelmintics (deworming)",
+        "Antiprotozoals","Antiseptics & disinfectants","Antihistamines","Allergy & anaphylaxis",
+        "Cough, cold & flu preparations","Decongestants","Bronchodilators",
+        "Asthma & COPD medicines","Corticosteroids","Gastrointestinal medicines",
+        "Antacids","Anti-ulcer & acid-reducing medicines","Antiemetics (nausea & vomiting)",
+        "Antidiarrhoeals","Laxatives & constipation","Antispasmodics",
+        "Oral rehydration & electrolyte preparations","Cardiovascular medicines",
+        "Antihypertensives (blood pressure)","Antianginals","Antiarrhythmics",
+        "Heart failure medicines","Anticoagulants","Antiplatelets","Thrombolytics",
+        "Lipid-lowering medicines","Diuretics","Antidiabetic medicines",
+        "Insulins & glucose-lowering medicines","Thyroid medicines",
+        "Other endocrine & hormonal medicines","Contraceptives & family planning",
+        "Fertility medicines","Obstetric & maternal health medicines",
+        "Gynaecological medicines","Urological medicines","Renal medicines",
+        "Vitamins","Minerals & nutritional supplements","Iron & haematinics",
+        "Blood products & haemostatic agents","Anticancer medicines",
+        "Immunosuppressants","Immunomodulators & biologics","Vaccines",
+        "Antiallergic & immunological products","Antiepileptics (seizures)",
+        "Antidepressants","Antipsychotics","Anxiolytics & sedatives",
+        "Medicines for Parkinson's disease","Dementia medicines",
+        "Other neurological medicines","Muscle relaxants","Rheumatology medicines",
+        "Gout medicines","Bone & osteoporosis medicines","Dermatological medicines",
+        "Wound care & dressings","Scabies & lice treatments","Ophthalmic medicines (eye)",
+        "Otic medicines (ear)","Nasal & sinus medicines","Dental & oral health medicines",
+        "Smoking cessation medicines","Antidotes & poisoning treatment",
+        "Emergency & resuscitation medicines","Diagnostic agents & contrast media",
+        "Medical gases","Medical devices & consumables","Skin care & emollients",
+        "Herbal & traditional medicines","Other / unclassified"
     };
 
     @FXML private TableView<Medicine> medicineTable;
     @FXML private TableColumn<Medicine,String> nameColumn,batchColumn,expiryColumn,categoryColumn,dosageFormColumn;
     @FXML private TableColumn<Medicine,Integer> stockColumn;
-    @FXML private TextField nameField,strengthField,priceField,stockField,batchField,expiryField,barcodeField,categoryField,costPriceField;
-    @FXML private ComboBox<String> dosageFormCombo;
+    @FXML private TextField nameField,strengthField,priceField,stockField,batchField,barcodeField,costPriceField;
+    @FXML private ComboBox<String> dosageFormCombo,categoryCombo;
+    @FXML private DatePicker expiryPicker;
     @FXML private Button addMedicineButton;
     @FXML private Label statusLabel;
 
@@ -37,6 +74,9 @@ public class InventoryController implements UserAwareController {
 
     @FXML public void initialize() {
         dosageFormCombo.setItems(FXCollections.observableArrayList(DOSAGE_FORMS));
+        categoryCombo.setItems(FXCollections.observableArrayList(MEDICINE_CATEGORIES));
+        dosageFormCombo.setVisibleRowCount(14);
+        categoryCombo.setVisibleRowCount(16);
         nameColumn.setCellValueFactory(c->new javafx.beans.property.SimpleStringProperty(c.getValue().getName()));
         batchColumn.setCellValueFactory(c->new javafx.beans.property.SimpleStringProperty(c.getValue().getBatch()));
         expiryColumn.setCellValueFactory(c->new javafx.beans.property.SimpleStringProperty(c.getValue().getExpiry()));
@@ -54,26 +94,52 @@ public class InventoryController implements UserAwareController {
     @FXML private void handleAdd() {
         try {
             String dosageForm=dosageFormCombo.getValue();
-            if(dosageForm==null||dosageForm.isBlank()) {
-                statusLabel.setText("Select a dosage form before adding the medicine.");
-                return;
-            }
-            Medicine m=new Medicine(0,nameField.getText(),strengthField.getText(),
-                Double.parseDouble(priceField.getText()),Integer.parseInt(stockField.getText()),
-                "",batchField.getText(),expiryField.getText(),null,blank(barcodeField.getText()),
-                blank(categoryField.getText()),costPriceField.getText().isBlank()?0:Double.parseDouble(costPriceField.getText()),
-                dosageForm);
+            String batch=blank(batchField.getText());
+            LocalDate expiry=expiryPicker.getValue();
+            if(dosageForm==null||dosageForm.isBlank())throw new IllegalArgumentException("Select a dosage form.");
+            if(batch==null)throw new IllegalArgumentException("Enter the batch number.");
+            if(expiry==null)throw new IllegalArgumentException("Select the expiry date.");
+            if(expiry.isBefore(LocalDate.now()))throw new IllegalArgumentException("Expiry date cannot be in the past.");
+            double sellingPrice=parsePositiveMoney(priceField.getText(),"Selling price");
+            double buyingPrice=parsePositiveMoney(costPriceField.getText(),"Buying price");
+            int stock=parsePositiveQuantity(stockField.getText());
+            Medicine m=new Medicine(0,blank(nameField.getText()),blank(strengthField.getText()),
+                sellingPrice,stock,"",batch,expiry.toString(),null,blank(barcodeField.getText()),
+                categoryCombo.getValue(),buyingPrice,dosageForm);
             MedicineDAO.add(m);
             clear();
             loadMedicines();
-            statusLabel.setText("Medicine / batch added.");
-        } catch(Exception e) { statusLabel.setText("Could not add: "+e.getMessage()); }
+            statusLabel.setText("Medicine / batch added successfully.");
+        } catch(Exception e) { statusLabel.setText("Could not add medicine: "+e.getMessage()); }
     }
 
-    private String blank(String s) { return s==null||s.isBlank()?null:s.trim(); }
+    private double parsePositiveMoney(String value,String field) {
+        try {
+            double amount=Double.parseDouble(value==null?"":value.trim());
+            if(!Double.isFinite(amount)||amount<=0)throw new NumberFormatException();
+            return amount;
+        } catch(NumberFormatException e) {
+            throw new IllegalArgumentException(field+" must be a number greater than zero.");
+        }
+    }
+
+    private int parsePositiveQuantity(String value) {
+        try {
+            int quantity=Integer.parseInt(value==null?"":value.trim());
+            if(quantity<=0)throw new NumberFormatException();
+            return quantity;
+        } catch(NumberFormatException e) {
+            throw new IllegalArgumentException("Stock amount must be a whole number greater than zero.");
+        }
+    }
+
+    private String blank(String value) { return value==null||value.isBlank()?null:value.trim(); }
+
     private void clear() {
         nameField.clear();strengthField.clear();priceField.clear();stockField.clear();
-        batchField.clear();expiryField.clear();barcodeField.clear();categoryField.clear();
-        costPriceField.clear();dosageFormCombo.getSelectionModel().clearSelection();
+        batchField.clear();barcodeField.clear();costPriceField.clear();
+        expiryPicker.setValue(null);
+        dosageFormCombo.getSelectionModel().clearSelection();
+        categoryCombo.getSelectionModel().clearSelection();
     }
 }
