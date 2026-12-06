@@ -17,6 +17,7 @@ public class AlertsController implements UserAwareController {
     @FXML private TableColumn<AlertItem,String> severityColumn,typeColumn,medicineColumn,batchColumn,expiryColumn,stockColumn,messageColumn,statusColumn;
     @FXML private TextField warningDaysField,criticalDaysField,criticalStockField,lowStockField,refreshSecondsField;
     @FXML private javafx.scene.layout.BorderPane root;
+    @FXML private TitledPane settingsPane;
     @FXML private CheckBox expiredEnabled,expiryEnabled,lowStockEnabled,outOfStockEnabled;
     @FXML private Button saveSettingsButton,acknowledgeButton;
     @FXML private Label totalAlertsLabel,criticalAlertsLabel,warningAlertsLabel,statusLabel;
@@ -28,6 +29,8 @@ public class AlertsController implements UserAwareController {
         this.user = user;
         boolean admin = user != null && "ADMIN".equalsIgnoreCase(user.role);
         saveSettingsButton.setDisable(!admin);
+        settingsPane.setVisible(admin);
+        settingsPane.setManaged(admin);
         if (!admin) statusLabel.setText("Alert preferences can only be changed by an ADMIN. All signed-in roles can review alerts.");
     }
 
