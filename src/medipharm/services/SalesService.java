@@ -121,7 +121,7 @@ public final class SalesService {
                     .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 9px 24px; padding: 14px 16px; background: #f5f8fc; border-radius: 8px; font-size: 12px; }
                     .meta span { color: #64748b; }
                     .meta strong { display: block; margin-top: 3px; color: #172b4d; overflow-wrap: anywhere; }
-                    table { width: 100%; margin-top: 22px; border-collapse: collapse; font-size: 12px; }
+                    table { width: 100%%; margin-top: 22px; border-collapse: collapse; font-size: 12px; }
                     th { padding: 11px 8px; background: #145da0; color: white; text-align: left; }
                     td { padding: 12px 8px; border-bottom: 1px solid #e8edf3; vertical-align: top; }
                     .number { text-align: right; white-space: nowrap; }
