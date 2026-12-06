@@ -7,6 +7,7 @@ import javafx.scene.control.*;
 import javafx.concurrent.Worker;
 import javafx.scene.Node;
 import javafx.scene.web.WebView;
+import javafx.stage.Screen;
 import javafx.print.PrinterJob;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.SimpleObjectProperty;
@@ -255,9 +256,21 @@ public class POSController implements UserAwareController {
     }
     private void updateTotals(){double subtotal=cart.stream().mapToDouble(SaleLine::getLineTotal).sum(),discount=0,paid=0;try{discount=discountField.getText().isBlank()?0:Double.parseDouble(discountField.getText());}catch(Exception ignored){}try{paid=paidField.getText().isBlank()?0:Double.parseDouble(paidField.getText());}catch(Exception ignored){}double total=Math.max(0,subtotal-discount);subtotalLabel.setText(String.format(Locale.ROOT,"%.2f",subtotal));totalLabel.setText(String.format(Locale.ROOT,"%.2f",total));changeLabel.setText(String.format(Locale.ROOT,"%.2f",Math.max(0,paid-total)));}
     private double parseMoney(String value,String field){try{double n=Double.parseDouble(value.trim());if(!Double.isFinite(n)||n<0)throw new NumberFormatException();return n;}catch(Exception e){throw new IllegalArgumentException(field+" must be a valid non-negative amount.");}}
+    /** Keep the preview dialog inside the usable desktop area; WebView scrolls long receipts. */
+    private void fitReceiptPreview(Dialog<ButtonType> dialog, WebView webView) {
+        javafx.geometry.Rectangle2D bounds = Screen.getPrimary().getVisualBounds();
+        double dialogWidth = Math.min(760, bounds.getWidth() * 0.92);
+        double dialogHeight = Math.min(900, bounds.getHeight() * 0.88);
+        webView.setPrefSize(Math.max(280, dialogWidth - 36), Math.max(220, dialogHeight - 105));
+        webView.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
+        dialog.getDialogPane().setPrefSize(dialogWidth, dialogHeight);
+        dialog.getDialogPane().setMaxSize(dialogWidth, dialogHeight);
+        dialog.setResizable(true);
+    }
+
     private void showReceipt(String receipt, Runnable onPreviewFailure) {
         WebView webView = new WebView();
-        webView.setPrefSize(720, 820);
+        webView.setMinSize(0, 0);
         ButtonType print = new ButtonType("PRINT", ButtonBar.ButtonData.OTHER);
         ButtonType close = new ButtonType("CLOSE", ButtonBar.ButtonData.CANCEL_CLOSE);
 
@@ -265,7 +278,7 @@ public class POSController implements UserAwareController {
         dialog.setTitle("MEDIPHARM - Pharmacy Sales Receipt");
         dialog.getDialogPane().getButtonTypes().addAll(print, close);
         dialog.getDialogPane().setContent(webView);
-        dialog.getDialogPane().setPrefSize(760, 900);
+        fitReceiptPreview(dialog, webView);
 
         Node printButton = dialog.getDialogPane().lookupButton(print);
         printButton.setDisable(true);
