@@ -56,10 +56,137 @@ public final class SalesService {
         try(Connection c=Database.getConnection();PreparedStatement p=c.prepareStatement(sql)){p.setString(1,from.toString());p.setString(2,to.toString());try(ResultSet r=p.executeQuery()){while(r.next())out.add(new SaleRecord(r.getLong(1),r.getString(2),r.getString(3),r.getDouble(4),r.getString(5),r.getString(6),r.getString(7)));}}return out;
     }
     public static String receipt(long id)throws SQLException{
-        StringBuilder b=new StringBuilder();try(Connection c=Database.getConnection();PreparedStatement p=c.prepareStatement("SELECT receipt_no,cashier_username,subtotal,discount,total,amount_paid,change_due,payment_method,created_at FROM sales WHERE id=?")){p.setLong(1,id);try(ResultSet r=p.executeQuery()){if(!r.next())throw new SQLException("Receipt not found.");b.append("MEDIPHARM\nPHARMACY SALES RECEIPT\n").append("Receipt: ").append(r.getString(1)).append("\nDate: ").append(r.getString(9)).append("\nCashier: ").append(r.getString(2)).append("\n--------------------------------\n");b.append(String.format(Locale.ROOT,"%-24s %4s %10s%n","ITEM","QTY","TOTAL"));}}
-        try(Connection c=Database.getConnection();PreparedStatement p=c.prepareStatement("SELECT medicine_name,strength,quantity,unit_price,line_total FROM sale_items WHERE sale_id=?")){p.setLong(1,id);try(ResultSet r=p.executeQuery()){while(r.next())b.append(r.getString(1)).append(r.getString(2)==null?"":" "+r.getString(2)).append("\n  ").append(r.getInt(3)).append(" x ").append(String.format(Locale.ROOT,"%.2f",r.getDouble(4))).append(" = ").append(String.format(Locale.ROOT,"%.2f",r.getDouble(5))).append("\n");}}
-        try(Connection c=Database.getConnection();PreparedStatement p=c.prepareStatement("SELECT subtotal,discount,total,amount_paid,change_due,payment_method FROM sales WHERE id=?")){p.setLong(1,id);try(ResultSet r=p.executeQuery()){if(r.next())b.append("--------------------------------\nSubtotal: ").append(String.format(Locale.ROOT,"%.2f",r.getDouble(1))).append("\nDiscount: ").append(String.format(Locale.ROOT,"%.2f",r.getDouble(2))).append("\nTOTAL: ").append(String.format(Locale.ROOT,"%.2f",r.getDouble(3))).append("\nPaid: ").append(String.format(Locale.ROOT,"%.2f",r.getDouble(4))).append("\nChange: ").append(String.format(Locale.ROOT,"%.2f",r.getDouble(5))).append("\nPayment: ").append(r.getString(6)).append("\n\nThank you.\n");}}
-        return b.toString();
+        String receiptNo, cashier, createdAt, paymentMethod;
+        double subtotal, discount, total, amountPaid, changeDue;
+        StringBuilder rows = new StringBuilder();
+        try (Connection c = Database.getConnection();
+             PreparedStatement header = c.prepareStatement(
+                     "SELECT receipt_no,cashier_username,subtotal,discount,total,amount_paid,change_due,payment_method,created_at FROM sales WHERE id=?")) {
+            header.setLong(1, id);
+            try (ResultSet r = header.executeQuery()) {
+                if (!r.next()) throw new SQLException("Receipt not found.");
+                receiptNo = r.getString("receipt_no");
+                cashier = r.getString("cashier_username");
+                subtotal = r.getDouble("subtotal");
+                discount = r.getDouble("discount");
+                total = r.getDouble("total");
+                amountPaid = r.getDouble("amount_paid");
+                changeDue = r.getDouble("change_due");
+                paymentMethod = r.getString("payment_method");
+                createdAt = r.getString("created_at");
+            }
+            try (PreparedStatement items = c.prepareStatement(
+                    "SELECT medicine_name,strength,batch,quantity,unit_price,line_total FROM sale_items WHERE sale_id=? ORDER BY id")) {
+                items.setLong(1, id);
+                try (ResultSet r = items.executeQuery()) {
+                    while (r.next()) {
+                        String name = escapeHtml(r.getString("medicine_name"));
+                        String strength = escapeHtml(Objects.toString(r.getString("strength"), ""));
+                        String batch = escapeHtml(Objects.toString(r.getString("batch"), ""));
+                        rows.append("<tr>")
+                                .append("<td><strong>").append(name).append("</strong>")
+                                .append(strength.isBlank() ? "" : "<div class='muted'>" + strength + "</div>")
+                                .append(batch.isBlank() ? "" : "<div class='muted'>Batch: " + batch + "</div>")
+                                .append("</td><td class='number'>").append(r.getInt("quantity"))
+                                .append("</td><td class='number'>").append(fmt(r.getDouble("unit_price")))
+                                .append("</td><td class='number'>").append(fmt(r.getDouble("line_total")))
+                                .append("</td></tr>");
+                    }
+                }
+            }
+        }
+
+        String logo = getReceiptLogo();
+        String logoMarkup = logo.isBlank()
+                ? "<div class='brand-mark'>M</div>"
+                : "<img class='logo' src='" + logo + "' alt='MEDIPHARM logo'>";
+        return """
+                <!DOCTYPE html>
+                <html lang="en">
+                <head>
+                  <meta charset="UTF-8">
+                  <meta name="viewport" content="width=device-width, initial-scale=1">
+                  <title>MEDIPHARM Receipt %s</title>
+                  <style>
+                    @page { size: A4; margin: 14mm; }
+                    * { box-sizing: border-box; }
+                    body { margin: 0; padding: 24px; background: #eef2f7; color: #172b4d; font-family: Arial, Helvetica, sans-serif; }
+                    .receipt { max-width: 720px; margin: 0 auto; padding: 34px 38px; background: #fff; border: 1px solid #e1e7ef; border-radius: 12px; }
+                    .header { display: flex; align-items: center; gap: 16px; padding-bottom: 22px; border-bottom: 3px solid #145da0; }
+                    .logo { width: 94px; height: 70px; object-fit: contain; }
+                    .brand-mark { width: 66px; height: 66px; display: grid; place-items: center; border-radius: 14px; background: #145da0; color: white; font-size: 38px; font-weight: 800; }
+                    h1 { margin: 0; color: #145da0; font-size: 25px; letter-spacing: 2px; }
+                    .tagline { margin-top: 5px; color: #64748b; font-size: 11px; letter-spacing: 1.6px; }
+                    .receipt-title { margin: 22px 0 14px; text-align: center; font-size: 15px; font-weight: 700; letter-spacing: 1.5px; }
+                    .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 9px 24px; padding: 14px 16px; background: #f5f8fc; border-radius: 8px; font-size: 12px; }
+                    .meta span { color: #64748b; }
+                    .meta strong { display: block; margin-top: 3px; color: #172b4d; overflow-wrap: anywhere; }
+                    table { width: 100%; margin-top: 22px; border-collapse: collapse; font-size: 12px; }
+                    th { padding: 11px 8px; background: #145da0; color: white; text-align: left; }
+                    td { padding: 12px 8px; border-bottom: 1px solid #e8edf3; vertical-align: top; }
+                    .number { text-align: right; white-space: nowrap; }
+                    .muted { margin-top: 3px; color: #718096; font-size: 10px; }
+                    .totals { width: 290px; max-width: 100%; margin: 18px 0 0 auto; font-size: 12px; }
+                    .total-row { display: flex; justify-content: space-between; gap: 20px; padding: 6px 0; }
+                    .grand-total { margin-top: 5px; padding: 12px 10px; background: #eaf2fb; color: #145da0; font-size: 16px; font-weight: 800; border-radius: 6px; }
+                    .payment { margin-top: 18px; padding-top: 13px; border-top: 1px dashed #cbd5e1; font-size: 12px; }
+                    .footer { margin-top: 28px; padding-top: 16px; border-top: 1px solid #e8edf3; text-align: center; color: #64748b; font-size: 11px; line-height: 1.7; }
+                    @media print { body { padding: 0; background: white; } .receipt { max-width: none; padding: 0; border: 0; border-radius: 0; } }
+                  </style>
+                </head>
+                <body>
+                  <main class="receipt">
+                    <header class="header">
+                      %s
+                      <div><h1>MEDIPHARM</h1><div class="tagline">PHARMACY MANAGEMENT SYSTEM</div></div>
+                    </header>
+                    <div class="receipt-title">SALES RECEIPT</div>
+                    <section class="meta">
+                      <div><span>Receipt number</span><strong>%s</strong></div>
+                      <div><span>Date and time</span><strong>%s</strong></div>
+                      <div><span>Cashier</span><strong>%s</strong></div>
+                      <div><span>Payment method</span><strong>%s</strong></div>
+                    </section>
+                    <table>
+                      <thead><tr><th>Medicine / Description</th><th class="number">Qty</th><th class="number">Unit price</th><th class="number">Amount</th></tr></thead>
+                      <tbody>%s</tbody>
+                    </table>
+                    <section class="totals">
+                      <div class="total-row"><span>Subtotal</span><strong>%s</strong></div>
+                      <div class="total-row"><span>Discount</span><strong>%s</strong></div>
+                      <div class="total-row grand-total"><span>TOTAL</span><strong>%s</strong></div>
+                    </section>
+                    <section class="payment">
+                      <div class="total-row"><span>Amount paid</span><strong>%s</strong></div>
+                      <div class="total-row"><span>Change due</span><strong>%s</strong></div>
+                    </section>
+                    <footer class="footer"><strong>Thank you for choosing MEDIPHARM.</strong><br>Please keep this receipt for your records.<br>Medicines should be used as directed by a qualified healthcare professional.</footer>
+                  </main>
+                </body>
+                </html>
+                """.formatted(escapeHtml(receiptNo), logoMarkup, escapeHtml(receiptNo),
+                escapeHtml(createdAt), escapeHtml(cashier), escapeHtml(paymentMethod),
+                rows, fmt(subtotal), fmt(discount), fmt(total), fmt(amountPaid), fmt(changeDue));
+    }
+
+    private static String getReceiptLogo() {
+        try (var input = SalesService.class.getResourceAsStream("/assets/medipharm-logo.png")) {
+            if (input == null) return "";
+            return "data:image/png;base64," + Base64.getEncoder().encodeToString(input.readAllBytes());
+        } catch (Exception ignored) {
+            return "";
+        }
+    }
+
+    private static String fmt(double value) {
+        return String.format(Locale.ROOT, "%,.2f", value);
+    }
+
+    private static String escapeHtml(String value) {
+        if (value == null) return "";
+        return value.replace("&", "&amp;").replace("<", "&lt;")
+                .replace(">", "&gt;").replace("\"", "&quot;")
+                .replace("'", "&#39;");
     }
     public static double salesTotal(LocalDate from,LocalDate to)throws SQLException{try(Connection c=Database.getConnection();PreparedStatement p=c.prepareStatement("SELECT COALESCE(SUM(total),0) FROM sales WHERE status='COMPLETED' AND date(created_at) BETWEEN date(?) AND date(?)")){p.setString(1,from.toString());p.setString(2,to.toString());try(ResultSet r=p.executeQuery()){return r.next()?r.getDouble(1):0;}}}
     public static long salesCount(LocalDate from,LocalDate to)throws SQLException{try(Connection c=Database.getConnection();PreparedStatement p=c.prepareStatement("SELECT COUNT(*) FROM sales WHERE status='COMPLETED' AND date(created_at) BETWEEN date(?) AND date(?)")){p.setString(1,from.toString());p.setString(2,to.toString());try(ResultSet r=p.executeQuery()){return r.next()?r.getLong(1):0;}}}
