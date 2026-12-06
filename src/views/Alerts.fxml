@@ -45,7 +45,7 @@
   </VBox>
  </center>
  <bottom>
-  <TitledPane text="ALERT SETTINGS — ADMINISTRATOR" expanded="false" animated="false">
+  <TitledPane fx:id="settingsPane" text="ALERT SETTINGS — ADMINISTRATOR" expanded="false" animated="false">
    <content>
     <VBox spacing="10" style="-fx-padding:12 20 16 20;">
      <GridPane hgap="12" vgap="8">
