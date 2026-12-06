@@ -1,5 +1,7 @@
 package medipharm.controllers;
 
+
+import medipharm.util.AppLogger;
 import javafx.fxml.FXML;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
@@ -64,7 +66,7 @@ public class ChangePasswordController {
             }
         } catch (IllegalArgumentException exception) {
             showError(exception.getMessage());
-        } catch (Exception exception) {
+        } catch (Exception exception) { AppLogger.error("ChangePasswordController operation", exception);
             exception.printStackTrace();
             showError("Could not change password: " + exception.getMessage());
         }
