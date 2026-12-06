@@ -1,19 +1,15 @@
-# Java / IntelliJ
-*.class
-out/
-bin/
 target/
-.idea/
-*.iml
-
-# JavaFX / build output
-build/
-
-# Local database files
-*.db-journal
-*.db-wal
+*.class
+*.jar
+*.db
 *.db-shm
-
-# OS files
+*.db-wal
+data/
+.idea/
+.vscode/
+*.iml
 .DS_Store
 Thumbs.db
+.env
+.env.*
+!*.example
