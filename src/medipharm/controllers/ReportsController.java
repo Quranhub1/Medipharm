@@ -2,12 +2,19 @@ package medipharm.controllers;
 
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
+import javafx.scene.Node;
 import javafx.scene.control.*;
+import javafx.scene.web.WebView;
+import javafx.concurrent.Worker;
+import javafx.print.PrinterJob;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import medipharm.config.Database;
 import medipharm.models.*;
 import medipharm.services.SalesService;
+import java.awt.Desktop;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.sql.*;
 import java.time.LocalDate;
 import java.util.*;
@@ -18,10 +25,124 @@ public class ReportsController implements UserAwareController {
     @FXML private TableView<SalesService.SaleRecord> salesTable;
     @FXML private TableColumn<SalesService.SaleRecord,String> receiptColumn,cashierColumn,paymentColumn,statusColumn,dateColumn;
     @FXML private TableColumn<SalesService.SaleRecord,Number> totalColumn;
+    @FXML private Button printReceiptButton;
     private User user;
+
     @Override public void setUser(User user){this.user=user;refresh();}
-    @FXML public void initialize(){fromDate.setValue(LocalDate.now().withDayOfMonth(1));toDate.setValue(LocalDate.now());receiptColumn.setCellValueFactory(c->new SimpleStringProperty(c.getValue().receiptNo()));cashierColumn.setCellValueFactory(c->new SimpleStringProperty(c.getValue().cashier()));paymentColumn.setCellValueFactory(c->new SimpleStringProperty(c.getValue().paymentMethod()));statusColumn.setCellValueFactory(c->new SimpleStringProperty(c.getValue().status()));dateColumn.setCellValueFactory(c->new SimpleStringProperty(c.getValue().createdAt()));totalColumn.setCellValueFactory(c->new SimpleObjectProperty<>(c.getValue().total()));refresh();}
+
+    @FXML public void initialize(){
+        fromDate.setValue(LocalDate.now().withDayOfMonth(1));
+        toDate.setValue(LocalDate.now());
+        receiptColumn.setCellValueFactory(c->new SimpleStringProperty(c.getValue().receiptNo()));
+        cashierColumn.setCellValueFactory(c->new SimpleStringProperty(c.getValue().cashier()));
+        paymentColumn.setCellValueFactory(c->new SimpleStringProperty(c.getValue().paymentMethod()));
+        statusColumn.setCellValueFactory(c->new SimpleStringProperty(c.getValue().status()));
+        dateColumn.setCellValueFactory(c->new SimpleStringProperty(c.getValue().createdAt()));
+        totalColumn.setCellValueFactory(c->new SimpleObjectProperty<>(c.getValue().total()));
+        printReceiptButton.disableProperty().bind(salesTable.getSelectionModel().selectedItemProperty().isNull());
+        refresh();
+    }
+
     @FXML private void handleRefresh(){refresh();}
-    private void refresh(){try{LocalDate from=fromDate.getValue()==null?LocalDate.now().withDayOfMonth(1):fromDate.getValue(),to=toDate.getValue()==null?LocalDate.now():toDate.getValue();if(to.isBefore(from))throw new IllegalArgumentException("End date cannot be before start date.");List<SalesService.SaleRecord> rows=SalesService.salesBetween(from,to);salesTable.setItems(FXCollections.observableArrayList(rows));revenueLabel.setText(String.format(Locale.ROOT,"%.2f",SalesService.salesTotal(from,to)));countLabel.setText(String.valueOf(SalesService.salesCount(from,to)));try(Connection c=Database.getConnection()){purchasesLabel.setText(money(c,"SELECT COALESCE(SUM(quantity*unit_cost),0) FROM purchases WHERE date(purchased_at) BETWEEN date(?) AND date(?)",from,to));dispensingLabel.setText(money(c,"SELECT COALESCE(SUM(total),0) FROM dispensing WHERE date(dispensed_at) BETWEEN date(?) AND date(?)",from,to));dispenseCountLabel.setText(money(c,"SELECT COUNT(*) FROM dispensing WHERE date(dispensed_at) BETWEEN date(?) AND date(?)",from,to));stockValueLabel.setText(money(c,"SELECT COALESCE(SUM(stock*cost_price),0) FROM medicines",null,null));}statusLabel.setText(rows.size()+" sales transaction(s); figures cover the selected date range except current stock value.");}catch(Exception e){statusLabel.setText("Report failed: "+e.getMessage());}}
-    private String money(Connection c,String sql,LocalDate from,LocalDate to)throws SQLException{try(PreparedStatement p=c.prepareStatement(sql)){if(from!=null){p.setString(1,from.toString());p.setString(2,to.toString());}try(ResultSet r=p.executeQuery()){return r.next()?String.format(Locale.ROOT,"%.2f",r.getDouble(1)):"0.00";}}}
+
+    @FXML private void handlePrintReceipt(){
+        SalesService.SaleRecord selected=salesTable.getSelectionModel().getSelectedItem();
+        if(selected==null){statusLabel.setText("Select a sales transaction before printing its receipt.");return;}
+        try{
+            String receiptHtml=SalesService.receipt(selected.id());
+            showHistoricalReceipt(receiptHtml,selected);
+        }catch(Exception e){
+            statusLabel.setText("Could not retrieve receipt "+selected.receiptNo()+": "+describeError(e));
+            new Alert(Alert.AlertType.ERROR,"Could not retrieve the selected receipt.\n"+describeError(e)).showAndWait();
+        }
+    }
+
+    private void showHistoricalReceipt(String html,SalesService.SaleRecord sale){
+        WebView webView=new WebView();
+        webView.setPrefSize(720,820);
+        ButtonType print=new ButtonType("PRINT",ButtonBar.ButtonData.OTHER);
+        ButtonType close=new ButtonType("CLOSE",ButtonBar.ButtonData.CANCEL_CLOSE);
+        Dialog<ButtonType> dialog=new Dialog<>();
+        dialog.setTitle("MEDIPHARM - Reprint Receipt "+sale.receiptNo());
+        dialog.getDialogPane().getButtonTypes().addAll(print,close);
+        dialog.getDialogPane().setContent(webView);
+        dialog.getDialogPane().setPrefSize(760,900);
+        Node printButton=dialog.getDialogPane().lookupButton(print);
+        printButton.setDisable(true);
+        final boolean[] failed={false};
+        webView.getEngine().getLoadWorker().stateProperty().addListener((observable,oldState,newState)->{
+            if(newState==Worker.State.SUCCEEDED){
+                printButton.setDisable(false);
+                statusLabel.setText("Receipt "+sale.receiptNo()+" is ready to print.");
+            }else if(newState==Worker.State.FAILED&&!failed[0]){
+                failed[0]=true;
+                dialog.close();
+                javafx.application.Platform.runLater(()->openReceiptInBrowser(html,sale));
+            }
+        });
+        webView.getEngine().loadContent(html,"text/html");
+        dialog.showAndWait().ifPresent(choice->{
+            if(choice==print){
+                PrinterJob job=PrinterJob.createPrinterJob();
+                if(job==null){statusLabel.setText("Could not initialize the printer.");return;}
+                if(job.showPrintDialog(dialog.getDialogPane().getScene().getWindow())){
+                    try{
+                        webView.getEngine().print(job);
+                        if(job.endJob())statusLabel.setText("Historical receipt "+sale.receiptNo()+" sent to printer.");
+                        else statusLabel.setText("The printer did not accept receipt "+sale.receiptNo()+".");
+                    }catch(Exception e){
+                        job.cancelJob();
+                        statusLabel.setText("Receipt printing failed: "+describeError(e));
+                    }
+                }else job.cancelJob();
+            }
+        });
+    }
+
+    private void openReceiptInBrowser(String html,SalesService.SaleRecord sale){
+        try{
+            if(!Desktop.isDesktopSupported()||!Desktop.getDesktop().isSupported(Desktop.Action.BROWSE))
+                throw new IllegalStateException("No default browser is available.");
+            java.nio.file.Path file=Files.createTempFile("medipharm-reprint-",".html");
+            Files.writeString(file,html,StandardCharsets.UTF_8);
+            Desktop.getDesktop().browse(file.toUri());
+            statusLabel.setText("Receipt "+sale.receiptNo()+" opened in your browser. Use the browser's Print command.");
+        }catch(Exception e){
+            statusLabel.setText("Receipt preview and browser opening failed: "+describeError(e));
+            new Alert(Alert.AlertType.ERROR,"Could not open the historical receipt for printing.\n"+describeError(e)).showAndWait();
+        }
+    }
+
+    private String describeError(Throwable error){
+        Throwable root=error;
+        while(root.getCause()!=null&&root.getCause()!=root)root=root.getCause();
+        String message=root.getMessage();
+        return root.getClass().getSimpleName()+(message==null||message.isBlank()?"":": "+message);
+    }
+
+    private void refresh(){
+        try{
+            LocalDate from=fromDate.getValue()==null?LocalDate.now().withDayOfMonth(1):fromDate.getValue();
+            LocalDate to=toDate.getValue()==null?LocalDate.now():toDate.getValue();
+            if(to.isBefore(from))throw new IllegalArgumentException("End date cannot be before start date.");
+            List<SalesService.SaleRecord> rows=SalesService.salesBetween(from,to);
+            salesTable.setItems(FXCollections.observableArrayList(rows));
+            revenueLabel.setText(String.format(Locale.ROOT,"%.2f",SalesService.salesTotal(from,to)));
+            countLabel.setText(String.valueOf(SalesService.salesCount(from,to)));
+            try(Connection c=Database.getConnection()){
+                purchasesLabel.setText(money(c,"SELECT COALESCE(SUM(quantity*unit_cost),0) FROM purchases WHERE date(purchased_at) BETWEEN date(?) AND date(?)",from,to));
+                dispensingLabel.setText(money(c,"SELECT COALESCE(SUM(total),0) FROM dispensing WHERE date(dispensed_at) BETWEEN date(?) AND date(?)",from,to));
+                dispenseCountLabel.setText(money(c,"SELECT COUNT(*) FROM dispensing WHERE date(dispensed_at) BETWEEN date(?) AND date(?)",from,to));
+                stockValueLabel.setText(money(c,"SELECT COALESCE(SUM(stock*cost_price),0) FROM medicines",null,null));
+            }
+            statusLabel.setText(rows.size()+" sales transaction(s); select a sale and choose PRINT RECEIPT to reprint it. Figures cover the selected date range except current stock value.");
+        }catch(Exception e){statusLabel.setText("Report failed: "+e.getMessage());}
+    }
+
+    private String money(Connection c,String sql,LocalDate from,LocalDate to)throws SQLException{
+        try(PreparedStatement p=c.prepareStatement(sql)){
+            if(from!=null){p.setString(1,from.toString());p.setString(2,to.toString());}
+            try(ResultSet r=p.executeQuery()){return r.next()?String.format(Locale.ROOT,"%.2f",r.getDouble(1)):"0.00";}
+        }
+    }
 }
