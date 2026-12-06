@@ -274,6 +274,7 @@ public class POSController implements UserAwareController {
                     if (newState == Worker.State.SUCCEEDED) {
                         printButton.setDisable(false);
                     } else if (newState == Worker.State.FAILED) {
+                        AppLogger.error("Render POS receipt in JavaFX WebView", webView.getEngine().getLoadWorker().getException());
                         statusLabel.setText("Sale completed, but the formatted receipt preview failed. Opening the printable fallback.");
                         dialog.close();
                         javafx.application.Platform.runLater(onPreviewFailure);
