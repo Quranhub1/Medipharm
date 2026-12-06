@@ -5,7 +5,7 @@ Desktop pharmacy management system built with Java 21, JavaFX 21.0.2, Maven and 
 ## Modules
 - Secure login and password management with PBKDF2 password hashes.
 - Role-based user administration (ADMIN, PHARMACIST and CASHIER).
-- Medicine and batch inventory with barcode, category, expiry, stock and selling/cost prices.
+- Medicine and batch inventory with dosage form, barcode, category, expiry, stock and selling/cost prices.
 - Retail Point of Sale with multi-item cart, discounts, cash/card/bank-transfer tender recording, cash change, transaction records and printable receipts.
 - Patient registration and prescription dispensing, maintained separately from retail POS sales.
 - Supplier registration and purchase receiving, updating on-hand stock.
