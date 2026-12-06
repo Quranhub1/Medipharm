@@ -37,6 +37,7 @@
      <TableColumn fx:id="batchColumn" text="Batch" prefWidth="105"/>
      <TableColumn fx:id="expiryColumn" text="Expiry" prefWidth="105"/>
      <TableColumn fx:id="stockColumn" text="Units" prefWidth="65"/>
+     <TableColumn fx:id="messageColumn" text="Details" prefWidth="250"/>
      <TableColumn fx:id="statusColumn" text="Acknowledgement" prefWidth="190"/>
     </columns>
    </TableView>
@@ -57,7 +58,7 @@
       <Label text="Auto-refresh (seconds)" GridPane.rowIndex="1" GridPane.columnIndex="2"/>
       <TextField fx:id="refreshSecondsField" promptText="60" prefWidth="95" GridPane.rowIndex="1" GridPane.columnIndex="3"/>
      </GridPane>
-     <HBox spacing="18" wrapText="true">
+     <HBox spacing="18">
       <CheckBox fx:id="expiredEnabled" text="Expired batches"/>
       <CheckBox fx:id="expiryEnabled" text="Nearing expiry"/>
       <CheckBox fx:id="lowStockEnabled" text="Low / critical stock"/>
