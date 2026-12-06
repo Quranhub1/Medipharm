@@ -66,7 +66,7 @@ public class ChangePasswordController {
             }
         } catch (IllegalArgumentException exception) {
             showError(exception.getMessage());
-        } catch (Exception exception) { AppLogger.error("ChangePasswordController operation", exception);
+        } catch (Exception exception) {
             AppLogger.error("Change password operation", exception);
             showError("Could not change password: " + exception.getMessage());
         }
