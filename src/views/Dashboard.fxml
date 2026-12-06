@@ -1,7 +1,38 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<?import javafx.scene.control.*?><?import javafx.scene.layout.*?>
-<BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="medipharm.controllers.DashboardController" prefWidth="1100" prefHeight="700">
- <top><HBox alignment="CENTER_LEFT" spacing="20" style="-fx-padding:14;-fx-background-color:#0956fc;"><Label text="MEDIPHARM" textFill="WHITE" style="-fx-font-size:22px;-fx-font-weight:bold;"/><Label fx:id="welcomeLabel" text="Welcome" textFill="WHITE"/><Region HBox.hgrow="ALWAYS"/><Label text="TOTAL UNITS:" textFill="WHITE"/><Label fx:id="totalDrugsLabel" text="0" textFill="WHITE" style="-fx-font-weight:bold;"/></HBox></top>
- <left><VBox prefWidth="180" spacing="8" style="-fx-padding:12;-fx-background-color:#f2f2f2;"><Label text="WORKSPACE" style="-fx-font-weight:bold;"/><Button maxWidth="Infinity" text="OVERVIEW" onAction="#handleOverview"/><Button maxWidth="Infinity" text="INVENTORY" onAction="#handleInventory"/><Button maxWidth="Infinity" text="DISPENSE" onAction="#handleDispense"/><Button maxWidth="Infinity" text="PATIENTS &amp; HISTORY" onAction="#handlePatients"/><Button maxWidth="Infinity" text="REPORTS" onAction="#handleReports"/><Button maxWidth="Infinity" text="USER MANAGER" onAction="#handleUsers"/><Region VBox.vgrow="ALWAYS"/><Button maxWidth="Infinity" text="LOGOUT" onAction="#handleLogout"/></VBox></left>
- <center><StackPane fx:id="centerPane"/></center><bottom><Label text="MEDIPHARM • AKRAM JOES TECHNOLOGIES" style="-fx-padding:8;"/></bottom>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="medipharm.controllers.DashboardController"
+            prefWidth="1100" prefHeight="700">
+    <top>
+        <HBox alignment="CENTER_LEFT" spacing="20" style="-fx-padding:14;-fx-background-color:#0956fc;">
+            <Label text="MEDIPHARM" textFill="WHITE" style="-fx-font-size:22px;-fx-font-weight:bold;"/>
+            <Label fx:id="welcomeLabel" text="Welcome" textFill="WHITE"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label text="TOTAL UNITS:" textFill="WHITE"/>
+            <Label fx:id="totalDrugsLabel" text="0" textFill="WHITE" style="-fx-font-weight:bold;"/>
+        </HBox>
+    </top>
+    <left>
+        <VBox prefWidth="190" spacing="8" style="-fx-padding:12;-fx-background-color:#f2f2f2;">
+            <Label text="WORKSPACE" style="-fx-font-weight:bold;"/>
+            <Button maxWidth="Infinity" text="OVERVIEW" onAction="#handleOverview"/>
+            <Button maxWidth="Infinity" text="INVENTORY" onAction="#handleInventory"/>
+            <Button maxWidth="Infinity" text="DISPENSE" onAction="#handleDispense"/>
+            <Button maxWidth="Infinity" text="PATIENTS &amp; HISTORY" onAction="#handlePatients"/>
+            <Button maxWidth="Infinity" text="REPORTS" onAction="#handleReports"/>
+            <Button maxWidth="Infinity" text="USER MANAGER" onAction="#handleUsers"/>
+            <Separator/>
+            <Label text="ACCOUNT SETTINGS" style="-fx-font-weight:bold;"/>
+            <Button maxWidth="Infinity" text="CHANGE PASSWORD" onAction="#handleChangePassword"/>
+            <Region VBox.vgrow="ALWAYS"/>
+            <Button maxWidth="Infinity" text="LOG OUT" onAction="#handleLogout"/>
+        </VBox>
+    </left>
+    <center>
+        <StackPane fx:id="centerPane"/>
+    </center>
+    <bottom>
+        <Label text="MEDIPHARM • AKRAM JOES TECHNOLOGIES" style="-fx-padding:8;"/>
+    </bottom>
 </BorderPane>
