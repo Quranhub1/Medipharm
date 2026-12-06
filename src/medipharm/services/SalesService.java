@@ -1,7 +1,6 @@
 package medipharm.services;
 
 import medipharm.config.Database;
-import medipharm.models.Medicine;
 import medipharm.models.SaleLine;
 import medipharm.models.User;
 import java.sql.*;
@@ -52,18 +51,6 @@ public final class SalesService {
             }catch(Exception e){c.rollback();if(e instanceof SQLException se)throw se;if(e instanceof RuntimeException re)throw re;throw new SQLException("Checkout failed.",e);}
         }
     }
-    public static void refund(long saleId,String reason,User authorizer)throws SQLException{
-        if(authorizer==null||!"ADMIN".equalsIgnoreCase(authorizer.role))throw new SecurityException("Only an administrator can authorize a refund.");
-        if(reason==null||reason.isBlank())throw new IllegalArgumentException("A refund reason is required.");
-        try(Connection c=Database.getConnection()){c.setAutoCommit(false);try{
-            String cashier;double total;String status;
-            try(PreparedStatement p=c.prepareStatement("SELECT cashier_username,total,status FROM sales WHERE id=?")){p.setLong(1,saleId);try(ResultSet r=p.executeQuery()){if(!r.next())throw new SQLException("Sale not found.");cashier=r.getString(1);total=r.getDouble(2);status=r.getString(3);}}
-            if(!"COMPLETED".equalsIgnoreCase(status))throw new SQLException("Only completed sales can be refunded.");
-            try(PreparedStatement p=c.prepareStatement("SELECT medicine_id,quantity FROM sale_items WHERE sale_id=?")){p.setLong(1,saleId);try(ResultSet r=p.executeQuery()){while(r.next())try(PreparedStatement u=c.prepareStatement("UPDATE medicines SET stock=stock+? WHERE id=?")){u.setInt(1,r.getInt(2));u.setInt(2,r.getInt(1));u.executeUpdate();}}}
-            try(PreparedStatement p=c.prepareStatement("INSERT INTO sale_refunds(sale_id,amount,reason,refunded_by) VALUES(?,?,?,?)")){p.setLong(1,saleId);p.setDouble(2,total);p.setString(3,reason.trim());p.setString(4,authorizer.username);p.executeUpdate();}
-            try(PreparedStatement p=c.prepareStatement("UPDATE sales SET status='REFUNDED' WHERE id=? AND status='COMPLETED'")){p.setLong(1,saleId);if(p.executeUpdate()!=1)throw new SQLException("Sale status changed; refund cancelled.");}
-            audit(c,authorizer.username,"POS_REFUND","sale_id="+saleId+"; original_cashier="+cashier+"; reason="+reason.trim());c.commit();
-        }catch(Exception e){c.rollback();if(e instanceof SQLException se)throw se;if(e instanceof RuntimeException re)throw re;throw new SQLException(e);}}}
     public static List<SaleRecord> salesBetween(LocalDate from,LocalDate to)throws SQLException{
         List<SaleRecord> out=new ArrayList<>();String sql="SELECT id,receipt_no,cashier_username,total,payment_method,status,created_at FROM sales WHERE date(created_at)>=date(?) AND date(created_at)<=date(?) ORDER BY created_at DESC";
         try(Connection c=Database.getConnection();PreparedStatement p=c.prepareStatement(sql)){p.setString(1,from.toString());p.setString(2,to.toString());try(ResultSet r=p.executeQuery()){while(r.next())out.add(new SaleRecord(r.getLong(1),r.getString(2),r.getString(3),r.getDouble(4),r.getString(5),r.getString(6),r.getString(7)));}}return out;
