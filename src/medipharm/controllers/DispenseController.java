@@ -1,10 +1,68 @@
 package medipharm.controllers;
-import javafx.collections.FXCollections;import javafx.fxml.FXML;import javafx.scene.control.*;import medipharm.database.MedicineDAO;import medipharm.database.PatientDAO;import medipharm.models.Medicine;import medipharm.models.Patient;import medipharm.models.User;import medipharm.services.DispensingService;
+
+import javafx.collections.FXCollections;
+import javafx.fxml.FXML;
+import javafx.scene.control.*;
+import medipharm.database.MedicineDAO;
+import medipharm.database.PatientDAO;
+import medipharm.models.Medicine;
+import medipharm.models.Patient;
+import medipharm.models.User;
+import medipharm.services.DispensingService;
+
+import java.time.LocalDate;
+import java.util.stream.Collectors;
+
 public class DispenseController implements UserAwareController {
- @FXML private ComboBox<Medicine> medicineBox;@FXML private ComboBox<Patient> patientBox;@FXML private TextField quantityField;@FXML private Label statusLabel;private User user;
- @Override public void setUser(User user){this.user=user;}
- @FXML public void initialize(){loadMedicines();if(patientBox!=null)loadPatients();}
- private void loadMedicines(){try{medicineBox.setItems(FXCollections.observableArrayList(MedicineDAO.getAllMedicines()));}catch(Exception e){statusLabel.setText("Database error: "+e.getMessage());}}
- private void loadPatients(){try{patientBox.setItems(FXCollections.observableArrayList(PatientDAO.search("")));}catch(Exception e){statusLabel.setText("Patient lookup failed: "+e.getMessage());}}
- @FXML private void handleDispense(){try{if(user==null)throw new IllegalStateException("No authenticated user.");Medicine m=medicineBox.getValue();if(m==null)throw new IllegalArgumentException("Select a medicine");int q=Integer.parseInt(quantityField.getText().trim());Patient patient=patientBox==null?null:patientBox.getValue();long id=DispensingService.dispense(m.getId(),patient==null?null:patient.getId(),q,user.username,null,null);statusLabel.setText("Dispensing recorded. Transaction #"+id);quantityField.clear();loadMedicines();}catch(Exception e){statusLabel.setText("Dispensing failed: "+e.getMessage());}}
+    @FXML private ComboBox<Medicine> medicineBox;
+    @FXML private ComboBox<Patient> patientBox;
+    @FXML private TextField quantityField;
+    @FXML private Label statusLabel;
+    private User user;
+
+    @Override public void setUser(User user){this.user=user;}
+
+    @FXML public void initialize(){
+        medicineBox.setVisibleRowCount(12);
+        patientBox.setVisibleRowCount(12);
+        loadMedicines();
+        loadPatients();
+    }
+
+    private void loadMedicines(){
+        try{
+            medicineBox.setItems(FXCollections.observableArrayList(
+                MedicineDAO.getAllMedicines().stream()
+                    .filter(m->m.getStock()>0&&isDispensableExpiry(m.getExpiry()))
+                    .collect(Collectors.toList())
+            ));
+        }catch(Exception e){statusLabel.setText("Medicine lookup failed: "+e.getMessage());}
+    }
+
+    private boolean isDispensableExpiry(String value){
+        if(value==null||value.isBlank())return false;
+        try{return !LocalDate.parse(value.trim()).isBefore(LocalDate.now());}
+        catch(Exception ignored){return false;}
+    }
+
+    private void loadPatients(){
+        try{patientBox.setItems(FXCollections.observableArrayList(PatientDAO.search("")));}
+        catch(Exception e){statusLabel.setText("Patient lookup failed: "+e.getMessage());}
+    }
+
+    @FXML private void handleDispense(){
+        try{
+            if(user==null)throw new IllegalStateException("No authenticated user.");
+            Medicine medicine=medicineBox.getValue();
+            if(medicine==null)throw new IllegalArgumentException("Select an available medicine batch.");
+            if(quantityField.getText()==null||quantityField.getText().isBlank())throw new IllegalArgumentException("Enter the quantity to dispense.");
+            int quantity=Integer.parseInt(quantityField.getText().trim());
+            Patient patient=patientBox.getValue();
+            long id=DispensingService.dispense(medicine.getId(),patient==null?null:patient.getId(),quantity,user.username,null,null);
+            statusLabel.setText("Dispensing recorded. Transaction #"+id);
+            quantityField.clear();
+            loadMedicines();
+        }catch(NumberFormatException e){statusLabel.setText("Dispensing failed: enter a whole-number quantity.");}
+        catch(Exception e){statusLabel.setText("Dispensing failed: "+e.getMessage());}
+    }
 }
