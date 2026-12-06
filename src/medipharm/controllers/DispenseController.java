@@ -44,7 +44,7 @@ public class DispenseController implements UserAwareController {
     private boolean isDispensableExpiry(String value){
         if(value==null||value.isBlank())return false;
         try{return !LocalDate.parse(value.trim()).isBefore(LocalDate.now());}
-        catch(Exception ignored){ AppLogger.error("DispenseController operation", ignored);return false;}
+        catch(Exception ignored){return false;}
     }
 
     private void loadPatients(){
@@ -64,7 +64,7 @@ public class DispenseController implements UserAwareController {
             statusLabel.setText("Dispensing recorded. Transaction #"+id);
             quantityField.clear();
             loadMedicines();
-        }catch(NumberFormatException e){statusLabel.setText("Dispensing failed: enter a whole-number quantity.");}
+        }catch(NumberFormatException e){AppLogger.error("Validate dispensing quantity",e);statusLabel.setText("Dispensing failed: enter a whole-number quantity.");}
         catch(Exception e){ AppLogger.error("DispenseController operation", e);statusLabel.setText("Dispensing failed: "+e.getMessage());}
     }
 }
