@@ -78,6 +78,7 @@ public class ReportsController implements UserAwareController {
                 statusLabel.setText("Receipt "+sale.receiptNo()+" is ready to print.");
             }else if(newState==Worker.State.FAILED&&!failed[0]){
                 failed[0]=true;
+                AppLogger.error("Render historical receipt in JavaFX WebView",webView.getEngine().getLoadWorker().getException());
                 dialog.close();
                 javafx.application.Platform.runLater(()->openReceiptInBrowser(html,sale));
             }
