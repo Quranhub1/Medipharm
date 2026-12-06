@@ -106,7 +106,7 @@ public final class SalesService {
                 <head>
                   <meta charset="UTF-8">
                   <meta name="viewport" content="width=device-width, initial-scale=1">
-                  <title>MEDIPHARM Receipt %s</title>
+                  <title>MEDIPHARM Receipt @@RECEIPT_NO@@</title>
                   <style>
                     @page { size: A4; margin: 14mm; }
                     * { box-sizing: border-box; }
@@ -121,12 +121,12 @@ public final class SalesService {
                     .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 9px 24px; padding: 14px 16px; background: #f5f8fc; border-radius: 8px; font-size: 12px; }
                     .meta span { color: #64748b; }
                     .meta strong { display: block; margin-top: 3px; color: #172b4d; overflow-wrap: anywhere; }
-                    table { width: 100%%; margin-top: 22px; border-collapse: collapse; font-size: 12px; }
+                    table { width: 100%; margin-top: 22px; border-collapse: collapse; font-size: 12px; }
                     th { padding: 11px 8px; background: #145da0; color: white; text-align: left; }
                     td { padding: 12px 8px; border-bottom: 1px solid #e8edf3; vertical-align: top; }
                     .number { text-align: right; white-space: nowrap; }
                     .muted { margin-top: 3px; color: #718096; font-size: 10px; }
-                    .totals { width: 290px; max-width: 100%%; margin: 18px 0 0 auto; font-size: 12px; }
+                    .totals { width: 290px; max-width: 100%; margin: 18px 0 0 auto; font-size: 12px; }
                     .total-row { display: flex; justify-content: space-between; gap: 20px; padding: 6px 0; }
                     .grand-total { margin-top: 5px; padding: 12px 10px; background: #eaf2fb; color: #145da0; font-size: 16px; font-weight: 800; border-radius: 6px; }
                     .payment { margin-top: 18px; padding-top: 13px; border-top: 1px dashed #cbd5e1; font-size: 12px; }
@@ -137,36 +137,45 @@ public final class SalesService {
                 <body>
                   <main class="receipt">
                     <header class="header">
-                      %s
+                      @@LOGO_MARKUP@@
                       <div><h1>MEDIPHARM</h1><div class="tagline">PHARMACY MANAGEMENT SYSTEM</div></div>
                     </header>
                     <div class="receipt-title">SALES RECEIPT</div>
                     <section class="meta">
-                      <div><span>Receipt number</span><strong>%s</strong></div>
-                      <div><span>Date and time</span><strong>%s</strong></div>
-                      <div><span>Cashier</span><strong>%s</strong></div>
-                      <div><span>Payment method</span><strong>%s</strong></div>
+                      <div><span>Receipt number</span><strong>@@RECEIPT_NO@@</strong></div>
+                      <div><span>Date and time</span><strong>@@CREATED_AT@@</strong></div>
+                      <div><span>Cashier</span><strong>@@CASHIER@@</strong></div>
+                      <div><span>Payment method</span><strong>@@PAYMENT_METHOD@@</strong></div>
                     </section>
                     <table>
                       <thead><tr><th>Medicine / Description</th><th class="number">Qty</th><th class="number">Unit price</th><th class="number">Amount</th></tr></thead>
-                      <tbody>%s</tbody>
+                      <tbody>@@ITEM_ROWS@@</tbody>
                     </table>
                     <section class="totals">
-                      <div class="total-row"><span>Subtotal</span><strong>%s</strong></div>
-                      <div class="total-row"><span>Discount</span><strong>%s</strong></div>
-                      <div class="total-row grand-total"><span>TOTAL</span><strong>%s</strong></div>
+                      <div class="total-row"><span>Subtotal</span><strong>@@SUBTOTAL@@</strong></div>
+                      <div class="total-row"><span>Discount</span><strong>@@DISCOUNT@@</strong></div>
+                      <div class="total-row grand-total"><span>TOTAL</span><strong>@@TOTAL@@</strong></div>
                     </section>
                     <section class="payment">
-                      <div class="total-row"><span>Amount paid</span><strong>%s</strong></div>
-                      <div class="total-row"><span>Change due</span><strong>%s</strong></div>
+                      <div class="total-row"><span>Amount paid</span><strong>@@AMOUNT_PAID@@</strong></div>
+                      <div class="total-row"><span>Change due</span><strong>@@CHANGE_DUE@@</strong></div>
                     </section>
                     <footer class="footer"><strong>Thank you for choosing MEDIPHARM.</strong><br>Please keep this receipt for your records.<br>Medicines should be used as directed by a qualified healthcare professional.</footer>
                   </main>
                 </body>
                 </html>
-                """.formatted(escapeHtml(receiptNo), logoMarkup, escapeHtml(receiptNo),
-                escapeHtml(createdAt), escapeHtml(cashier), escapeHtml(paymentMethod),
-                rows, fmt(subtotal), fmt(discount), fmt(total), fmt(amountPaid), fmt(changeDue));
+                """
+                .replace("@@RECEIPT_NO@@", escapeHtml(receiptNo))
+                .replace("@@LOGO_MARKUP@@", logoMarkup)
+                .replace("@@CREATED_AT@@", escapeHtml(createdAt))
+                .replace("@@CASHIER@@", escapeHtml(cashier))
+                .replace("@@PAYMENT_METHOD@@", escapeHtml(paymentMethod))
+                .replace("@@ITEM_ROWS@@", rows.toString())
+                .replace("@@SUBTOTAL@@", fmt(subtotal))
+                .replace("@@DISCOUNT@@", fmt(discount))
+                .replace("@@TOTAL@@", fmt(total))
+                .replace("@@AMOUNT_PAID@@", fmt(amountPaid))
+                .replace("@@CHANGE_DUE@@", fmt(changeDue));
     }
 
     private static String getReceiptLogo() {
