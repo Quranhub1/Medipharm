@@ -132,7 +132,7 @@ public final class AlertService {
         LocalDate warningDate = today.plusDays(settings.expiryWarningDays());
         LocalDate criticalDate = today.plusDays(settings.criticalExpiryDays());
 
-        String sql = "SELECT id,name,strength,batch,expiry,stock FROM medicines ORDER BY name COLLATE NOCASE,batch";
+        String sql = "SELECT id,name,strength,batch,expiry,stock,low_stock_level FROM medicines ORDER BY name COLLATE NOCASE,batch";
         try (Connection c = Database.getConnection();
              PreparedStatement p = c.prepareStatement(sql);
              ResultSet r = p.executeQuery()) {
@@ -143,7 +143,10 @@ public final class AlertService {
                 String batch = Objects.toString(r.getString("batch"), "—");
                 String expiry = r.getString("expiry");
                 int stock = r.getInt("stock");
-                 String displayName = strength.isBlank() ? name : name + " " + strength;
+                int medicineLowStockLevel = r.getInt("low_stock_level");
+                int effectiveLowStockLevel = medicineLowStockLevel <= 0 || medicineLowStockLevel == 10
+                    ? settings.lowStockUnits() : medicineLowStockLevel;
+                String displayName = strength.isBlank() ? name : name + " " + strength;
 
                 if (expiry != null && !expiry.isBlank()) {
                     try {
@@ -164,8 +167,8 @@ public final class AlertService {
                     add(alerts, acknowledgements, id, "OUT OF STOCK", "CRITICAL", displayName, batch, expiry, stock, "No units are currently available.");
                 } else if (stock > 0 && settings.enableLowStock() && stock <= settings.criticalStockUnits()) {
                     add(alerts, acknowledgements, id, "CRITICAL LOW STOCK", "CRITICAL", displayName, batch, expiry, stock, "Only " + stock + " unit(s) remain; critical threshold is " + settings.criticalStockUnits() + ".");
-                } else if (stock > 0 && settings.enableLowStock() && stock <= settings.lowStockUnits()) {
-                    add(alerts, acknowledgements, id, "LOW STOCK", "WARNING", displayName, batch, expiry, stock, "Stock is at or below the configured low-stock threshold (" + settings.lowStockUnits() + ").");
+                } else if (stock > 0 && settings.enableLowStock() && stock <= effectiveLowStockLevel) {
+                    add(alerts, acknowledgements, id, "LOW STOCK", "WARNING", displayName, batch, expiry, stock, "Stock is at or below this medicine’s low-stock threshold (" + effectiveLowStockLevel + ").");
                 }
             }
         }
@@ -194,7 +197,7 @@ public final class AlertService {
     private static void add(List<AlertItem> out, Map<String,String[]> acknowledgements, int id,
                             String type, String severity, String medicine, String batch,
                             String expiry, int stock, String message) {
-        String key = type.replace(' ', '_') + ":" + id;
+        String key = type.replace(' ', '_') + ":" + id + ":" + Objects.toString(expiry, "") + ":" + stock;
         String[] ack = acknowledgements.get(key);
         out.add(new AlertItem(key, type, severity, medicine, batch, expiry, stock, message,
             ack == null ? null : ack[0], ack == null ? null : ack[1]));
