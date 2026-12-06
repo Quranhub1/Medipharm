@@ -21,6 +21,11 @@ public class LoginController {
 
     @FXML
     private void initialize() {
+        // Enter in the username field advances to the password field.
+        usernameField.setOnAction(event -> passwordField.requestFocus());
+        // Enter in the password field submits the login form exactly like clicking Login.
+        passwordField.setOnAction(event -> handleLogin());
+
         var logoUrl = getClass().getResource("/assets/medipharm-logo.png");
         if (logoUrl != null) {
             logoImage.setImage(new Image(logoUrl.toExternalForm(), true));
