@@ -22,7 +22,7 @@ public final class AlertService {
     ) {}
 
     public record AlertItem(
-        String key, String type, String severity, String medicine, String strength,
+        String key, String type, String severity, String medicine,
         String batch, String expiry, int stock, String message,
         String acknowledgedAt, String acknowledgedBy
     ) {
