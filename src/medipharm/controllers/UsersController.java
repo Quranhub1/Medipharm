@@ -17,7 +17,15 @@ public class UsersController implements UserAwareController {
     @FXML private Label statusLabel;
     private User user;
     @Override public void setUser(User user){this.user=user;boolean admin=user!=null&&"ADMIN".equalsIgnoreCase(user.role);usersTable.setDisable(!admin);if(!admin)statusLabel.setText("Administrator access is required.");else load();}
-    @FXML public void initialize(){usernameColumn.setCellValueFactory(c->new SimpleStringProperty(c.getValue().username));roleColumn.setCellValueFactory(c->new SimpleStringProperty(c.getValue().role));statusColumn.setCellValueFactory(c->new SimpleStringProperty(c.getValue().active?"ACTIVE":"INACTIVE"));roleBox.setItems(FXCollections.observableArrayList("CASHIER","PHARMACIST","ADMIN"));roleBox.getSelectionModel().selectFirst();}
+    @FXML public void initialize(){
+        usernameColumn.setCellValueFactory(c->new SimpleStringProperty(c.getValue().username));
+        roleColumn.setCellValueFactory(c->new SimpleStringProperty(c.getValue().role));
+        statusColumn.setCellValueFactory(c->new SimpleStringProperty(c.getValue().active?"ACTIVE":"INACTIVE"));
+        roleBox.setItems(FXCollections.observableArrayList("CASHIER","PHARMACIST","ADMIN"));
+        roleBox.setPromptText("Select access role");
+        roleBox.setVisibleRowCount(3);
+        roleBox.getSelectionModel().select("CASHIER");
+    }
     private void requireAdmin(){if(user==null||!"ADMIN".equalsIgnoreCase(user.role))throw new SecurityException("Administrator access is required.");}
     private void load(){try{usersTable.setItems(FXCollections.observableArrayList(UserDAO.listUsers()));}catch(Exception e){statusLabel.setText("Could not load users: "+e.getMessage());}}
     @FXML private void handleCreate(){try{requireAdmin();UserDAO.createUser(usernameField.getText(),passwordField.getText(),roleBox.getValue(),user.username);usernameField.clear();passwordField.clear();load();statusLabel.setText("User created. They must change the initial password at login.");}catch(Exception e){statusLabel.setText("Could not create user: "+e.getMessage());}}
