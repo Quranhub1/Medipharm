@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
-<BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="medipharm.controllers.AlertsController">
+<BorderPane fx:id="root" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="medipharm.controllers.AlertsController">
  <top>
   <VBox spacing="10" style="-fx-padding:18 20 12 20;">
    <HBox alignment="CENTER_LEFT" spacing="12">
@@ -55,8 +55,10 @@
       <TextField fx:id="criticalDaysField" promptText="30" prefWidth="95" GridPane.rowIndex="0" GridPane.columnIndex="3"/>
       <Label text="Critical stock (units)" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
       <TextField fx:id="criticalStockField" promptText="2" prefWidth="95" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
-      <Label text="Auto-refresh (seconds)" GridPane.rowIndex="1" GridPane.columnIndex="2"/>
-      <TextField fx:id="refreshSecondsField" promptText="60" prefWidth="95" GridPane.rowIndex="1" GridPane.columnIndex="3"/>
+      <Label text="Low-stock threshold (units)" GridPane.rowIndex="1" GridPane.columnIndex="2"/>
+      <TextField fx:id="lowStockField" promptText="10" prefWidth="95" GridPane.rowIndex="1" GridPane.columnIndex="3"/>
+      <Label text="Auto-refresh (seconds)" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+      <TextField fx:id="refreshSecondsField" promptText="60" prefWidth="95" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
      </GridPane>
      <HBox spacing="18">
       <CheckBox fx:id="expiredEnabled" text="Expired batches"/>
@@ -67,7 +69,7 @@
      <HBox alignment="CENTER_RIGHT">
       <Button fx:id="saveSettingsButton" text="SAVE ALERT SETTINGS" onAction="#handleSaveSettings"/>
      </HBox>
-     <Label text="Low-stock alerts use each medicine batch's configured reorder level. Critical stock is a separate threshold. Expiry dates are evaluated per batch." wrapText="true" style="-fx-text-fill:#64748b;-fx-font-size:11px;"/>
+     <Label text="Low-stock and critical-stock thresholds are global unit counts. Expiry dates are evaluated per batch." wrapText="true" style="-fx-text-fill:#64748b;-fx-font-size:11px;"/>
     </VBox>
    </content>
   </TitledPane>
