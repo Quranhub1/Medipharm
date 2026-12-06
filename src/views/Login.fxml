@@ -1,6 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
-<BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="medipharm.controllers.LoginController" prefWidth="900" prefHeight="600">
- <center><VBox alignment="CENTER" spacing="14" maxWidth="360"><Label text="MEDIPHARM" style="-fx-font-size:28px;-fx-font-weight:bold;"/><Label text="Pharmacy Management System"/><TextField fx:id="usernameField" promptText="Username"/><PasswordField fx:id="passwordField" promptText="Password"/><Button text="Login" maxWidth="Infinity" onAction="#handleLogin"/><Button text="Exit" maxWidth="Infinity" onAction="#handleExit"/><Label fx:id="statusLabel" textFill="#c62828" wrapText="true"/></VBox></center>
+<?import javafx.scene.image.ImageView?>
+<BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="medipharm.controllers.LoginController" prefWidth="900" prefHeight="600" style="-fx-background-color:#f5f8fc;">
+ <center>
+  <VBox alignment="CENTER" spacing="12" maxWidth="360" style="-fx-padding:24;">
+   <ImageView fx:id="logoImage" fitWidth="390" fitHeight="250" preserveRatio="true" smooth="true"/>
+   <Label text="Sign in to continue" style="-fx-font-size:15px;-fx-text-fill:#526174;"/>
+   <TextField fx:id="usernameField" promptText="Username" maxWidth="320"/>
+   <PasswordField fx:id="passwordField" promptText="Password" maxWidth="320"/>
+   <Button text="Login" maxWidth="320" onAction="#handleLogin" style="-fx-background-color:#145da0;-fx-text-fill:white;-fx-font-weight:bold;"/>
+   <Button text="Exit" maxWidth="320" onAction="#handleExit"/>
+   <Label fx:id="statusLabel" textFill="#c62828" wrapText="true"/>
+  </VBox>
+ </center>
 </BorderPane>
