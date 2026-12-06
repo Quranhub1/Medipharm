@@ -36,7 +36,7 @@ public class Main extends Application {
         AppLogger.installUncaughtExceptionHandlers();
         try {
             launch(args);
-        } catch (Throwable error) {
+        } catch (RuntimeException | Error error) {
             AppLogger.error("Application startup", error);
             throw error;
         }
