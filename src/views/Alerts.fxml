@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="medipharm.controllers.AlertsController">
+ <top>
+  <VBox spacing="10" style="-fx-padding:18 20 12 20;">
+   <HBox alignment="CENTER_LEFT" spacing="12">
+    <VBox spacing="3">
+     <Label text="ALERTS &amp; NOTIFICATIONS" style="-fx-font-size:23px;-fx-font-weight:bold;"/>
+     <Label text="Live stock and batch-expiry monitoring" style="-fx-text-fill:#64748b;"/>
+    </VBox>
+    <Region HBox.hgrow="ALWAYS"/>
+    <Button text="REFRESH NOW" onAction="#handleRefresh"/>
+    <Button fx:id="acknowledgeButton" text="ACKNOWLEDGE SELECTED" onAction="#handleAcknowledge"/>
+   </HBox>
+   <GridPane hgap="12" vgap="8">
+    <VBox spacing="4" style="-fx-background-color:#eef4ff;-fx-padding:13;-fx-background-radius:7;" GridPane.columnIndex="0">
+     <Label text="ACTIVE ALERTS"/><Label fx:id="totalAlertsLabel" text="0" style="-fx-font-size:25px;-fx-font-weight:bold;"/>
+    </VBox>
+    <VBox spacing="4" style="-fx-background-color:#fff0f0;-fx-padding:13;-fx-background-radius:7;" GridPane.columnIndex="1">
+     <Label text="CRITICAL"/><Label fx:id="criticalAlertsLabel" text="0" style="-fx-font-size:25px;-fx-font-weight:bold;-fx-text-fill:#b91c1c;"/>
+    </VBox>
+    <VBox spacing="4" style="-fx-background-color:#fff7e8;-fx-padding:13;-fx-background-radius:7;" GridPane.columnIndex="2">
+     <Label text="WARNINGS"/><Label fx:id="warningAlertsLabel" text="0" style="-fx-font-size:25px;-fx-font-weight:bold;-fx-text-fill:#b45309;"/>
+    </VBox>
+   </GridPane>
+  </VBox>
+ </top>
+ <center>
+  <VBox spacing="10" style="-fx-padding:8 20 12 20;">
+   <Label text="CURRENT INVENTORY ALERTS" style="-fx-font-weight:bold;-fx-font-size:14px;"/>
+   <TableView fx:id="alertsTable" VBox.vgrow="ALWAYS">
+    <columns>
+     <TableColumn fx:id="severityColumn" text="Severity" prefWidth="90"/>
+     <TableColumn fx:id="typeColumn" text="Alert type" prefWidth="145"/>
+     <TableColumn fx:id="medicineColumn" text="Medicine" prefWidth="190"/>
+     <TableColumn fx:id="batchColumn" text="Batch" prefWidth="105"/>
+     <TableColumn fx:id="expiryColumn" text="Expiry" prefWidth="105"/>
+     <TableColumn fx:id="stockColumn" text="Units" prefWidth="65"/>
+     <TableColumn fx:id="statusColumn" text="Acknowledgement" prefWidth="190"/>
+    </columns>
+   </TableView>
+   <Label fx:id="statusLabel" text="Alerts are checked automatically." wrapText="true" style="-fx-text-fill:#475569;"/>
+  </VBox>
+ </center>
+ <bottom>
+  <TitledPane text="ALERT SETTINGS — ADMINISTRATOR" expanded="false" animated="false">
+   <content>
+    <VBox spacing="10" style="-fx-padding:12 20 16 20;">
+     <GridPane hgap="12" vgap="8">
+      <Label text="Expiry warning (days)" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+      <TextField fx:id="warningDaysField" promptText="90" prefWidth="95" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+      <Label text="Critical expiry (days)" GridPane.rowIndex="0" GridPane.columnIndex="2"/>
+      <TextField fx:id="criticalDaysField" promptText="30" prefWidth="95" GridPane.rowIndex="0" GridPane.columnIndex="3"/>
+      <Label text="Critical stock (units)" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+      <TextField fx:id="criticalStockField" promptText="2" prefWidth="95" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+      <Label text="Auto-refresh (seconds)" GridPane.rowIndex="1" GridPane.columnIndex="2"/>
+      <TextField fx:id="refreshSecondsField" promptText="60" prefWidth="95" GridPane.rowIndex="1" GridPane.columnIndex="3"/>
+     </GridPane>
+     <HBox spacing="18" wrapText="true">
+      <CheckBox fx:id="expiredEnabled" text="Expired batches"/>
+      <CheckBox fx:id="expiryEnabled" text="Nearing expiry"/>
+      <CheckBox fx:id="lowStockEnabled" text="Low / critical stock"/>
+      <CheckBox fx:id="outOfStockEnabled" text="Out of stock"/>
+     </HBox>
+     <HBox alignment="CENTER_RIGHT">
+      <Button fx:id="saveSettingsButton" text="SAVE ALERT SETTINGS" onAction="#handleSaveSettings"/>
+     </HBox>
+     <Label text="Low-stock alerts use each medicine batch's configured reorder level. Critical stock is a separate threshold. Expiry dates are evaluated per batch." wrapText="true" style="-fx-text-fill:#64748b;-fx-font-size:11px;"/>
+    </VBox>
+   </content>
+  </TitledPane>
+ </bottom>
+</BorderPane>
