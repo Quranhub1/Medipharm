@@ -14,6 +14,7 @@ public final class AlertService {
         int expiryWarningDays,
         int criticalExpiryDays,
         int criticalStockUnits,
+        int lowStockUnits,
         int refreshSeconds,
         boolean enableExpired,
         boolean enableExpiry,
@@ -34,6 +35,7 @@ public final class AlertService {
         "expiry_warning_days", "90",
         "critical_expiry_days", "30",
         "critical_stock_units", "2",
+        "low_stock_units", "10",
         "refresh_seconds", "60",
         "enable_expired", "true",
         "enable_expiry", "true",
@@ -66,7 +68,7 @@ public final class AlertService {
         }
         return new Settings(
             integer(values, "expiry_warning_days"), integer(values, "critical_expiry_days"),
-            integer(values, "critical_stock_units"), integer(values, "refresh_seconds"),
+            integer(values, "critical_stock_units"), integer(values, "low_stock_units"), integer(values, "refresh_seconds"),
             bool(values, "enable_expired"), bool(values, "enable_expiry"),
             bool(values, "enable_low_stock"), bool(values, "enable_out_of_stock")
         );
@@ -80,6 +82,8 @@ public final class AlertService {
             throw new IllegalArgumentException("Critical expiry days must be between 0 and the expiry warning period.");
         if (settings.criticalStockUnits() < 1 || settings.criticalStockUnits() > 100000)
             throw new IllegalArgumentException("Critical stock threshold must be between 1 and 100000 units.");
+        if (settings.lowStockUnits() < 1 || settings.lowStockUnits() > 100000)
+            throw new IllegalArgumentException("Low-stock threshold must be between 1 and 100000 units.");
         if (settings.refreshSeconds() < 15 || settings.refreshSeconds() > 3600)
             throw new IllegalArgumentException("Automatic refresh must be between 15 and 3600 seconds.");
 
@@ -88,6 +92,7 @@ public final class AlertService {
         values.put("expiry_warning_days", String.valueOf(settings.expiryWarningDays()));
         values.put("critical_expiry_days", String.valueOf(settings.criticalExpiryDays()));
         values.put("critical_stock_units", String.valueOf(settings.criticalStockUnits()));
+        values.put("low_stock_units", String.valueOf(settings.lowStockUnits()));
         values.put("refresh_seconds", String.valueOf(settings.refreshSeconds()));
         values.put("enable_expired", String.valueOf(settings.enableExpired()));
         values.put("enable_expiry", String.valueOf(settings.enableExpiry()));
@@ -127,7 +132,7 @@ public final class AlertService {
         LocalDate warningDate = today.plusDays(settings.expiryWarningDays());
         LocalDate criticalDate = today.plusDays(settings.criticalExpiryDays());
 
-        String sql = "SELECT id,name,strength,batch,expiry,stock,low_stock_level FROM medicines ORDER BY name COLLATE NOCASE,batch";
+        String sql = "SELECT id,name,strength,batch,expiry,stock FROM medicines ORDER BY name COLLATE NOCASE,batch";
         try (Connection c = Database.getConnection();
              PreparedStatement p = c.prepareStatement(sql);
              ResultSet r = p.executeQuery()) {
@@ -138,8 +143,7 @@ public final class AlertService {
                 String batch = Objects.toString(r.getString("batch"), "—");
                 String expiry = r.getString("expiry");
                 int stock = r.getInt("stock");
-                int lowLevel = r.getInt("low_stock_level");
-                String displayName = strength.isBlank() ? name : name + " " + strength;
+                 String displayName = strength.isBlank() ? name : name + " " + strength;
 
                 if (expiry != null && !expiry.isBlank()) {
                     try {
@@ -160,8 +164,8 @@ public final class AlertService {
                     add(alerts, acknowledgements, id, "OUT OF STOCK", "CRITICAL", displayName, batch, expiry, stock, "No units are currently available.");
                 } else if (stock > 0 && settings.enableLowStock() && stock <= settings.criticalStockUnits()) {
                     add(alerts, acknowledgements, id, "CRITICAL LOW STOCK", "CRITICAL", displayName, batch, expiry, stock, "Only " + stock + " unit(s) remain; critical threshold is " + settings.criticalStockUnits() + ".");
-                } else if (stock > 0 && settings.enableLowStock() && stock <= lowLevel) {
-                    add(alerts, acknowledgements, id, "LOW STOCK", "WARNING", displayName, batch, expiry, stock, "Stock is at or below this batch's reorder level (" + lowLevel + ").");
+                } else if (stock > 0 && settings.enableLowStock() && stock <= settings.lowStockUnits()) {
+                    add(alerts, acknowledgements, id, "LOW STOCK", "WARNING", displayName, batch, expiry, stock, "Stock is at or below the configured low-stock threshold (" + settings.lowStockUnits() + ").");
                 }
             }
         }
