@@ -1,0 +1,13 @@
+package medipharm.controllers;
+import javafx.collections.FXCollections;import javafx.fxml.FXML;import javafx.scene.control.*;import medipharm.database.PatientDAO;import medipharm.models.Patient;
+public class PatientsController {
+ @FXML private TableView<Patient> patientsTable;@FXML private TableColumn<Patient,String> numberColumn,nameColumn,phoneColumn;@FXML private TextField numberField,nameField,phoneField,ageField,searchField;@FXML private ComboBox<String> sexBox;@FXML private TextArea allergiesArea,notesArea,historyArea;@FXML private Label statusLabel;
+ @FXML public void initialize(){numberColumn.setCellValueFactory(c->new javafx.beans.property.SimpleStringProperty(c.getValue().getPatientNumber()));nameColumn.setCellValueFactory(c->new javafx.beans.property.SimpleStringProperty(c.getValue().getFullName()));phoneColumn.setCellValueFactory(c->new javafx.beans.property.SimpleStringProperty(c.getValue().getPhone()));sexBox.setItems(FXCollections.observableArrayList("FEMALE","MALE","OTHER"));patientsTable.getSelectionModel().selectedItemProperty().addListener((o,a,b)->showHistory(b));load();}
+ @FXML private void handleSearch(){load();}
+ private void load(){try{patientsTable.setItems(FXCollections.observableArrayList(PatientDAO.search(searchField.getText())));statusLabel.setText(patientsTable.getItems().size()+" patient(s)");}catch(Exception e){statusLabel.setText("Patient load failed: "+e.getMessage());}}
+ @FXML private void handleAdd(){try{Integer age=ageField.getText().isBlank()?null:Integer.valueOf(ageField.getText().trim());if(age!=null&&(age<0||age>130))throw new IllegalArgumentException("Enter a valid age");PatientDAO.add(new Patient(0,blank(numberField.getText()),nameField.getText(),blank(phoneField.getText()),age,sexBox.getValue(),allergiesArea.getText(),notesArea.getText()));clear();load();statusLabel.setText("Patient registered");}catch(Exception e){statusLabel.setText("Could not save patient: "+e.getMessage());}}
+ private void showHistory(Patient p){if(historyArea==null)return;if(p==null){historyArea.clear();return;}try{historyArea.setText(String.join("\n",PatientDAO.dispensingHistory(p.getId())));}catch(Exception e){historyArea.setText("History unavailable: "+e.getMessage());}}
+ @FXML private void handleClear(){clear();}
+ private void clear(){numberField.clear();nameField.clear();phoneField.clear();ageField.clear();sexBox.getSelectionModel().clearSelection();allergiesArea.clear();notesArea.clear();}
+ private String blank(String s){return s==null||s.isBlank()?null:s.trim();}
+}
