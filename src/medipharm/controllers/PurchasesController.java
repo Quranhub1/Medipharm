@@ -1,0 +1,26 @@
+package medipharm.controllers;
+
+import javafx.collections.FXCollections;
+import javafx.fxml.FXML;
+import javafx.scene.control.*;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.beans.property.SimpleObjectProperty;
+import medipharm.database.MedicineDAO;
+import medipharm.models.*;
+import medipharm.services.PurchasingService;
+import java.util.*;
+
+public class PurchasesController implements UserAwareController {
+    @FXML private ComboBox<Supplier> supplierBox;@FXML private ComboBox<Medicine> medicineBox;
+    @FXML private TextField supplierNameField,supplierPhoneField,invoiceField,quantityField,costField;
+    @FXML private Button addSupplierButton,receiveButton;
+    @FXML private TableView<PurchaseRecord> purchasesTable;
+    @FXML private TableColumn<PurchaseRecord,String> dateColumn,invoiceColumn,supplierColumn,medicineColumn;
+    @FXML private TableColumn<PurchaseRecord,Number> quantityColumn,costColumn,totalColumn;
+    @FXML private Label statusLabel;private User user;
+    @Override public void setUser(User user){this.user=user;boolean allowed=user!=null&&("ADMIN".equalsIgnoreCase(user.role)||"PHARMACIST".equalsIgnoreCase(user.role));addSupplierButton.setDisable(!allowed);receiveButton.setDisable(!allowed);if(!allowed)statusLabel.setText("Purchasing requires ADMIN or PHARMACIST access.");}
+    @FXML public void initialize(){dateColumn.setCellValueFactory(c->new SimpleStringProperty(c.getValue().getDate()));invoiceColumn.setCellValueFactory(c->new SimpleStringProperty(c.getValue().getInvoice()));supplierColumn.setCellValueFactory(c->new SimpleStringProperty(c.getValue().getSupplier()));medicineColumn.setCellValueFactory(c->new SimpleStringProperty(c.getValue().getMedicine()));quantityColumn.setCellValueFactory(c->new SimpleObjectProperty<Number>(c.getValue().getQuantity()));costColumn.setCellValueFactory(c->new SimpleObjectProperty<Number>(c.getValue().getUnitCost()));totalColumn.setCellValueFactory(c->new SimpleObjectProperty<Number>(c.getValue().getTotal()));quantityField.setText("1");load();}
+    private void load(){try{supplierBox.setItems(FXCollections.observableArrayList(PurchasingService.suppliers()));medicineBox.setItems(FXCollections.observableArrayList(MedicineDAO.getAllMedicines()));purchasesTable.setItems(FXCollections.observableArrayList(PurchasingService.recentPurchases(200)));}catch(Exception e){statusLabel.setText("Could not load purchasing data: "+e.getMessage());}}
+    @FXML private void handleAddSupplier(){try{if(user==null)throw new SecurityException("Sign in first.");PurchasingService.addSupplier(supplierNameField.getText(),null,supplierPhoneField.getText(),null,null);supplierNameField.clear();supplierPhoneField.clear();load();statusLabel.setText("Supplier added.");}catch(Exception e){statusLabel.setText("Supplier could not be saved: "+e.getMessage());}}
+    @FXML private void handleReceive(){try{if(user==null)throw new IllegalStateException("No authenticated user.");Supplier s=supplierBox.getValue();Medicine m=medicineBox.getValue();if(s==null||m==null)throw new IllegalArgumentException("Select supplier and medicine.");int q=Integer.parseInt(quantityField.getText().trim());double cost=Double.parseDouble(costField.getText().trim());long id=PurchasingService.receive(s.getId(),invoiceField.getText(),m.getId(),q,cost,user.username);load();statusLabel.setText("Stock received. Purchase record #"+id);invoiceField.clear();costField.clear();quantityField.setText("1");}catch(Exception e){statusLabel.setText("Purchase failed: "+e.getMessage());}}
+}
