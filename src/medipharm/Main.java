@@ -6,12 +6,14 @@ import javafx.scene.Scene;
 import javafx.scene.image.Image;
 import javafx.stage.Stage;
 import medipharm.config.Database;
+import medipharm.util.AppLogger;
 
 import java.io.InputStream;
 
 public class Main extends Application {
     @Override
     public void start(Stage stage) throws Exception {
+        AppLogger.installUncaughtExceptionHandlers();
         Database.initialize();
         FXMLLoader loader = new FXMLLoader(getClass().getResource("/views/Login.fxml"));
         Scene scene = new Scene(loader.load(), 900, 600);
@@ -31,6 +33,12 @@ public class Main extends Application {
     }
 
     public static void main(String[] args) {
-        launch(args);
+        AppLogger.installUncaughtExceptionHandlers();
+        try {
+            launch(args);
+        } catch (RuntimeException | Error error) {
+            AppLogger.error("Application startup", error);
+            throw error;
+        }
     }
 }

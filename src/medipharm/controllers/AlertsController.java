@@ -1,5 +1,7 @@
 package medipharm.controllers;
 
+
+import medipharm.util.AppLogger;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.beans.property.SimpleStringProperty;
@@ -51,14 +53,14 @@ public class AlertsController implements UserAwareController {
             loadSettings();
             refreshAlerts();
             restartAutoRefresh();
-        } catch (Exception e) {
+        } catch (Exception e) { AppLogger.error("AlertsController operation", e);
             statusLabel.setText("Could not initialise alerts: " + e.getMessage());
         }
     }
 
     @FXML private void handleRefresh() {
         try { refreshAlerts(); statusLabel.setText("Alerts refreshed from the live inventory database."); }
-        catch (Exception e) { statusLabel.setText("Refresh failed: " + e.getMessage()); }
+        catch (Exception e) { AppLogger.error("AlertsController operation", e); statusLabel.setText("Refresh failed: " + e.getMessage()); }
     }
 
     @FXML private void handleAcknowledge() {
@@ -69,7 +71,7 @@ public class AlertsController implements UserAwareController {
             AlertService.acknowledge(selected.key(), user.username);
             refreshAlerts();
             statusLabel.setText("Alert acknowledged. The inventory condition remains monitored until resolved.");
-        } catch (Exception e) { statusLabel.setText("Could not acknowledge alert: " + e.getMessage()); }
+        } catch (Exception e) { AppLogger.error("AlertsController operation", e); statusLabel.setText("Could not acknowledge alert: " + e.getMessage()); }
     }
 
     @FXML private void handleSaveSettings() {
@@ -88,12 +90,12 @@ public class AlertsController implements UserAwareController {
             refreshAlerts();
             restartAutoRefresh();
             statusLabel.setText("Alert settings saved successfully.");
-        } catch (Exception e) { statusLabel.setText("Settings were not saved: " + e.getMessage()); }
+        } catch (Exception e) { AppLogger.error("AlertsController operation", e); statusLabel.setText("Settings were not saved: " + e.getMessage()); }
     }
 
     private int parse(TextField field, String label) {
         try { return Integer.parseInt(field.getText().trim()); }
-        catch (RuntimeException e) { throw new IllegalArgumentException(label + " must be a whole number."); }
+        catch (RuntimeException e) { AppLogger.error("AlertsController operation", e); throw new IllegalArgumentException(label + " must be a whole number."); }
     }
 
     private void loadSettings() throws Exception {
@@ -124,7 +126,7 @@ public class AlertsController implements UserAwareController {
         int seconds = AlertService.getSettings().refreshSeconds();
         refreshTimeline = new Timeline(new KeyFrame(Duration.seconds(seconds), e -> {
             try { refreshAlerts(); }
-            catch (Exception ex) { statusLabel.setText("Automatic alert refresh failed: " + ex.getMessage()); }
+            catch (Exception ex) { AppLogger.error("AlertsController operation", ex); statusLabel.setText("Automatic alert refresh failed: " + ex.getMessage()); }
         }));
         refreshTimeline.setCycleCount(Timeline.INDEFINITE);
         refreshTimeline.play();

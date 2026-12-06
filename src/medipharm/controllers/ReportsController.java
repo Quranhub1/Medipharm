@@ -12,6 +12,7 @@ import javafx.beans.property.SimpleObjectProperty;
 import medipharm.config.Database;
 import medipharm.models.*;
 import medipharm.services.SalesService;
+import medipharm.util.AppLogger;
 import java.awt.Desktop;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -52,6 +53,7 @@ public class ReportsController implements UserAwareController {
             String receiptHtml=SalesService.receipt(selected.id());
             showHistoricalReceipt(receiptHtml,selected);
         }catch(Exception e){
+            AppLogger.error("Retrieve historical receipt for reprinting",e);
             statusLabel.setText("Could not retrieve receipt "+selected.receiptNo()+": "+describeError(e));
             new Alert(Alert.AlertType.ERROR,"Could not retrieve the selected receipt.\n"+describeError(e)).showAndWait();
         }
@@ -76,6 +78,7 @@ public class ReportsController implements UserAwareController {
                 statusLabel.setText("Receipt "+sale.receiptNo()+" is ready to print.");
             }else if(newState==Worker.State.FAILED&&!failed[0]){
                 failed[0]=true;
+                AppLogger.error("Render historical receipt in JavaFX WebView",webView.getEngine().getLoadWorker().getException());
                 dialog.close();
                 javafx.application.Platform.runLater(()->openReceiptInBrowser(html,sale));
             }
@@ -91,6 +94,7 @@ public class ReportsController implements UserAwareController {
                         if(job.endJob())statusLabel.setText("Historical receipt "+sale.receiptNo()+" sent to printer.");
                         else statusLabel.setText("The printer did not accept receipt "+sale.receiptNo()+".");
                     }catch(Exception e){
+                        AppLogger.error("Print historical receipt",e);
                         job.cancelJob();
                         statusLabel.setText("Receipt printing failed: "+describeError(e));
                     }
@@ -108,6 +112,7 @@ public class ReportsController implements UserAwareController {
             Desktop.getDesktop().browse(file.toUri());
             statusLabel.setText("Receipt "+sale.receiptNo()+" opened in your browser. Use the browser's Print command.");
         }catch(Exception e){
+            AppLogger.error("Open historical receipt in system browser",e);
             statusLabel.setText("Receipt preview and browser opening failed: "+describeError(e));
             new Alert(Alert.AlertType.ERROR,"Could not open the historical receipt for printing.\n"+describeError(e)).showAndWait();
         }
@@ -136,7 +141,7 @@ public class ReportsController implements UserAwareController {
                 stockValueLabel.setText(money(c,"SELECT COALESCE(SUM(stock*cost_price),0) FROM medicines",null,null));
             }
             statusLabel.setText(rows.size()+" sales transaction(s); select a sale and choose PRINT RECEIPT to reprint it. Figures cover the selected date range except current stock value.");
-        }catch(Exception e){statusLabel.setText("Report failed: "+e.getMessage());}
+        }catch(Exception e){AppLogger.error("Refresh sales and pharmacy reports",e);statusLabel.setText("Report failed: "+e.getMessage());}
     }
 
     private String money(Connection c,String sql,LocalDate from,LocalDate to)throws SQLException{

@@ -1,5 +1,7 @@
 package medipharm.controllers;
 
+
+import medipharm.util.AppLogger;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
@@ -24,7 +26,7 @@ public class PurchasesController implements UserAwareController {
         supplierBox.setVisibleRowCount(12);medicineBox.setVisibleRowCount(12);
         quantityField.setText("1");load();
     }
-    private void load(){try{supplierBox.setItems(FXCollections.observableArrayList(PurchasingService.suppliers()));medicineBox.setItems(FXCollections.observableArrayList(MedicineDAO.getAllMedicines()));purchasesTable.setItems(FXCollections.observableArrayList(PurchasingService.recentPurchases(200)));}catch(Exception e){statusLabel.setText("Could not load purchasing data: "+e.getMessage());}}
-    @FXML private void handleAddSupplier(){try{if(user==null)throw new SecurityException("Sign in first.");PurchasingService.addSupplier(supplierNameField.getText(),null,supplierPhoneField.getText(),null,null);supplierNameField.clear();supplierPhoneField.clear();load();statusLabel.setText("Supplier added.");}catch(Exception e){statusLabel.setText("Supplier could not be saved: "+e.getMessage());}}
-    @FXML private void handleReceive(){try{if(user==null)throw new IllegalStateException("No authenticated user.");Supplier s=supplierBox.getValue();Medicine m=medicineBox.getValue();if(s==null||m==null)throw new IllegalArgumentException("Select supplier and medicine.");int q=Integer.parseInt(quantityField.getText().trim());double cost=Double.parseDouble(costField.getText().trim());long id=PurchasingService.receive(s.getId(),invoiceField.getText(),m.getId(),q,cost,user.username);load();statusLabel.setText("Stock received. Purchase record #"+id);invoiceField.clear();costField.clear();quantityField.setText("1");}catch(Exception e){statusLabel.setText("Purchase failed: "+e.getMessage());}}
+    private void load(){try{supplierBox.setItems(FXCollections.observableArrayList(PurchasingService.suppliers()));medicineBox.setItems(FXCollections.observableArrayList(MedicineDAO.getAllMedicines()));purchasesTable.setItems(FXCollections.observableArrayList(PurchasingService.recentPurchases(200)));}catch(Exception e){ AppLogger.error("PurchasesController operation", e);statusLabel.setText("Could not load purchasing data: "+e.getMessage());}}
+    @FXML private void handleAddSupplier(){try{if(user==null)throw new SecurityException("Sign in first.");PurchasingService.addSupplier(supplierNameField.getText(),null,supplierPhoneField.getText(),null,null);supplierNameField.clear();supplierPhoneField.clear();load();statusLabel.setText("Supplier added.");}catch(Exception e){ AppLogger.error("PurchasesController operation", e);statusLabel.setText("Supplier could not be saved: "+e.getMessage());}}
+    @FXML private void handleReceive(){try{if(user==null)throw new IllegalStateException("No authenticated user.");Supplier s=supplierBox.getValue();Medicine m=medicineBox.getValue();if(s==null||m==null)throw new IllegalArgumentException("Select supplier and medicine.");int q=Integer.parseInt(quantityField.getText().trim());double cost=Double.parseDouble(costField.getText().trim());long id=PurchasingService.receive(s.getId(),invoiceField.getText(),m.getId(),q,cost,user.username);load();statusLabel.setText("Stock received. Purchase record #"+id);invoiceField.clear();costField.clear();quantityField.setText("1");}catch(Exception e){ AppLogger.error("PurchasesController operation", e);statusLabel.setText("Purchase failed: "+e.getMessage());}}
 }

@@ -1,5 +1,7 @@
 package medipharm.controllers;
 
+
+import medipharm.util.AppLogger;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
@@ -36,7 +38,7 @@ public class DispenseController implements UserAwareController {
                     .filter(m->m.getStock()>0&&isDispensableExpiry(m.getExpiry()))
                     .collect(Collectors.toList())
             ));
-        }catch(Exception e){statusLabel.setText("Medicine lookup failed: "+e.getMessage());}
+        }catch(Exception e){ AppLogger.error("DispenseController operation", e);statusLabel.setText("Medicine lookup failed: "+e.getMessage());}
     }
 
     private boolean isDispensableExpiry(String value){
@@ -47,7 +49,7 @@ public class DispenseController implements UserAwareController {
 
     private void loadPatients(){
         try{patientBox.setItems(FXCollections.observableArrayList(PatientDAO.search("")));}
-        catch(Exception e){statusLabel.setText("Patient lookup failed: "+e.getMessage());}
+        catch(Exception e){ AppLogger.error("DispenseController operation", e);statusLabel.setText("Patient lookup failed: "+e.getMessage());}
     }
 
     @FXML private void handleDispense(){
@@ -62,7 +64,7 @@ public class DispenseController implements UserAwareController {
             statusLabel.setText("Dispensing recorded. Transaction #"+id);
             quantityField.clear();
             loadMedicines();
-        }catch(NumberFormatException e){statusLabel.setText("Dispensing failed: enter a whole-number quantity.");}
-        catch(Exception e){statusLabel.setText("Dispensing failed: "+e.getMessage());}
+        }catch(NumberFormatException e){AppLogger.error("Validate dispensing quantity",e);statusLabel.setText("Dispensing failed: enter a whole-number quantity.");}
+        catch(Exception e){ AppLogger.error("DispenseController operation", e);statusLabel.setText("Dispensing failed: "+e.getMessage());}
     }
 }
