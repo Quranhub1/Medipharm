@@ -80,7 +80,7 @@ public class POSController implements UserAwareController {
         statusLabel.setText("Sale completed. Receipt " + result.receiptNo());
 
         try {
-            showReceipt(SalesService.receipt(result.saleId()));
+            showReceipt(SalesService.receipt(result.saleId()), () -> showPlainReceipt(result, soldItems));
         } catch (Exception e) {
             statusLabel.setText("Sale completed (" + result.receiptNo()
                     + "), but the formatted receipt could not be generated: " + describeError(e));
@@ -145,7 +145,7 @@ public class POSController implements UserAwareController {
     }
     private void updateTotals(){double subtotal=cart.stream().mapToDouble(SaleLine::getLineTotal).sum(),discount=0,paid=0;try{discount=discountField.getText().isBlank()?0:Double.parseDouble(discountField.getText());}catch(Exception ignored){}try{paid=paidField.getText().isBlank()?0:Double.parseDouble(paidField.getText());}catch(Exception ignored){}double total=Math.max(0,subtotal-discount);subtotalLabel.setText(String.format(Locale.ROOT,"%.2f",subtotal));totalLabel.setText(String.format(Locale.ROOT,"%.2f",total));changeLabel.setText(String.format(Locale.ROOT,"%.2f",Math.max(0,paid-total)));}
     private double parseMoney(String value,String field){try{double n=Double.parseDouble(value.trim());if(!Double.isFinite(n)||n<0)throw new NumberFormatException();return n;}catch(Exception e){throw new IllegalArgumentException(field+" must be a valid non-negative amount.");}}
-    private void showReceipt(String receipt) {
+    private void showReceipt(String receipt, Runnable onPreviewFailure) {
         WebView webView = new WebView();
         webView.setPrefSize(720, 820);
         webView.getEngine().loadContent(receipt, "text/html");
@@ -166,7 +166,9 @@ public class POSController implements UserAwareController {
                     if (newState == Worker.State.SUCCEEDED) {
                         printButton.setDisable(false);
                     } else if (newState == Worker.State.FAILED) {
-                        statusLabel.setText("Receipt preview could not be loaded.");
+                        statusLabel.setText("Sale completed, but the formatted receipt preview failed. Opening the printable fallback.");
+                        dialog.close();
+                        javafx.application.Platform.runLater(onPreviewFailure);
                     }
                 }
         );
