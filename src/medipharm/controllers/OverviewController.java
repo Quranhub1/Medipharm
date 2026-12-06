@@ -56,27 +56,47 @@ public class OverviewController implements UserAwareController {
 
     private void loadCategoryChart(Connection c)throws SQLException{
         List<PieChart.Data> data=new ArrayList<>();
-        String sql="SELECT COALESCE(NULLIF(category,''),'Uncategorized') category,SUM(stock) units FROM medicines GROUP BY COALESCE(NULLIF(category,''),'Uncategorized') HAVING SUM(stock)>0 ORDER BY units DESC";
+        Map<String,String> categoryColors=new HashMap<>();
+        String sql="SELECT COALESCE(NULLIF(TRIM(category),''),'Uncategorized') category,SUM(stock) units " +
+                   "FROM medicines " +
+                   "GROUP BY COALESCE(NULLIF(TRIM(category),''),'Uncategorized') " +
+                   "HAVING SUM(stock)>0 " +
+                   "ORDER BY units DESC, category COLLATE NOCASE ASC";
         try(PreparedStatement p=c.prepareStatement(sql);ResultSet r=p.executeQuery()){
-            while(r.next())data.add(new PieChart.Data(r.getString(1)+" ("+r.getInt(2)+")",r.getInt(2)));
+            while(r.next()){
+                String category=r.getString("category");
+                int units=r.getInt("units");
+                data.add(new PieChart.Data(category+" ("+units+")",units));
+                int colorIndex=Math.floorMod(category.toLowerCase(Locale.ROOT).hashCode(),CATEGORY_COLORS.length);
+                categoryColors.put(category,CATEGORY_COLORS[colorIndex]);
+            }
         }
 
+        // Rebuild both components from the same ordered snapshot on every refresh.
+        categoryChart.setAnimated(false);
         categoryChart.setLegendVisible(false);
         categoryChart.setLabelsVisible(false);
-        categoryChart.setData(FXCollections.observableArrayList(data));
+        categoryChart.getData().clear();
         categoryLegend.getChildren().clear();
+        categoryChart.setData(FXCollections.observableArrayList(data));
 
-        for(int i=0;i<data.size();i++){
-            PieChart.Data slice=data.get(i);
-            String color=CATEGORY_COLORS[i % CATEGORY_COLORS.length];
+        for(PieChart.Data slice:data){
+            String category=slice.getName().replaceFirst(" \\(\\d+\\)$","");
+            String color=categoryColors.getOrDefault(category,CATEGORY_COLORS[0]);
             if(slice.getNode()!=null)slice.getNode().setStyle("-fx-pie-color: "+color+";");
+
             Circle marker=new Circle(5,Color.web(color));
             Label label=new Label(slice.getName());
+            label.setWrapText(false);
+            label.setMinWidth(Label.USE_PREF_SIZE);
             label.setStyle("-fx-font-size:11px; -fx-text-fill:#334155;");
             HBox item=new HBox(6,marker,label);
             item.setAlignment(Pos.CENTER_LEFT);
             item.setMinWidth(HBox.USE_PREF_SIZE);
+            item.setPrefWidth(HBox.USE_COMPUTED_SIZE);
             categoryLegend.getChildren().add(item);
         }
+        categoryLegend.setMinWidth(HBox.USE_PREF_SIZE);
+        categoryLegend.setPrefWidth(HBox.USE_COMPUTED_SIZE);
     }
 }
