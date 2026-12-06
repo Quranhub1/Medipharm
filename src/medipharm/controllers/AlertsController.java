@@ -15,7 +15,8 @@ import medipharm.services.AlertService.Settings;
 public class AlertsController implements UserAwareController {
     @FXML private TableView<AlertItem> alertsTable;
     @FXML private TableColumn<AlertItem,String> severityColumn,typeColumn,medicineColumn,batchColumn,expiryColumn,stockColumn,messageColumn,statusColumn;
-    @FXML private TextField warningDaysField,criticalDaysField,criticalStockField,refreshSecondsField;
+    @FXML private TextField warningDaysField,criticalDaysField,criticalStockField,lowStockField,refreshSecondsField;
+    @FXML private javafx.scene.layout.BorderPane root;
     @FXML private CheckBox expiredEnabled,expiryEnabled,lowStockEnabled,outOfStockEnabled;
     @FXML private Button saveSettingsButton,acknowledgeButton;
     @FXML private Label totalAlertsLabel,criticalAlertsLabel,warningAlertsLabel,statusLabel;
@@ -40,6 +41,9 @@ public class AlertsController implements UserAwareController {
         messageColumn.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().message()));
         statusColumn.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().status()));
         alertsTable.setPlaceholder(new Label("No active inventory alerts. Your stock is within the configured thresholds."));
+        root.sceneProperty().addListener((observable, oldScene, newScene) -> {
+            if (newScene == null && refreshTimeline != null) refreshTimeline.stop();
+        });
         try {
             loadSettings();
             refreshAlerts();
@@ -71,6 +75,7 @@ public class AlertsController implements UserAwareController {
                 parse(warningDaysField, "Expiry warning days"),
                 parse(criticalDaysField, "Critical expiry days"),
                 parse(criticalStockField, "Critical stock units"),
+                parse(lowStockField, "Low-stock units"),
                 parse(refreshSecondsField, "Refresh interval"),
                 expiredEnabled.isSelected(), expiryEnabled.isSelected(),
                 lowStockEnabled.isSelected(), outOfStockEnabled.isSelected()
@@ -93,6 +98,7 @@ public class AlertsController implements UserAwareController {
         warningDaysField.setText(String.valueOf(s.expiryWarningDays()));
         criticalDaysField.setText(String.valueOf(s.criticalExpiryDays()));
         criticalStockField.setText(String.valueOf(s.criticalStockUnits()));
+        lowStockField.setText(String.valueOf(s.lowStockUnits()));
         refreshSecondsField.setText(String.valueOf(s.refreshSeconds()));
         expiredEnabled.setSelected(s.enableExpired());
         expiryEnabled.setSelected(s.enableExpiry());
