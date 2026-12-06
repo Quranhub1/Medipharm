@@ -14,7 +14,9 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.ArrayList;
 import java.util.Base64;
+import java.util.List;
 
 public final class Database {
     private static final Path DATA_DIR = Path.of(System.getProperty("user.home"), ".medipharm");
@@ -48,7 +50,6 @@ public final class Database {
                     CREATE TABLE IF NOT EXISTS users(
                         id INTEGER PRIMARY KEY AUTOINCREMENT,
                         username TEXT NOT NULL UNIQUE,
-                        password TEXT,
                         password_hash TEXT,
                         password_salt TEXT,
                         role TEXT NOT NULL DEFAULT 'CASHIER',
@@ -159,6 +160,18 @@ public final class Database {
         }
     }
 
+    private static boolean columnExists(Connection connection, String table, String column) throws SQLException {
+        try (Statement statement = connection.createStatement();
+             ResultSet result = statement.executeQuery("PRAGMA table_info(" + table + ")")) {
+            while (result.next()) {
+                if (column.equalsIgnoreCase(result.getString("name"))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     private static void migrateLegacyMedicineTable(Connection connection) throws SQLException {
         if (!tableExists(connection, "medicine")) {
             return;
@@ -174,17 +187,7 @@ public final class Database {
 
     private static void addColumnIfMissing(Connection connection, String table, String column, String definition)
             throws SQLException {
-        boolean found = false;
-        try (Statement statement = connection.createStatement();
-             ResultSet result = statement.executeQuery("PRAGMA table_info(" + table + ")")) {
-            while (result.next()) {
-                if (column.equalsIgnoreCase(result.getString("name"))) {
-                    found = true;
-                    break;
-                }
-            }
-        }
-        if (!found) {
+        if (!columnExists(connection, table, column)) {
             try (Statement statement = connection.createStatement()) {
                 statement.execute("ALTER TABLE " + table + " ADD COLUMN " + column + " " + definition);
             }
@@ -192,21 +195,46 @@ public final class Database {
     }
 
     private static void migrateLegacyUsers(Connection connection) throws SQLException {
+        if (!columnExists(connection, "users", "password")) {
+            return;
+        }
+
+        List<Integer> userIds = new ArrayList<>();
+        List<String> plainPasswords = new ArrayList<>();
         try (PreparedStatement query = connection.prepareStatement(
                 "SELECT id, password FROM users WHERE password IS NOT NULL " +
-                        "AND (password_hash IS NULL OR password_hash = '')");
+                        "AND (password_hash IS NULL OR password_hash = '' OR password_salt IS NULL OR password_salt = '')");
              ResultSet result = query.executeQuery()) {
             while (result.next()) {
-                String plainPassword = result.getString("password");
-                String salt = PasswordHasher.newSalt();
-                try (PreparedStatement update = connection.prepareStatement(
-                        "UPDATE users SET password_hash = ?, password_salt = ?, password = '[migrated]' WHERE id = ?")) {
-                    update.setString(1, PasswordHasher.hash(plainPassword, salt));
-                    update.setString(2, salt);
-                    update.setInt(3, result.getInt("id"));
-                    update.executeUpdate();
-                }
+                userIds.add(result.getInt("id"));
+                plainPasswords.add(result.getString("password"));
             }
+        }
+
+        for (int index = 0; index < userIds.size(); index++) {
+            String salt = PasswordHasher.newSalt();
+            String hash = PasswordHasher.hash(plainPasswords.get(index), salt);
+            try (PreparedStatement update = connection.prepareStatement(
+                    "UPDATE users SET password_hash = ?, password_salt = ? WHERE id = ?")) {
+                update.setString(1, hash);
+                update.setString(2, salt);
+                update.setInt(3, userIds.get(index));
+                update.executeUpdate();
+            }
+        }
+
+        try (Statement statement = connection.createStatement();
+             ResultSet result = statement.executeQuery(
+                     "SELECT COUNT(*) FROM users WHERE password_hash IS NULL OR password_hash = '' " +
+                             "OR password_salt IS NULL OR password_salt = ''")) {
+            if (result.next() && result.getInt(1) > 0) {
+                throw new SQLException("Some user accounts have no usable password hash. " +
+                        "The legacy password column was retained to protect account recovery.");
+            }
+        }
+
+        try (Statement statement = connection.createStatement()) {
+            statement.execute("ALTER TABLE users DROP COLUMN password");
         }
     }
 
@@ -225,8 +253,8 @@ public final class Database {
         String salt = PasswordHasher.newSalt();
 
         try (PreparedStatement insert = connection.prepareStatement(
-                "INSERT INTO users(username, password, password_hash, password_salt, role, active, must_change_password) " +
-                        "VALUES('admin', '[managed]', ?, ?, 'ADMIN', 1, 1)")) {
+                "INSERT INTO users(username, password_hash, password_salt, role, active, must_change_password) " +
+                        "VALUES('admin', ?, ?, 'ADMIN', 1, 1)")) {
             insert.setString(1, PasswordHasher.hash(password, salt));
             insert.setString(2, salt);
             insert.executeUpdate();
