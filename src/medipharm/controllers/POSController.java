@@ -80,10 +80,12 @@ public class POSController implements UserAwareController {
         statusLabel.setText("Sale completed. Receipt " + result.receiptNo());
 
         try {
-            showReceipt(SalesService.receipt(result.saleId()), () -> showPlainReceipt(result, soldItems));
+            String formattedReceipt = SalesService.receipt(result.saleId());
+            showReceipt(formattedReceipt, () -> openFormattedReceiptInBrowser(
+                    formattedReceipt, result, soldItems));
         } catch (Exception e) {
             statusLabel.setText("Sale completed (" + result.receiptNo()
-                    + "), but the formatted receipt could not be generated: " + describeError(e));
+                    + "), but the designed receipt could not be generated: " + describeError(e));
             showPlainReceipt(result, soldItems);
         }
     }
@@ -96,6 +98,32 @@ public class POSController implements UserAwareController {
         String message = root.getMessage();
         return root.getClass().getSimpleName()
                 + (message == null || message.isBlank() ? "" : ": " + message);
+    }
+
+    /**
+     * Preserve the fully designed HTML receipt when JavaFX WebView/WebKit is
+     * unavailable or fails to render. The system browser renders the same HTML
+     * (including branding, logo, table and styling); plain text is last resort.
+     */
+    private void openFormattedReceiptInBrowser(String html,
+                                                SalesService.CheckoutResult result,
+                                                List<SaleLine> soldItems) {
+        try {
+            if (!java.awt.Desktop.isDesktopSupported()
+                    || !java.awt.Desktop.getDesktop().isSupported(java.awt.Desktop.Action.BROWSE)) {
+                throw new IllegalStateException("No default browser is available.");
+            }
+            java.nio.file.Path receiptFile = java.nio.file.Files.createTempFile(
+                    "medipharm-receipt-", ".html");
+            java.nio.file.Files.writeString(receiptFile, html, java.nio.charset.StandardCharsets.UTF_8);
+            java.awt.Desktop.getDesktop().browse(receiptFile.toUri());
+            statusLabel.setText("Sale completed (" + result.receiptNo()
+                    + "). The original designed receipt was opened in your browser.");
+        } catch (Exception browserError) {
+            statusLabel.setText("Designed receipt preview and browser opening failed: "
+                    + describeError(browserError) + ". Showing text fallback.");
+            showPlainReceipt(result, soldItems);
+        }
     }
 
     private void showPlainReceipt(SalesService.CheckoutResult result, List<SaleLine> soldItems) {
