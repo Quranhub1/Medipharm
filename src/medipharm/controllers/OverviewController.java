@@ -1,5 +1,7 @@
 package medipharm.controllers;
 
+
+import medipharm.util.AppLogger;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
@@ -45,7 +47,7 @@ public class OverviewController implements UserAwareController {
             patientsLabel.setText(count(c,"SELECT COUNT(*) FROM patients"));
             unitsLabel.setText(count(c,"SELECT COALESCE(SUM(stock),0) FROM medicines"));
             loadRecentSales(c);loadTopMedicines(c);loadExpiryAlerts(c);loadSalesTrend(c);loadCategoryChart(c);
-        }catch(Exception e){if(salesTodayLabel!=null)salesTodayLabel.setText("Unavailable");}
+        }catch(Exception e){ AppLogger.error("OverviewController operation", e);if(salesTodayLabel!=null)salesTodayLabel.setText("Unavailable");}
     }
 
     private String count(Connection c,String sql)throws SQLException{try(Statement s=c.createStatement();ResultSet r=s.executeQuery(sql)){return r.next()?r.getString(1):"0";}}
