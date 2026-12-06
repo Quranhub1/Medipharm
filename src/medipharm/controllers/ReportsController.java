@@ -5,6 +5,7 @@ import javafx.fxml.FXML;
 import javafx.scene.Node;
 import javafx.scene.control.*;
 import javafx.scene.web.WebView;
+import javafx.stage.Screen;
 import javafx.concurrent.Worker;
 import javafx.print.PrinterJob;
 import javafx.beans.property.SimpleStringProperty;
@@ -61,14 +62,14 @@ public class ReportsController implements UserAwareController {
 
     private void showHistoricalReceipt(String html,SalesService.SaleRecord sale){
         WebView webView=new WebView();
-        webView.setPrefSize(720,820);
+        webView.setMinSize(0, 0);
         ButtonType print=new ButtonType("PRINT",ButtonBar.ButtonData.OTHER);
         ButtonType close=new ButtonType("CLOSE",ButtonBar.ButtonData.CANCEL_CLOSE);
         Dialog<ButtonType> dialog=new Dialog<>();
         dialog.setTitle("MEDIPHARM - Reprint Receipt "+sale.receiptNo());
         dialog.getDialogPane().getButtonTypes().addAll(print,close);
         dialog.getDialogPane().setContent(webView);
-        dialog.getDialogPane().setPrefSize(760,900);
+        fitReceiptPreview(dialog, webView);
         Node printButton=dialog.getDialogPane().lookupButton(print);
         printButton.setDisable(true);
         final boolean[] failed={false};
@@ -101,6 +102,18 @@ public class ReportsController implements UserAwareController {
                 }else job.cancelJob();
             }
         });
+    }
+
+    /** Keep the preview dialog inside the usable desktop area; WebView scrolls long receipts. */
+    private void fitReceiptPreview(Dialog<ButtonType> dialog, WebView webView) {
+        javafx.geometry.Rectangle2D bounds = Screen.getPrimary().getVisualBounds();
+        double dialogWidth = Math.min(760, bounds.getWidth() * 0.92);
+        double dialogHeight = Math.min(900, bounds.getHeight() * 0.88);
+        webView.setPrefSize(Math.max(280, dialogWidth - 36), Math.max(220, dialogHeight - 105));
+        webView.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
+        dialog.getDialogPane().setPrefSize(dialogWidth, dialogHeight);
+        dialog.getDialogPane().setMaxSize(dialogWidth, dialogHeight);
+        dialog.setResizable(true);
     }
 
     private void openReceiptInBrowser(String html,SalesService.SaleRecord sale){
