@@ -22,5 +22,12 @@ public class Medicine {
     public String getCategory(){return category;} public void setCategory(String v){category=v;}
     public double getCostPrice(){return costPrice;} public void setCostPrice(double v){costPrice=v;}
     public String getDosageForm(){return dosageForm;} public void setDosageForm(String v){dosageForm=v;}
-    @Override public String toString(){return name+(strength==null||strength.isBlank()?"":" "+strength)+" ["+batch+"]";}
+    @Override public String toString(){
+        StringBuilder label=new StringBuilder(name==null||name.isBlank()?"Unspecified medicine":name);
+        if(strength!=null&&!strength.isBlank())label.append(" ").append(strength);
+        if(dosageForm!=null&&!dosageForm.isBlank())label.append(" · ").append(dosageForm);
+        if(batch!=null&&!batch.isBlank())label.append(" · Batch ").append(batch);
+        label.append(" · Stock ").append(stock);
+        return label.toString();
+    }
 }
