@@ -6,27 +6,37 @@ import java.sql.*;
 import java.util.*;
 
 public final class MedicineDAO {
-    private MedicineDAO() {}
-
-    public static List<Medicine> getAllMedicines() throws SQLException {
-        List<Medicine> list = new ArrayList<>();
-        String sql = "SELECT id,name,strength,price,stock,voucher,batch,expiry,entry_date FROM medicines ORDER BY name,batch";
-        try (Connection c = Database.getConnection(); PreparedStatement ps = c.prepareStatement(sql); ResultSet rs = ps.executeQuery()) {
-            while (rs.next()) list.add(map(rs));
-        }
-        return list;
-    }
-
+    private MedicineDAO(){}
+    private static final String SELECT="SELECT id,name,strength,price,stock,voucher,batch,expiry,entry_date FROM medicines";
+    public static List<Medicine> getAllMedicines() throws SQLException {return query(SELECT+" ORDER BY name,batch",null);}
+    public static List<Medicine> searchMedicine(String term) throws SQLException {String q="%"+(term==null?"":term.trim())+"%";return query(SELECT+" WHERE name LIKE ? OR strength LIKE ? OR batch LIKE ? ORDER BY name",p->{p.setString(1,q);p.setString(2,q);p.setString(3,q);});}
     public static void add(Medicine m) throws SQLException {
+        validate(m);
         String sql="INSERT INTO medicines(name,strength,price,stock,voucher,batch,expiry,entry_date) VALUES(?,?,?,?,?,?,?,COALESCE(?,CURRENT_DATE))";
-        try(Connection c=Database.getConnection(); PreparedStatement ps=c.prepareStatement(sql)){
-            ps.setString(1,m.getName()); ps.setString(2,m.getStrength()); ps.setDouble(3,m.getPrice()); ps.setInt(4,m.getStock()); ps.setString(5,m.getVoucher()); ps.setString(6,m.getBatch()); ps.setString(7,m.getExpiry()); ps.setString(8,m.getEntryDate()); ps.executeUpdate();
+        try(Connection c=Database.getConnection();PreparedStatement p=c.prepareStatement(sql)){
+            p.setString(1,m.getName().trim());p.setString(2,m.getStrength());p.setDouble(3,m.getPrice());p.setInt(4,m.getStock());p.setString(5,m.getVoucher());p.setString(6,m.getBatch());p.setString(7,m.getExpiry());p.setString(8,m.getEntryDate());p.executeUpdate();
         }
     }
-
-    public static void updateStock(int id,int quantity) throws SQLException {
-        try(Connection c=Database.getConnection(); PreparedStatement ps=c.prepareStatement("UPDATE medicines SET stock=stock+? WHERE id=? AND stock+? >= 0")) { ps.setInt(1,quantity); ps.setInt(2,id); ps.setInt(3,quantity); if(ps.executeUpdate()!=1) throw new SQLException("Insufficient stock or medicine not found"); }
+    public static void update(Medicine m) throws SQLException {
+        validate(m);String sql="UPDATE medicines SET name=?,strength=?,price=?,stock=?,voucher=?,batch=?,expiry=? WHERE id=?";
+        try(Connection c=Database.getConnection();PreparedStatement p=c.prepareStatement(sql)){
+            p.setString(1,m.getName().trim());p.setString(2,m.getStrength());p.setDouble(3,m.getPrice());p.setInt(4,m.getStock());p.setString(5,m.getVoucher());p.setString(6,m.getBatch());p.setString(7,m.getExpiry());p.setInt(8,m.getId());if(p.executeUpdate()!=1)throw new SQLException("Medicine not found");
+        }
     }
-
-    private static Medicine map(ResultSet rs) throws SQLException { return new Medicine(rs.getInt(1),rs.getString(2),rs.getString(3),rs.getDouble(4),rs.getInt(5),rs.getString(6),rs.getString(7),rs.getString(8),rs.getString(9)); }
+    public static void delete(int id) throws SQLException {try(Connection c=Database.getConnection();PreparedStatement p=c.prepareStatement("DELETE FROM medicines WHERE id=?")){p.setInt(1,id);if(p.executeUpdate()!=1)throw new SQLException("Medicine not found");}}
+    public static void updateStock(int id,int delta) throws SQLException {
+        try(Connection c=Database.getConnection();PreparedStatement p=c.prepareStatement("UPDATE medicines SET stock=stock+? WHERE id=? AND stock+?>=0")){p.setInt(1,delta);p.setInt(2,id);p.setInt(3,delta);if(p.executeUpdate()!=1)throw new SQLException("Medicine not found or insufficient stock");}
+    }
+    public static List<Medicine> lowStock() throws SQLException{return query(SELECT+" WHERE stock<=low_stock_level ORDER BY stock",null);}
+    public static List<Medicine> expiringWithin(int days) throws SQLException {
+        if(days<0)throw new IllegalArgumentException("Days cannot be negative");
+        return query(SELECT+" WHERE expiry IS NOT NULL AND date(expiry)<=date('now', '+'||?||' days') AND date(expiry)>=date('now') ORDER BY expiry",p->p.setInt(1,days));
+    }
+    private interface Binder{void bind(PreparedStatement p)throws SQLException;}
+    private static List<Medicine> query(String sql,Binder binder)throws SQLException{
+        List<Medicine> list=new ArrayList<>();try(Connection c=Database.getConnection();PreparedStatement p=c.prepareStatement(sql)){
+            if(binder!=null)binder.bind(p);try(ResultSet r=p.executeQuery()){while(r.next())list.add(new Medicine(r.getInt("id"),r.getString("name"),r.getString("strength"),r.getDouble("price"),r.getInt("stock"),r.getString("voucher"),r.getString("batch"),r.getString("expiry"),r.getString("entry_date")));}
+        }return list;
+    }
+    private static void validate(Medicine m){if(m==null||m.getName()==null||m.getName().isBlank())throw new IllegalArgumentException("Medicine name is required");if(m.getPrice()<0||m.getStock()<0)throw new IllegalArgumentException("Price and stock cannot be negative");}
 }
