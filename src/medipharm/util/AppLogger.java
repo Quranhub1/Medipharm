@@ -37,8 +37,8 @@ public final class AppLogger {
 
     public static void installUncaughtExceptionHandlers() {
         Thread.setDefaultUncaughtExceptionHandler(
-                (thread, error) -> error("Uncaught exception on thread "
-                        + thread.getName(), error));
+                (thread, throwable) -> AppLogger.error("Uncaught exception on thread "
+                        + thread.getName(), throwable));
         Thread.currentThread().setUncaughtExceptionHandler(
                 (thread, error) -> error("Uncaught exception on thread "
                         + thread.getName(), error));
