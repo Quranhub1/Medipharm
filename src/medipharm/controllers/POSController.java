@@ -1,0 +1,46 @@
+package medipharm.controllers;
+
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+import javafx.fxml.FXML;
+import javafx.scene.control.*;
+import javafx.scene.layout.VBox;
+import javafx.scene.text.Text;
+import javafx.print.PrinterJob;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.beans.property.SimpleObjectProperty;
+import medipharm.database.MedicineDAO;
+import medipharm.models.*;
+import medipharm.services.SalesService;
+import java.util.*;
+
+public class POSController implements UserAwareController {
+    @FXML private TextField searchField,quantityField,discountField,paidField;
+    @FXML private TableView<Medicine> medicineTable;
+    @FXML private TableColumn<Medicine,String> medicineNameColumn,medicineStrengthColumn,medicineBatchColumn;
+    @FXML private TableColumn<Medicine,Integer> medicineStockColumn;
+    @FXML private TableColumn<Medicine,Number> medicinePriceColumn;
+    @FXML private TableView<SaleLine> cartTable;
+    @FXML private TableColumn<SaleLine,String> cartMedicineColumn;
+    @FXML private TableColumn<SaleLine,Number> cartQuantityColumn,cartPriceColumn,cartTotalColumn;
+    @FXML private ComboBox<String> paymentMethodBox;
+    @FXML private Label subtotalLabel,totalLabel,changeLabel,statusLabel;
+    private final ObservableList<SaleLine> cart=FXCollections.observableArrayList();
+    private User user;
+    @Override public void setUser(User user){this.user=user;}
+    @FXML public void initialize(){
+        medicineNameColumn.setCellValueFactory(c->new SimpleStringProperty(c.getValue().getName()));medicineStrengthColumn.setCellValueFactory(c->new SimpleStringProperty(c.getValue().getStrength()));medicineBatchColumn.setCellValueFactory(c->new SimpleStringProperty(c.getValue().getBatch()));medicineStockColumn.setCellValueFactory(c->new SimpleObjectProperty<>(c.getValue().getStock()));medicinePriceColumn.setCellValueFactory(c->new SimpleObjectProperty<>(c.getValue().getPrice()));
+        cartMedicineColumn.setCellValueFactory(c->new SimpleStringProperty(c.getValue().getMedicineName()+" "+Objects.toString(c.getValue().getStrength(),"")));cartQuantityColumn.setCellValueFactory(c->new SimpleObjectProperty<>(c.getValue().getQuantity()));cartPriceColumn.setCellValueFactory(c->new SimpleObjectProperty<>(c.getValue().getUnitPrice()));cartTotalColumn.setCellValueFactory(c->new SimpleObjectProperty<>(c.getValue().getLineTotal()));
+        cartTable.setItems(cart);paymentMethodBox.setItems(FXCollections.observableArrayList("CASH","MOBILE MONEY","CARD","BANK TRANSFER"));paymentMethodBox.getSelectionModel().selectFirst();quantityField.setText("1");discountField.setText("0");paidField.setText("0");discountField.textProperty().addListener((o,a,b)->updateTotals());paidField.textProperty().addListener((o,a,b)->updateTotals());loadMedicines();updateTotals();
+    }
+    @FXML private void handleSearch(){loadMedicines();}
+    private void loadMedicines(){try{medicineTable.setItems(FXCollections.observableArrayList(MedicineDAO.searchMedicine(searchField.getText())));statusLabel.setText(medicineTable.getItems().size()+" medicine(s) found.");}catch(Exception e){statusLabel.setText("Medicine search failed: "+e.getMessage());}}
+    @FXML private void handleAdd(){try{Medicine m=medicineTable.getSelectionModel().getSelectedItem();if(m==null)throw new IllegalArgumentException("Select a medicine from the search results.");int q=Integer.parseInt(quantityField.getText().trim());if(q<=0)throw new IllegalArgumentException("Quantity must be positive.");int existing=cart.stream().filter(x->x.getMedicineId()==m.getId()).mapToInt(SaleLine::getQuantity).sum();if(existing+q>m.getStock())throw new IllegalArgumentException("Requested quantity exceeds available stock ("+m.getStock()+").");SaleLine old=cart.stream().filter(x->x.getMedicineId()==m.getId()).findFirst().orElse(null);if(old!=null){cart.remove(old);q+=old.getQuantity();}cart.add(new SaleLine(m.getId(),m.getName(),m.getStrength(),m.getBatch(),q,m.getPrice()));updateTotals();statusLabel.setText("Added "+m.getName()+" to cart.");}catch(Exception e){statusLabel.setText("Cannot add item: "+e.getMessage());}}
+    @FXML private void handleRemove(){SaleLine line=cartTable.getSelectionModel().getSelectedItem();if(line!=null){cart.remove(line);updateTotals();}}
+    @FXML private void handleClear(){cart.clear();discountField.setText("0");paidField.setText("0");updateTotals();statusLabel.setText("Cart cleared.");}
+    @FXML private void handlePaymentMethod(){updateTotals();}
+    @FXML private void handleCheckout(){try{if(user==null)throw new IllegalStateException("No authenticated cashier session.");double discount=parseMoney(discountField.getText(),"Discount"),paid=parseMoney(paidField.getText(),"Amount paid");SalesService.CheckoutResult result=SalesService.checkout(user,new ArrayList<>(cart),discount,paid,paymentMethodBox.getValue());String receipt=SalesService.receipt(result.saleId());cart.clear();loadMedicines();updateTotals();statusLabel.setText("Sale completed. Receipt "+result.receiptNo());showReceipt(receipt);}catch(Exception e){statusLabel.setText("Checkout failed: "+e.getMessage());}}
+    private void updateTotals(){double subtotal=cart.stream().mapToDouble(SaleLine::getLineTotal).sum(),discount=0,paid=0;try{discount=discountField.getText().isBlank()?0:Double.parseDouble(discountField.getText());}catch(Exception ignored){}try{paid=paidField.getText().isBlank()?0:Double.parseDouble(paidField.getText());}catch(Exception ignored){}double total=Math.max(0,subtotal-discount);subtotalLabel.setText(String.format(Locale.ROOT,"%.2f",subtotal));totalLabel.setText(String.format(Locale.ROOT,"%.2f",total));changeLabel.setText(String.format(Locale.ROOT,"%.2f",Math.max(0,paid-total)));}
+    private double parseMoney(String value,String field){try{double n=Double.parseDouble(value.trim());if(!Double.isFinite(n)||n<0)throw new NumberFormatException();return n;}catch(Exception e){throw new IllegalArgumentException(field+" must be a valid non-negative amount.");}}
+    private void showReceipt(String receipt){TextArea area=new TextArea(receipt);area.setEditable(false);area.setWrapText(false);area.setPrefColumnCount(42);area.setPrefRowCount(24);ButtonType print=new ButtonType("PRINT",ButtonBar.ButtonData.OTHER),close=new ButtonType("CLOSE",ButtonBar.ButtonData.CANCEL_CLOSE);Dialog<ButtonType> dialog=new Dialog<>();dialog.setTitle("Sales receipt");dialog.getDialogPane().getButtonTypes().addAll(print,close);dialog.getDialogPane().setContent(new VBox(area));dialog.showAndWait().ifPresent(choice->{if(choice==print){PrinterJob job=PrinterJob.createPrinterJob();if(job!=null&&job.showPrintDialog(area.getScene().getWindow())){if(job.printPage(new Text(receipt)))job.endJob();else job.cancelJob();}}});}
+}

@@ -10,86 +10,22 @@ import medipharm.models.User;
 import medipharm.services.InventoryService;
 
 public class DashboardController {
-    @FXML private StackPane centerPane;
-    @FXML private Label welcomeLabel;
-    @FXML private Label totalDrugsLabel;
-
-    private User currentUser;
-
-    @FXML
-    public void initialize() {
-        refreshTotals();
-        loadScreen("Overview.fxml");
-    }
-
-    public void setUser(User user) {
-        currentUser = user;
-        if (welcomeLabel != null) {
-            welcomeLabel.setText("Welcome, " + user.username);
-        }
-        if (user.mustChangePassword) {
-            loadChangePasswordScreen();
-        }
-    }
-
-    @FXML private void handleOverview() { loadScreen("Overview.fxml"); }
-    @FXML private void handleDispense() { loadScreen("Dispense.fxml"); }
-    @FXML private void handleInventory() { loadScreen("Inventory.fxml"); }
-    @FXML private void handlePatients() { loadScreen("Patients.fxml"); }
-    @FXML private void handleReports() { loadScreen("Reports.fxml"); }
-    @FXML private void handleUsers() { loadScreen("Users.fxml"); }
-    @FXML private void handleChangePassword() { loadChangePasswordScreen(); }
-
-    @FXML
-    private void handleLogout() {
-        try {
-            FXMLLoader loader = new FXMLLoader(getClass().getResource("/views/Login.fxml"));
-            Parent root = loader.load();
-            javafx.stage.Stage stage = (javafx.stage.Stage) centerPane.getScene().getWindow();
-            stage.setScene(new javafx.scene.Scene(root, 900, 600));
-            stage.setTitle("Medipharm - Pharmacy Management System");
-            currentUser = null;
-        } catch (Exception exception) {
-            new Alert(Alert.AlertType.ERROR, "Could not return to login: " + exception.getMessage()).showAndWait();
-        }
-    }
-
-    public void refreshTotals() {
-        try {
-            totalDrugsLabel.setText(String.valueOf(InventoryService.totalUnits()));
-        } catch (Exception exception) {
-            totalDrugsLabel.setText("0");
-        }
-    }
-
-    private void loadChangePasswordScreen() {
-        if (currentUser == null) {
-            return;
-        }
-        try {
-            FXMLLoader loader = new FXMLLoader(getClass().getResource("/views/ChangePassword.fxml"));
-            Parent root = loader.load();
-            ChangePasswordController controller = loader.getController();
-            controller.setUser(currentUser, () -> {
-                currentUser.mustChangePassword = false;
-                loadScreen("Overview.fxml");
-            });
-            centerPane.getChildren().setAll(root);
-        } catch (Exception exception) {
-            exception.printStackTrace();
-            new Alert(Alert.AlertType.ERROR,
-                    "Failed to open Change Password page.\n" + exception.getMessage()).showAndWait();
-        }
-    }
-
-    private void loadScreen(String file) {
-        try {
-            Parent root = FXMLLoader.load(getClass().getResource("/views/" + file));
-            centerPane.getChildren().setAll(root);
-        } catch (Exception exception) {
-            exception.printStackTrace();
-            new Alert(Alert.AlertType.ERROR,
-                    "Failed to load " + file + "\n" + exception.getMessage()).showAndWait();
-        }
-    }
+    @FXML private StackPane centerPane;@FXML private Label welcomeLabel,totalDrugsLabel;private User currentUser;
+    @FXML public void initialize(){refreshTotals();loadScreen("Overview.fxml");}
+    public void setUser(User user){currentUser=user;if(welcomeLabel!=null)welcomeLabel.setText("Welcome, "+user.username+" ("+user.role+")");if(user.mustChangePassword)loadChangePasswordScreen();else loadScreen("Overview.fxml");}
+    @FXML private void handleOverview(){loadScreen("Overview.fxml");}
+    @FXML private void handlePOS(){loadScreen("POS.fxml");}
+    @FXML private void handleDispense(){if(!hasRole("ADMIN","PHARMACIST")){deny();return;}loadScreen("Dispense.fxml");}
+    @FXML private void handleInventory(){loadScreen("Inventory.fxml");}
+    @FXML private void handlePurchases(){if(!hasRole("ADMIN","PHARMACIST")){deny();return;}loadScreen("Purchases.fxml");}
+    @FXML private void handlePatients(){loadScreen("Patients.fxml");}
+    @FXML private void handleReports(){loadScreen("Reports.fxml");}
+    @FXML private void handleUsers(){if(!hasRole("ADMIN")){deny();return;}loadScreen("Users.fxml");}
+    @FXML private void handleChangePassword(){loadChangePasswordScreen();}
+    private boolean hasRole(String... roles){if(currentUser==null)return false;for(String role:roles)if(role.equalsIgnoreCase(currentUser.role))return true;return false;}
+    private void deny(){new Alert(Alert.AlertType.WARNING,"Your account does not have permission to open this module.").showAndWait();}
+    @FXML private void handleLogout(){try{FXMLLoader loader=new FXMLLoader(getClass().getResource("/views/Login.fxml"));Parent root=loader.load();javafx.stage.Stage stage=(javafx.stage.Stage)centerPane.getScene().getWindow();stage.setScene(new javafx.scene.Scene(root,900,600));stage.setTitle("Medipharm - Pharmacy Management System");currentUser=null;}catch(Exception e){new Alert(Alert.AlertType.ERROR,"Could not return to login: "+e.getMessage()).showAndWait();}}
+    public void refreshTotals(){try{totalDrugsLabel.setText(String.valueOf(InventoryService.totalUnits()));}catch(Exception e){totalDrugsLabel.setText("0");}}
+    private void loadChangePasswordScreen(){if(currentUser==null)return;try{FXMLLoader loader=new FXMLLoader(getClass().getResource("/views/ChangePassword.fxml"));Parent root=loader.load();ChangePasswordController controller=loader.getController();controller.setUser(currentUser,()->{currentUser.mustChangePassword=false;loadScreen("Overview.fxml");});centerPane.getChildren().setAll(root);}catch(Exception e){new Alert(Alert.AlertType.ERROR,"Failed to open Change Password page.\n"+e.getMessage()).showAndWait();}}
+    private void loadScreen(String file){try{FXMLLoader loader=new FXMLLoader(getClass().getResource("/views/"+file));Parent root=loader.load();Object controller=loader.getController();if(controller instanceof UserAwareController aware)aware.setUser(currentUser);centerPane.getChildren().setAll(root);refreshTotals();}catch(Exception e){e.printStackTrace();new Alert(Alert.AlertType.ERROR,"Failed to load "+file+"\n"+e.getMessage()).showAndWait();}}
 }

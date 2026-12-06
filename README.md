@@ -1,36 +1,29 @@
 # Medipharm
 
-Desktop pharmacy management system built for Java 21 + JavaFX 21.0.2 + SQLite.
+Desktop pharmacy management system built with Java 21, JavaFX 21.0.2, Maven and SQLite.
 
-## Architecture
-- `medipharm.config` — application/database configuration
-- `medipharm.models` — domain models
-- `medipharm.database` — DAO/data-access layer; every operation owns and closes its connection
-- `medipharm.services` — business rules such as stock calculations and dispensing
-- `medipharm.controllers` — JavaFX controllers
-- `src/views` — FXML UI screens
-- `src/main/resources` is not required by the current IntelliJ layout; resources remain under `src/views` for compatibility with the existing project
-- `database/schema.sql` — reference schema
-- `data/Medipharm.db` — local runtime database, not committed
+## Modules
+- Secure login and password management with PBKDF2 password hashes.
+- Role-based user administration (ADMIN, PHARMACIST and CASHIER).
+- Medicine and batch inventory with barcode, category, expiry, stock and selling/cost prices.
+- Retail Point of Sale with multi-item cart, discounts, payment methods, cash change, transaction records and printable receipts.
+- Administrator-authorized full-sale refunds with stock restoration and audit history.
+- Patient registration and prescription dispensing, maintained separately from retail POS sales.
+- Supplier registration and purchase receiving, updating on-hand stock.
+- Dashboard KPIs and sales, purchases, dispensing and stock-cost reports.
 
-## Design decisions
-1. JavaFX FXML targets **JavaFX 21**, matching the installed runtime. The previous API 25 warning is removed.
-2. Dashboard navigation loads `Parent` into a `StackPane`; screens are no longer forced to be `AnchorPane`. This removes the `BorderPane/VBox cannot be cast to AnchorPane` failures.
-3. SQLite connections are opened per DAO operation with try-with-resources. A closed shared connection can therefore no longer poison later screens.
-4. Database schema initialization happens once at application startup.
-5. Maven is included so the project has a reproducible CLI build/run path.
+## Data safety
+The runtime database remains at `~/.medipharm/Medipharm.db`. Startup performs additive `CREATE TABLE IF NOT EXISTS` and `ALTER TABLE ADD COLUMN` migrations. Existing medicines, patients, dispensing records, suppliers, purchases and users are retained. Back up the database before deploying application updates. Sales checkout, dispensing, receiving and refunds use database transactions.
 
-## First login
-- Username: `admin`
-- Password: `admin123`
-
-Change authentication to password hashing before production deployment.
-
-## CLI
-With Maven installed:
-
+## Build and run
 ```text
-mvn clean javafx:run
+mvn clean package
+mvn javafx:run
 ```
 
-The next development phase is to rebuild each module from this clean baseline, then test from login -> dashboard -> inventory -> dispensing -> reports -> users, fixing each error at its source rather than patching symptoms.
+## Operational notes
+- Each medicine row represents a stock batch. Use a separate row for each batch/expiry.
+- Expired batches are blocked at POS checkout.
+- Refunds are full-sale refunds and require an ADMIN session; stock is restored in the same database transaction.
+- Profit is not reported because reliable historical unit-cost snapshots are not yet maintained for every legacy purchase/sale. The stock-cost figure is an estimate based on the latest recorded cost per medicine row.
+- Configure your payment processor separately before treating card or mobile-money selections as externally verified payments. This version records the selected tender type and amount entered by the cashier.
