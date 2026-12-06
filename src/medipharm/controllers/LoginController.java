@@ -12,6 +12,7 @@ import javafx.scene.image.ImageView;
 import javafx.stage.Stage;
 import medipharm.database.UserDAO;
 import medipharm.models.User;
+import medipharm.util.AppLogger;
 
 public class LoginController {
     @FXML private TextField usernameField;
@@ -50,7 +51,7 @@ public class LoginController {
             stage.setTitle("Medipharm - Pharmacy Management System");
             controller.setUser(user);
         } catch (Exception exception) {
-            exception.printStackTrace();
+            AppLogger.error("Login / opening the dashboard", exception);
             statusLabel.setText("Login error: " + exception.getMessage());
         }
     }
