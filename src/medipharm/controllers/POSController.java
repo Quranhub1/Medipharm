@@ -47,14 +47,107 @@ public class POSController implements UserAwareController {
     @FXML private void handleRemove(){SaleLine line=cartTable.getSelectionModel().getSelectedItem();if(line!=null){cart.remove(line);updateTotals();}}
     @FXML private void handleClear(){cart.clear();discountField.setText("0");paidField.setText("0");updateTotals();statusLabel.setText("Cart cleared.");}
     @FXML private void handlePaymentMethod(){updateTotals();}
-    @FXML private void handleCheckout(){try{if(user==null)throw new IllegalStateException("No authenticated cashier session.");double discount=parseMoney(discountField.getText(),"Discount"),paid=parseMoney(paidField.getText(),"Amount paid");SalesService.CheckoutResult result=SalesService.checkout(user,new ArrayList<>(cart),discount,paid,paymentMethodBox.getValue());String receipt=SalesService.receipt(result.saleId());cart.clear();loadMedicines();updateTotals();statusLabel.setText("Sale completed. Receipt "+result.receiptNo());showReceipt(receipt);}catch(Exception e){statusLabel.setText("Checkout failed: "+e.getMessage());}}
+    @FXML private void handleCheckout() {
+        if (user == null) {
+            statusLabel.setText("Checkout failed: No authenticated cashier session.");
+            return;
+        }
+
+        final double discount;
+        final double paid;
+        try {
+            discount = parseMoney(discountField.getText(), "Discount");
+            paid = parseMoney(paidField.getText(), "Amount paid");
+        } catch (Exception e) {
+            statusLabel.setText("Checkout failed: " + describeError(e));
+            return;
+        }
+
+        List<SaleLine> soldItems = new ArrayList<>(cart);
+        final SalesService.CheckoutResult result;
+        try {
+            result = SalesService.checkout(user, soldItems, discount, paid, paymentMethodBox.getValue());
+        } catch (Exception e) {
+            statusLabel.setText("Checkout failed: " + describeError(e));
+            return;
+        }
+
+        // The transaction has committed. Never report a receipt/preview problem as a
+        // failed checkout, otherwise the cashier may submit the same sale twice.
+        cart.clear();
+        loadMedicines();
+        updateTotals();
+        statusLabel.setText("Sale completed. Receipt " + result.receiptNo());
+
+        try {
+            showReceipt(SalesService.receipt(result.saleId()), () -> showPlainReceipt(result, soldItems));
+        } catch (Exception e) {
+            statusLabel.setText("Sale completed (" + result.receiptNo()
+                    + "), but the formatted receipt could not be generated: " + describeError(e));
+            showPlainReceipt(result, soldItems);
+        }
+    }
+
+    private String describeError(Throwable error) {
+        Throwable root = error;
+        while (root.getCause() != null && root.getCause() != root) {
+            root = root.getCause();
+        }
+        String message = root.getMessage();
+        return root.getClass().getSimpleName()
+                + (message == null || message.isBlank() ? "" : ": " + message);
+    }
+
+    private void showPlainReceipt(SalesService.CheckoutResult result, List<SaleLine> soldItems) {
+        StringBuilder text = new StringBuilder();
+        text.append("MEDIPHARM - SALES RECEIPT\n")
+                .append("Receipt: ").append(result.receiptNo()).append('\n')
+                .append("Cashier: ").append(user == null ? "" : user.username).append('\n')
+                .append("Date: ").append(java.time.LocalDateTime.now()).append("\n\n")
+                .append(String.format(Locale.ROOT, "%-28s %5s %12s %12s%n",
+                        "MEDICINE", "QTY", "PRICE", "TOTAL"));
+        for (SaleLine line : soldItems) {
+            String name = line.getMedicineName();
+            if (name.length() > 28) name = name.substring(0, 28);
+            text.append(String.format(Locale.ROOT, "%-28s %5d %12.2f %12.2f%n",
+                    name, line.getQuantity(), line.getUnitPrice(), line.getLineTotal()));
+        }
+        text.append("\nSubtotal: ").append(String.format(Locale.ROOT, "%.2f", result.subtotal()))
+                .append("\nDiscount: ").append(String.format(Locale.ROOT, "%.2f", result.discount()))
+                .append("\nTOTAL: ").append(String.format(Locale.ROOT, "%.2f", result.total()))
+                .append("\nPaid: ").append(String.format(Locale.ROOT, "%.2f", result.paid()))
+                .append("\nChange: ").append(String.format(Locale.ROOT, "%.2f", result.change()))
+                .append("\nPayment: ").append(paymentMethodBox.getValue())
+                .append("\n\nThank you for choosing MEDIPHARM.");
+
+        TextArea area = new TextArea(text.toString());
+        area.setEditable(false);
+        area.setWrapText(false);
+        area.setPrefColumnCount(76);
+        area.setPrefRowCount(Math.min(32, Math.max(16, soldItems.size() + 12)));
+        ButtonType print = new ButtonType("PRINT", ButtonBar.ButtonData.OTHER);
+        ButtonType close = new ButtonType("CLOSE", ButtonBar.ButtonData.CANCEL_CLOSE);
+        Dialog<ButtonType> dialog = new Dialog<>();
+        dialog.setTitle("MEDIPHARM - Receipt fallback");
+        dialog.getDialogPane().getButtonTypes().addAll(print, close);
+        dialog.getDialogPane().setContent(area);
+        dialog.showAndWait().ifPresent(choice -> {
+            if (choice == print) {
+                PrinterJob job = PrinterJob.createPrinterJob();
+                if (job != null && job.showPrintDialog(dialog.getDialogPane().getScene().getWindow())) {
+                    if (job.printPage(area)) job.endJob();
+                    else job.cancelJob();
+                } else if (job != null) {
+                    job.cancelJob();
+                }
+            }
+        });
+    }
     private void updateTotals(){double subtotal=cart.stream().mapToDouble(SaleLine::getLineTotal).sum(),discount=0,paid=0;try{discount=discountField.getText().isBlank()?0:Double.parseDouble(discountField.getText());}catch(Exception ignored){}try{paid=paidField.getText().isBlank()?0:Double.parseDouble(paidField.getText());}catch(Exception ignored){}double total=Math.max(0,subtotal-discount);subtotalLabel.setText(String.format(Locale.ROOT,"%.2f",subtotal));totalLabel.setText(String.format(Locale.ROOT,"%.2f",total));changeLabel.setText(String.format(Locale.ROOT,"%.2f",Math.max(0,paid-total)));}
     private double parseMoney(String value,String field){try{double n=Double.parseDouble(value.trim());if(!Double.isFinite(n)||n<0)throw new NumberFormatException();return n;}catch(Exception e){throw new IllegalArgumentException(field+" must be a valid non-negative amount.");}}
-    private void showReceipt(String receipt) {
+    private void showReceipt(String receipt, Runnable onPreviewFailure) {
         WebView webView = new WebView();
         webView.setPrefSize(720, 820);
-        webView.getEngine().loadContent(receipt, "text/html");
-
         ButtonType print = new ButtonType("PRINT", ButtonBar.ButtonData.OTHER);
         ButtonType close = new ButtonType("CLOSE", ButtonBar.ButtonData.CANCEL_CLOSE);
 
@@ -71,10 +164,13 @@ public class POSController implements UserAwareController {
                     if (newState == Worker.State.SUCCEEDED) {
                         printButton.setDisable(false);
                     } else if (newState == Worker.State.FAILED) {
-                        statusLabel.setText("Receipt preview could not be loaded.");
+                        statusLabel.setText("Sale completed, but the formatted receipt preview failed. Opening the printable fallback.");
+                        dialog.close();
+                        javafx.application.Platform.runLater(onPreviewFailure);
                     }
                 }
         );
+        webView.getEngine().loadContent(receipt, "text/html");
 
         dialog.showAndWait().ifPresent(choice -> {
             if (choice == print) {
