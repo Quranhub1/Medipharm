@@ -84,7 +84,7 @@ public final class UserDAO {
                 String newHash = PasswordHasher.hash(newPassword, newSalt);
 
                 try (PreparedStatement statement = connection.prepareStatement(
-                        "UPDATE users SET password = '[managed]', password_hash = ?, password_salt = ?, " +
+                        "UPDATE users SET password_hash = ?, password_salt = ?, " +
                                 "must_change_password = 0 WHERE id = ? AND active = 1")) {
                     statement.setString(1, newHash);
                     statement.setString(2, newSalt);
