@@ -5,13 +5,24 @@ import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Label;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
 import javafx.scene.layout.StackPane;
 import medipharm.models.User;
 import medipharm.services.InventoryService;
 
 public class DashboardController {
-    @FXML private StackPane centerPane;@FXML private Label welcomeLabel,totalDrugsLabel;private User currentUser;
-    @FXML public void initialize(){refreshTotals();loadScreen("Overview.fxml");}
+    @FXML private StackPane centerPane;
+    @FXML private Label welcomeLabel, totalDrugsLabel;
+    @FXML private ImageView brandIcon;
+    private User currentUser;
+
+    @FXML public void initialize() {
+        var iconUrl = getClass().getResource("/assets/medipharm-icon.png");
+        if (iconUrl != null) brandIcon.setImage(new Image(iconUrl.toExternalForm(), true));
+        refreshTotals();
+        loadScreen("Overview.fxml");
+    }
     public void setUser(User user){currentUser=user;if(welcomeLabel!=null)welcomeLabel.setText("Welcome, "+user.username+" ("+user.role+")");if(user.mustChangePassword)loadChangePasswordScreen();else loadScreen("Overview.fxml");}
     @FXML private void handleOverview(){loadScreen("Overview.fxml");}
     @FXML private void handlePOS(){loadScreen("POS.fxml");}

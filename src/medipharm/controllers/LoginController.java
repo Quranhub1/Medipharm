@@ -7,6 +7,8 @@ import javafx.scene.Scene;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
 import javafx.stage.Stage;
 import medipharm.database.UserDAO;
 import medipharm.models.User;
@@ -15,6 +17,15 @@ public class LoginController {
     @FXML private TextField usernameField;
     @FXML private PasswordField passwordField;
     @FXML private Label statusLabel;
+    @FXML private ImageView logoImage;
+
+    @FXML
+    private void initialize() {
+        var logoUrl = getClass().getResource("/assets/medipharm-logo.png");
+        if (logoUrl != null) {
+            logoImage.setImage(new Image(logoUrl.toExternalForm(), true));
+        }
+    }
 
     @FXML
     private void handleLogin() {

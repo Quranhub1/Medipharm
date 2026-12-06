@@ -1,3 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion><groupId>ug.medipharm</groupId><artifactId>medipharm</artifactId><version>1.1.0</version>
   <properties><maven.compiler.release>21</maven.compiler.release><project.build.sourceEncoding>UTF-8</project.build.sourceEncoding><javafx.version>21.0.2</javafx.version></properties>
@@ -8,7 +9,7 @@
   </dependencies>
   <build>
     <sourceDirectory>src</sourceDirectory>
-    <resources><resource><directory>src</directory><includes><include>views/**</include></includes></resource><resource><directory>database</directory><targetPath>database</targetPath><includes><include>schema.sql</include></includes></resource></resources>
+    <resources><resource><directory>src</directory><includes><include>views/**</include><include>assets/**</include></includes></resource><resource><directory>database</directory><targetPath>database</targetPath><includes><include>schema.sql</include></includes></resource></resources>
     <plugins>
       <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-compiler-plugin</artifactId><version>3.13.0</version><configuration><release>21</release><includes><include>medipharm/**/*.java</include></includes></configuration></plugin>
       <plugin><groupId>org.openjfx</groupId><artifactId>javafx-maven-plugin</artifactId><version>0.0.8</version><configuration><mainClass>medipharm.Main</mainClass></configuration></plugin>
