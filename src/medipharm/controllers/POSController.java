@@ -148,8 +148,6 @@ public class POSController implements UserAwareController {
     private void showReceipt(String receipt, Runnable onPreviewFailure) {
         WebView webView = new WebView();
         webView.setPrefSize(720, 820);
-        webView.getEngine().loadContent(receipt, "text/html");
-
         ButtonType print = new ButtonType("PRINT", ButtonBar.ButtonData.OTHER);
         ButtonType close = new ButtonType("CLOSE", ButtonBar.ButtonData.CANCEL_CLOSE);
 
@@ -172,6 +170,7 @@ public class POSController implements UserAwareController {
                     }
                 }
         );
+        webView.getEngine().loadContent(receipt, "text/html");
 
         dialog.showAndWait().ifPresent(choice -> {
             if (choice == print) {
