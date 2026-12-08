@@ -69,7 +69,7 @@ public class LoginController {
     }
 
     private void startLoginClock() {
-        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("HH:mm:ss  |  EEE, dd MMM yyyy");
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("HH:mm:ss");
         Runnable updateClock = () -> clockLabel.setText(LocalDateTime.now().format(formatter));
         updateClock.run();
         clockTimeline = new Timeline(new KeyFrame(Duration.seconds(1), event -> updateClock.run()));
