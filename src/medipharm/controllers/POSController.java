@@ -46,8 +46,8 @@ public class POSController implements UserAwareController {
         loadMedicines();updateTotals();
     }
     @FXML private void handleSearch(){loadMedicines();}
-    private void loadMedicines(){try{medicineTable.setItems(FXCollections.observableArrayList(MedicineDAO.searchMedicine(searchField.getText())));statusLabel.setText(medicineTable.getItems().size()+" medicine(s) found.");}catch(Exception e){AppLogger.error("POS medicine search",e);statusLabel.setText("Medicine search failed: "+e.getMessage());}}
-    @FXML private void handleAdd(){try{Medicine m=medicineTable.getSelectionModel().getSelectedItem();if(m==null)throw new IllegalArgumentException("Select a medicine from the search results.");int q=Integer.parseInt(quantityField.getText().trim());if(q<=0)throw new IllegalArgumentException("Quantity must be positive.");int existing=cart.stream().filter(x->x.getMedicineId()==m.getId()).mapToInt(SaleLine::getQuantity).sum();if(existing+q>m.getStock())throw new IllegalArgumentException("Requested quantity exceeds available stock ("+m.getStock()+").");SaleLine old=cart.stream().filter(x->x.getMedicineId()==m.getId()).findFirst().orElse(null);if(old!=null){cart.remove(old);q+=old.getQuantity();}cart.add(new SaleLine(m.getId(),m.getName(),m.getStrength(),m.getBatch(),q,m.getPrice()));updateTotals();statusLabel.setText("Added "+m.getName()+" to cart.");}catch(Exception e){AppLogger.error("Add medicine to POS cart",e);statusLabel.setText("Cannot add item: "+e.getMessage());}}
+    private void loadMedicines(){try{medicineTable.setItems(FXCollections.observableArrayList(MedicineDAO.searchMedicine(searchField.getText())));statusLabel.setText(medicineTable.getItems().size()+" medicine(s) found.");}catch(Exception e){AppLogger.error("POS medicine search",e);statusLabel.setText("The POS operation failed. Please check the details and try again.");}}
+    @FXML private void handleAdd(){try{Medicine m=medicineTable.getSelectionModel().getSelectedItem();if(m==null)throw new IllegalArgumentException("Select a medicine from the search results.");int q=Integer.parseInt(quantityField.getText().trim());if(q<=0)throw new IllegalArgumentException("Quantity must be positive.");int existing=cart.stream().filter(x->x.getMedicineId()==m.getId()).mapToInt(SaleLine::getQuantity).sum();if(existing+q>m.getStock())throw new IllegalArgumentException("Requested quantity exceeds available stock ("+m.getStock()+").");SaleLine old=cart.stream().filter(x->x.getMedicineId()==m.getId()).findFirst().orElse(null);if(old!=null){cart.remove(old);q+=old.getQuantity();}cart.add(new SaleLine(m.getId(),m.getName(),m.getStrength(),m.getBatch(),q,m.getPrice()));updateTotals();statusLabel.setText("Added "+m.getName()+" to cart.");}catch(Exception e){AppLogger.error("Add medicine to POS cart",e);statusLabel.setText("The POS operation failed. Please check the details and try again.");}}
     @FXML private void handleRemove(){SaleLine line=cartTable.getSelectionModel().getSelectedItem();if(line!=null){cart.remove(line);updateTotals();}}
     @FXML private void handleClear(){cart.clear();discountField.setText("0");paidField.setText("0");updateTotals();statusLabel.setText("Cart cleared.");}
     @FXML private void handlePaymentMethod(){updateTotals();}
@@ -361,7 +361,7 @@ public class POSController implements UserAwareController {
                     } catch (Exception e) {
                         AppLogger.error("Print POS receipt", e);
                         job.cancelJob();
-                        statusLabel.setText("Receipt printing failed: " + e.getMessage());
+                        statusLabel.setText("The POS operation failed. Please check the details and try again.");
                     }
                 } else {
                     job.cancelJob();
