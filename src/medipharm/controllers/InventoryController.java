@@ -67,6 +67,12 @@ public class InventoryController implements UserAwareController {
     @FXML private DatePicker expiryPicker;
     @FXML private Button addMedicineButton;
     @FXML private Label statusLabel;
+    @FXML private TextField inventorySearchField;
+    @FXML private Button previousPageButton, nextPageButton;
+    @FXML private Label paginationLabel;
+    private static final int PAGE_SIZE = 100;
+    private int currentPage = 0;
+    private String currentSearch = "";
 
     @Override public void setUser(User user) {
         boolean canManage=user!=null&&("ADMIN".equalsIgnoreCase(user.role)||"PHARMACIST".equalsIgnoreCase(user.role));
@@ -107,8 +113,47 @@ public class InventoryController implements UserAwareController {
     }
 
     private void loadMedicines() {
-        try { medicineTable.setItems(FXCollections.observableArrayList(InventoryService.medicines())); }
-        catch(Exception e) { AppLogger.error("InventoryController operation", e); statusLabel.setText("The inventory operation failed. Please check the details and try again."); }
+        try {
+            long total = InventoryService.countMedicines(currentSearch);
+            long pages = Math.max(1L, (total + PAGE_SIZE - 1) / PAGE_SIZE);
+            if (currentPage >= pages) currentPage = (int) (pages - 1);
+            var rows = currentSearch.isBlank()
+                    ? InventoryService.medicines(currentPage, PAGE_SIZE)
+                    : InventoryService.search(currentSearch, currentPage, PAGE_SIZE);
+            medicineTable.setItems(FXCollections.observableArrayList(rows));
+            paginationLabel.setText("Page " + (currentPage + 1) + " of " + pages
+                    + " · " + total + " batch records");
+            previousPageButton.setDisable(currentPage <= 0);
+            nextPageButton.setDisable(currentPage + 1 >= pages);
+        } catch (Exception e) {
+            AppLogger.error("Load paginated inventory", e);
+            statusLabel.setText("The inventory operation failed. Please check the details and try again.");
+        }
+    }
+
+    @FXML private void handleSearch() {
+        currentSearch = inventorySearchField.getText() == null ? "" : inventorySearchField.getText().trim();
+        currentPage = 0;
+        loadMedicines();
+    }
+
+    @FXML private void handleClearSearch() {
+        inventorySearchField.clear();
+        currentSearch = "";
+        currentPage = 0;
+        loadMedicines();
+    }
+
+    @FXML private void handlePreviousPage() {
+        if (currentPage > 0) {
+            currentPage--;
+            loadMedicines();
+        }
+    }
+
+    @FXML private void handleNextPage() {
+        currentPage++;
+        loadMedicines();
     }
 
     @FXML private void handleAdd() {
@@ -117,6 +162,7 @@ public class InventoryController implements UserAwareController {
                     stockField.getText(),batchField.getText(),expiryPicker.getValue(),barcodeField.getText(),
                     categoryCombo.getValue(),costPriceField.getText(),dosageFormCombo.getValue());
             clear();
+            currentPage = 0;
             loadMedicines();
             statusLabel.setText("Medicine / batch added successfully.");
             NotificationDialog.success("Medicine / batch added successfully.", "Medicine added");
