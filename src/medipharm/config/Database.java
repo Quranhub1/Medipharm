@@ -154,6 +154,50 @@ public final class Database {
         }
     }
 
+    /** Validates and restores a standalone backup; a pre-restore snapshot is retained automatically. */
+    public static Path restoreFrom(Path source) throws SQLException, IOException {
+        if (source == null) throw new IllegalArgumentException("Choose a database backup file.");
+        Path backup = source.toAbsolutePath().normalize();
+        if (!Files.isRegularFile(backup)) throw new FileNotFoundException("The selected backup file does not exist.");
+        if (backup.equals(DATABASE_FILE.toAbsolutePath().normalize()))
+            throw new IllegalArgumentException("The live database cannot be restored over itself.");
+
+        try (Connection candidate = DriverManager.getConnection("jdbc:sqlite:" + backup);
+             Statement statement = candidate.createStatement()) {
+            try (ResultSet check = statement.executeQuery("PRAGMA integrity_check")) {
+                if (!check.next() || !"ok".equalsIgnoreCase(check.getString(1)))
+                    throw new SQLException("The selected backup failed SQLite integrity validation.");
+            }
+            try (PreparedStatement p = candidate.prepareStatement(
+                    "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('users','medicines','patients')");
+                 ResultSet r = p.executeQuery()) {
+                if (!r.next() || r.getInt(1) != 3)
+                    throw new SQLException("The selected file is not a MEDIPHARM database backup.");
+            }
+            statement.execute("PRAGMA wal_checkpoint(TRUNCATE)");
+        }
+
+        Files.createDirectories(DATA_DIR);
+        checkpoint();
+        Path rollback = DATA_DIR.resolve("Medipharm-before-restore-" + UUID.randomUUID() + ".db");
+        backupTo(rollback);
+        Path temporary = Files.createTempFile(DATA_DIR, "Medipharm-restore-", ".db");
+        try {
+            Files.copy(backup, temporary, StandardCopyOption.REPLACE_EXISTING);
+            Files.deleteIfExists(DATABASE_FILE.resolveSibling(DATABASE_FILE.getFileName() + "-wal"));
+            Files.deleteIfExists(DATABASE_FILE.resolveSibling(DATABASE_FILE.getFileName() + "-shm"));
+            try {
+                Files.move(temporary, DATABASE_FILE, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException unsupported) {
+                Files.move(temporary, DATABASE_FILE, StandardCopyOption.REPLACE_EXISTING);
+            }
+            return rollback;
+        } catch (Exception failure) {
+            Files.deleteIfExists(temporary);
+            throw failure;
+        }
+    }
+
     /** Creates a consistent standalone SQLite backup using SQLite's online VACUUM INTO. */
     public static Path backupTo(Path destination) throws SQLException, IOException {
         if (destination == null) throw new IllegalArgumentException("A backup destination is required.");
