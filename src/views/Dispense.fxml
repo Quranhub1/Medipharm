@@ -50,12 +50,15 @@
                 <TableColumn fx:id="patientNumberColumn" text="Patient No." prefWidth="95"/>
                 <TableColumn fx:id="patientNameColumn" text="Patient Name" prefWidth="145"/>
                 <TableColumn fx:id="patientPhoneColumn" text="Phone" prefWidth="105"/>
+                <TableColumn fx:id="patientAgeColumn" text="Age" prefWidth="55"/>
+                <TableColumn fx:id="patientSexColumn" text="Sex" prefWidth="75"/>
                 <TableColumn fx:id="medicineColumn" text="Medicine / Strength" prefWidth="165"/>
                 <TableColumn fx:id="batchColumn" text="Batch" prefWidth="90"/>
                 <TableColumn fx:id="quantityColumn" text="Qty" prefWidth="55"/>
                 <TableColumn fx:id="totalColumn" text="Total" prefWidth="85"/>
                 <TableColumn fx:id="dispensedByColumn" text="Dispensed By" prefWidth="105"/>
                 <TableColumn fx:id="prescriptionColumn" text="Prescription Ref." prefWidth="110"/>
+                <TableColumn fx:id="diagnosisColumn" text="Diagnosis / Notes" prefWidth="150"/>
             </columns>
         </TableView>
         <Label fx:id="historyStatusLabel" text="Loading dispensing records..." wrapText="true"/>
