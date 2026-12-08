@@ -153,7 +153,7 @@ public final class AlertService {
                 int medicineLowStockLevel = r.getInt("low_stock_level");
                 // Older databases may contain zero thresholds. New records and settings
                 // updates persist the global value directly on each medicine/batch row.
-                int effectiveLowStockLevel = medicineLowStockLevel <= 0
+                int effectiveLowStockLevel = medicineLowStockLevel <= 0 || medicineLowStockLevel == 10
                     ? settings.lowStockUnits() : medicineLowStockLevel;
                 String displayName = strength.isBlank() ? name : name + " " + strength;
 
