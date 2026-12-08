@@ -65,29 +65,42 @@ public final class Database {
         char[] password=new char[encoded.length];
         for(int i=0;i<encoded.length;i++)password[i]=(char)(encoded[i]&0xff);
         Arrays.fill(randomBytes,(byte)0);Arrays.fill(encoded,(byte)0);
-        String salt=PasswordHasher.newSalt();
+        Path credentials=DATA_DIR.resolve("INITIAL_ADMIN_CREDENTIALS.txt");
+        byte[] fileBytes=null,prefixBytes=null,suffixBytes=null;
+        boolean credentialsCreated=false;
         try {
-            String hash=PasswordHasher.hash(password,salt);
-            try(PreparedStatement p=c.prepareStatement("INSERT INTO users(username,password_hash,password_salt,role,active,must_change_password) VALUES('admin',?,?,'ADMIN',1,1)")){p.setString(1,hash);p.setString(2,salt);p.executeUpdate();}
-            Path credentials=DATA_DIR.resolve("INITIAL_ADMIN_CREDENTIALS.txt");
-            byte[] fileBytes=null;
+            String prefix="Username: admin\nTemporary password: ";
+            prefixBytes=prefix.getBytes(StandardCharsets.UTF_8);
+            suffixBytes="\nChange this password immediately after first login.\n".getBytes(StandardCharsets.UTF_8);
+            fileBytes=new byte[prefixBytes.length+password.length+suffixBytes.length];
+            System.arraycopy(prefixBytes,0,fileBytes,0,prefixBytes.length);
+            for(int i=0;i<password.length;i++)fileBytes[prefixBytes.length+i]=(byte)password[i];
+            System.arraycopy(suffixBytes,0,fileBytes,prefixBytes.length+password.length,suffixBytes.length);
             try {
-                try { Files.createFile(credentials, PosixFilePermissions.asFileAttribute(
-                        EnumSet.of(PosixFilePermission.OWNER_READ,PosixFilePermission.OWNER_WRITE))); }
-                catch(UnsupportedOperationException unsupported) { Files.createFile(credentials); }
-                String prefix="Username: admin\nTemporary password: ";
-                byte[] prefixBytes=prefix.getBytes(StandardCharsets.UTF_8);
-                byte[] suffix="\nChange this password immediately after first login.\n".getBytes(StandardCharsets.UTF_8);
-                fileBytes=new byte[prefixBytes.length+password.length+suffix.length];
-                System.arraycopy(prefixBytes,0,fileBytes,0,prefixBytes.length);
-                for(int i=0;i<password.length;i++)fileBytes[prefixBytes.length+i]=(byte)password[i];
-                System.arraycopy(suffix,0,fileBytes,prefixBytes.length+password.length,suffix.length);
-                Files.write(credentials,fileBytes,StandardOpenOption.WRITE);
-                Arrays.fill(prefixBytes,(byte)0);Arrays.fill(suffix,(byte)0);
-            } catch(IOException e) {
-                throw new SQLException("Administrator created but credentials file could not be written.",e);
-            } finally { if(fileBytes!=null)Arrays.fill(fileBytes,(byte)0); }
-        } finally { Arrays.fill(password,'\0'); }
+                Files.createFile(credentials, PosixFilePermissions.asFileAttribute(
+                        EnumSet.of(PosixFilePermission.OWNER_READ,PosixFilePermission.OWNER_WRITE)));
+            } catch(UnsupportedOperationException unsupported) {
+                // Windows uses the inherited ACL of the current user's profile directory.
+                Files.createFile(credentials);
+            }
+            credentialsCreated=true;
+            Files.write(credentials,fileBytes,StandardOpenOption.WRITE);
+
+            String salt=PasswordHasher.newSalt();
+            String hash=PasswordHasher.hash(password,salt);
+            try(PreparedStatement p=c.prepareStatement("INSERT INTO users(username,password_hash,password_salt,role,active,must_change_password) VALUES('admin',?,?,'ADMIN',1,1)")){
+                p.setString(1,hash);p.setString(2,salt);p.executeUpdate();
+            }
+        } catch(Exception e) {
+            if(credentialsCreated)try{Files.deleteIfExists(credentials);}catch(IOException cleanup){e.addSuppressed(cleanup);}
+            if(e instanceof SQLException se)throw se;
+            throw new SQLException("Could not securely initialize the administrator account.",e);
+        } finally {
+            Arrays.fill(password,'\0');
+            if(fileBytes!=null)Arrays.fill(fileBytes,(byte)0);
+            if(prefixBytes!=null)Arrays.fill(prefixBytes,(byte)0);
+            if(suffixBytes!=null)Arrays.fill(suffixBytes,(byte)0);
+        }
     }
     public static Path getDataDirectory(){return DATA_DIR;}
 }
