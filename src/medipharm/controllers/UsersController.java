@@ -6,7 +6,7 @@ import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import javafx.beans.property.SimpleStringProperty;
-import medipharm.database.UserDAO;
+import medipharm.services.UserService;
 import medipharm.models.User;
 import java.util.Arrays;
 
@@ -42,7 +42,7 @@ public class UsersController implements UserAwareController {
     }
 
     private void load() {
-        try { usersTable.setItems(FXCollections.observableArrayList(UserDAO.listUsers())); }
+        try { usersTable.setItems(FXCollections.observableArrayList(UserService.users())); }
         catch(Exception e) {
             AppLogger.error("Load users",e);
             statusLabel.setText("Could not load user accounts. Please refresh and try again.");
@@ -54,7 +54,7 @@ public class UsersController implements UserAwareController {
         passwordField.clear();
         try {
             requireAdmin();
-            UserDAO.createUser(usernameField.getText(),password,roleBox.getValue(),user.username);
+            UserService.create(usernameField.getText(),password,roleBox.getValue(),user.username);
             usernameField.clear();
             load();
             statusLabel.setText("User created. They must change the initial password at login.");
@@ -75,7 +75,7 @@ public class UsersController implements UserAwareController {
             User selected=usersTable.getSelectionModel().getSelectedItem();
             if(selected==null) throw new IllegalArgumentException("Select a user.");
             if(selected.id==user.id) throw new IllegalArgumentException("You cannot deactivate your own account.");
-            UserDAO.setActive(selected.id,!selected.active,user.username);
+            UserService.setActive(selected.id,!selected.active,user.username);
             load();
             statusLabel.setText("User status updated.");
             NotificationDialog.success("User status updated.","User updated");
@@ -96,7 +96,7 @@ public class UsersController implements UserAwareController {
             requireAdmin();
             User selected=usersTable.getSelectionModel().getSelectedItem();
             if(selected==null) throw new IllegalArgumentException("Select a user.");
-            UserDAO.resetPassword(selected.id,password,user.username);
+            UserService.resetPassword(selected.id,password,user.username);
             statusLabel.setText("Password reset. User must change it at next login.");
             NotificationDialog.success("Password reset. The user must change it at next login.","Password reset");
         } catch(IllegalArgumentException|SecurityException e) {
