@@ -52,6 +52,7 @@ public class DashboardController {
     @FXML private void handleAuditLog(){if(!hasRole("ADMIN")){deny();return;}loadScreen("AuditLog.fxml");}
     @FXML private void handleUsers(){if(!hasRole("ADMIN")){deny();return;}loadScreen("Users.fxml");}
     @FXML private void handleChangePassword(){loadChangePasswordScreen();}
+    @FXML private void handleBackupRestore(){if(!hasRole("ADMIN")){deny();return;}loadScreen("Backup.fxml");}
     @FXML private void handlePharmacySettings(){if(!hasRole("ADMIN")){deny();return;}loadScreen("PharmacySettings.fxml");}
     private boolean hasRole(String... roles){if(currentUser==null)return false;for(String role:roles)if(role.equalsIgnoreCase(currentUser.role))return true;return false;}
     private void deny(){NotificationDialog.warning("Your account does not have permission to open this module.", "Access restricted");}
