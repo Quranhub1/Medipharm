@@ -113,7 +113,7 @@ public final class SalesService {
         StringBuilder rows = new StringBuilder();
         try (Connection c = Database.getConnection();
              PreparedStatement header = c.prepareStatement(
-                     "SELECT receipt_no,cashier_username,subtotal,discount,total,amount_paid,change_due,payment_method,created_at FROM sales WHERE id=?")) {
+                     "SELECT receipt_no,cashier_username,subtotal_cents,discount_cents,total_cents,amount_paid_cents,change_due_cents,payment_method,created_at FROM sales WHERE id=?")) {
             header.setLong(1, id);
             try (ResultSet r = header.executeQuery()) {
                 if (!r.next()) throw new SQLException("Receipt not found.");
@@ -128,7 +128,7 @@ public final class SalesService {
                 createdAt = r.getString("created_at");
             }
             try (PreparedStatement items = c.prepareStatement(
-                    "SELECT medicine_name,strength,batch,quantity,unit_price,line_total FROM sale_items WHERE sale_id=? ORDER BY id")) {
+                    "SELECT medicine_name,strength,batch,quantity,unit_price_cents,line_total_cents FROM sale_items WHERE sale_id=? ORDER BY id")) {
                 items.setLong(1, id);
                 try (ResultSet r = items.executeQuery()) {
                     while (r.next()) {
@@ -140,8 +140,8 @@ public final class SalesService {
                                 .append(strength.isBlank() ? "" : "<div class='muted'>" + strength + "</div>")
                                 .append(batch.isBlank() ? "" : "<div class='muted'>Batch: " + batch + "</div>")
                                 .append("</td><td class='number'>").append(r.getInt("quantity"))
-                                .append("</td><td class='number'>").append(fmt(r.getDouble("unit_price")))
-                                .append("</td><td class='number'>").append(fmt(r.getDouble("line_total")))
+                                .append("</td><td class='number'>").append(fmt(medipharm.util.Money.fromMinorUnits(r.getLong("unit_price_cents"))))
+                                .append("</td><td class='number'>").append(fmt(medipharm.util.Money.fromMinorUnits(r.getLong("line_total_cents"))))
                                 .append("</td></tr>");
                     }
                 }
