@@ -57,5 +57,17 @@ public class DashboardController {
     @FXML private void handleLogout(){try{FXMLLoader loader=new FXMLLoader(getClass().getResource("/views/Login.fxml"));Parent root=loader.load();javafx.stage.Stage stage=(javafx.stage.Stage)centerPane.getScene().getWindow();stage.setScene(new javafx.scene.Scene(root,900,600));stage.setTitle(PharmacyBrandingService.getBranding().pharmacyName());currentUser=null;}catch(Exception e){AppLogger.error("Logout / return to login screen",e);NotificationDialog.error("Could not return to login: "+e.getMessage(), "Logout failed");}}
     public void refreshTotals(){try{totalDrugsLabel.setText(String.valueOf(InventoryService.totalUnits()));}catch(Exception e){AppLogger.error("Refresh dashboard inventory totals",e);totalDrugsLabel.setText("0");}}
     private void loadChangePasswordScreen(){if(currentUser==null)return;try{FXMLLoader loader=new FXMLLoader(getClass().getResource("/views/ChangePassword.fxml"));Parent root=loader.load();ChangePasswordController controller=loader.getController();controller.setUser(currentUser,()->{currentUser.mustChangePassword=false;loadScreen("Overview.fxml");});centerPane.getChildren().setAll(root);}catch(Exception e){AppLogger.error("Dashboard navigation or page operation",e);NotificationDialog.error("Failed to open Change Password page.\n"+e.getMessage(), "Page could not be opened");}}
-    private void loadScreen(String file){try{FXMLLoader loader=new FXMLLoader(getClass().getResource("/views/"+file));Parent root=loader.load();Object controller=loader.getController();if(controller instanceof UserAwareController aware)aware.setUser(currentUser);centerPane.getChildren().setAll(root);refreshTotals();}catch(Exception e){AppLogger.error("Dashboard page loading",e);NotificationDialog.error("Failed to load "+file+"\n"+e.getMessage(), "Page could not be loaded");}}
+    private void refreshBranding(){
+        try {
+            var branding = PharmacyBrandingService.getBranding();
+            pharmacyNameLabel.setText(branding.pharmacyName());
+            pharmacyMottoLabel.setText(branding.motto());
+            pharmacyFooterNameLabel.setText(branding.pharmacyName());
+            Image logo = PharmacyBrandingService.loadLogoImage();
+            if (logo != null) brandIcon.setImage(logo);
+        } catch (Exception e) {
+            AppLogger.error("Refresh pharmacy branding", e);
+        }
+    }
+    private void loadScreen(String file){refreshBranding();try{FXMLLoader loader=new FXMLLoader(getClass().getResource("/views/"+file));Parent root=loader.load();Object controller=loader.getController();if(controller instanceof UserAwareController aware)aware.setUser(currentUser);centerPane.getChildren().setAll(root);refreshTotals();}catch(Exception e){AppLogger.error("Dashboard page loading",e);NotificationDialog.error("Failed to load "+file+"\n"+e.getMessage(), "Page could not be loaded");}}
 }
