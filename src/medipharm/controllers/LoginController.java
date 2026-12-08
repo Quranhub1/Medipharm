@@ -24,7 +24,7 @@ import java.util.List;
 import javafx.util.Duration;
 import javafx.scene.transform.Rotate;
 import medipharm.services.PharmacyBrandingService;
-import medipharm.database.UserDAO;
+import medipharm.services.AuthService;
 import medipharm.models.User;
 import medipharm.util.AppLogger;
 import medipharm.util.NotificationDialog;
@@ -154,7 +154,7 @@ public class LoginController {
         char[] password = passwordField.getText().toCharArray();
         passwordField.clear();
         try {
-            User user = UserDAO.authenticate(usernameField.getText().trim(), password);
+            User user = AuthService.authenticate(usernameField.getText().trim(), password);
             if (user == null) {
                 statusLabel.setText("Invalid credentials or sign-in temporarily locked. Try again later.");
                 NotificationDialog.error("The username or password is incorrect, or sign-in is temporarily locked. If the account is locked, wait 15 minutes before trying again.", "Sign-in failed");
