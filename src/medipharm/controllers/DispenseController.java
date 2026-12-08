@@ -1,6 +1,7 @@
 package medipharm.controllers;
 
 import medipharm.util.AppLogger;
+import medipharm.util.DominoLoading;
 import medipharm.util.NotificationDialog;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
@@ -31,6 +32,7 @@ public class DispenseController implements UserAwareController {
             patientNumberColumn, patientNameColumn, patientPhoneColumn, patientAgeColumn, patientSexColumn, medicineColumn,
             batchColumn, quantityColumn, totalColumn, dispensedByColumn, prescriptionColumn, diagnosisColumn;
     private User user;
+    private long patientSearchSequence;
 
     @Override public void setUser(User user) { this.user = user; }
 
@@ -69,24 +71,35 @@ public class DispenseController implements UserAwareController {
     }
 
     private void loadMedicines() {
-        try {
-            medicineBox.setItems(FXCollections.observableArrayList(InventoryService.dispensableProducts()));
-        } catch (Exception error) {
-            AppLogger.error("Load dispensable medicine products for FEFO dispensing", error);
-            statusLabel.setText("The medicine list is temporarily unavailable.");
-        }
+        DominoLoading.run(medicineBox, "Loading available medicine batches...",
+                InventoryService::dispensableProducts,
+                medicines -> medicineBox.setItems(FXCollections.observableArrayList(medicines)),
+                error -> {
+                    AppLogger.error("Load dispensable medicine products for FEFO dispensing", error);
+                    statusLabel.setText("The medicine list is temporarily unavailable.");
+                });
     }
 
+    private record PatientChoices(java.util.List<Patient> patients, long matches) { }
+
     private void loadPatients(String query) {
-        try {
-            patientBox.setItems(FXCollections.observableArrayList(PatientService.searchPage(query, 100, 0)));
-            long matches = PatientService.countMatching(query);
-            if (matches > 100) statusLabel.setText("Showing 100 of " + matches + " matching patients. Refine the patient search.");
-            else statusLabel.setText(matches + " matching patient(s).");
-        } catch (Exception e) {
-            AppLogger.error("Load patient choices for dispensing", e);
-            statusLabel.setText("Patient search is temporarily unavailable.");
-        }
+        final String search = query == null ? "" : query.trim();
+        final long request = ++patientSearchSequence;
+        DominoLoading.run(patientBox, "Searching patient records...",
+                () -> new PatientChoices(PatientService.searchPage(search, 100, 0),
+                        PatientService.countMatching(search)),
+                result -> {
+                    if (request != patientSearchSequence) return;
+                    patientBox.setItems(FXCollections.observableArrayList(result.patients()));
+                    if (result.matches() > 100) statusLabel.setText("Showing 100 of " + result.matches()
+                            + " matching patients. Refine the patient search.");
+                    else statusLabel.setText(result.matches() + " matching patient(s).");
+                },
+                error -> {
+                    if (request != patientSearchSequence) return;
+                    AppLogger.error("Load patient choices for dispensing", error);
+                    statusLabel.setText("Patient search is temporarily unavailable.");
+                });
     }
 
     @FXML private void handleToggleNewPatient() {
@@ -106,15 +119,16 @@ public class DispenseController implements UserAwareController {
     }
 
     private void loadHistory() {
-        try {
-            dispensingTable.setItems(FXCollections.observableArrayList(
-                    DispensingService.recentHistory(HISTORY_LIMIT)));
-            historyStatusLabel.setText("Showing the latest " + dispensingTable.getItems().size()
-                    + " dispensing record(s).");
-        } catch (Exception error) {
-            AppLogger.error("Load dispensing history table", error);
-            historyStatusLabel.setText("Dispensing history is temporarily unavailable.");
-        }
+        DominoLoading.run(dispensingTable, "Loading dispensing history...",
+                () -> DispensingService.recentHistory(HISTORY_LIMIT),
+                records -> {
+                    dispensingTable.setItems(FXCollections.observableArrayList(records));
+                    historyStatusLabel.setText("Showing the latest " + records.size() + " dispensing record(s).");
+                },
+                error -> {
+                    AppLogger.error("Load dispensing history table", error);
+                    historyStatusLabel.setText("Dispensing history is temporarily unavailable.");
+                });
     }
 
     @FXML private void handleDispense() {
