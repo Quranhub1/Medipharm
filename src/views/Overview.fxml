@@ -4,25 +4,48 @@
 <?import javafx.scene.layout.*?>
 <ScrollPane fitToWidth="true" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="medipharm.controllers.OverviewController">
  <content>
-  <VBox spacing="16" style="-fx-padding:22;">
+  <VBox spacing="18" style="-fx-padding:22;">
    <HBox alignment="CENTER_LEFT">
-    <Label text="OVERVIEW" style="-fx-font-size:24px;-fx-font-weight:bold;"/>
+    <Label text="OVERVIEW" style="-fx-font-size:24px;-fx-font-weight:bold;-fx-text-fill:#172b4d;"/>
     <Region HBox.hgrow="ALWAYS"/>
     <Button text="Refresh" onAction="#handleRefresh"/>
    </HBox>
-   <GridPane hgap="12" vgap="12">
-    <VBox style="-fx-background-color:#eef4ff;-fx-padding:16;" GridPane.rowIndex="0" GridPane.columnIndex="0"><Label text="Sales today"/><Label fx:id="salesTodayLabel" text="0.00" style="-fx-font-size:24px;-fx-font-weight:bold;"/></VBox>
-    <VBox style="-fx-background-color:#eef4ff;-fx-padding:16;" GridPane.rowIndex="0" GridPane.columnIndex="1"><Label text="Transactions"/><Label fx:id="transactionsLabel" text="0" style="-fx-font-size:24px;-fx-font-weight:bold;"/></VBox>
-    <VBox style="-fx-background-color:#eef4ff;-fx-padding:16;" GridPane.rowIndex="0" GridPane.columnIndex="2"><Label text="Medicines"/><Label fx:id="medicineCountLabel" text="0" style="-fx-font-size:24px;-fx-font-weight:bold;"/></VBox>
-    <VBox style="-fx-background-color:#fff4e5;-fx-padding:16;" GridPane.rowIndex="1" GridPane.columnIndex="0"><Label text="Low stock"/><Label fx:id="lowStockLabel" text="0" style="-fx-font-size:24px;-fx-font-weight:bold;"/></VBox>
-    <VBox style="-fx-background-color:#fff4e5;-fx-padding:16;" GridPane.rowIndex="1" GridPane.columnIndex="1"><Label text="Expiry ≤30 days"/><Label fx:id="expiryLabel" text="0" style="-fx-font-size:24px;-fx-font-weight:bold;"/></VBox>
-    <VBox style="-fx-background-color:#eefaf2;-fx-padding:16;" GridPane.rowIndex="1" GridPane.columnIndex="2"><Label text="Patients"/><Label fx:id="patientsLabel" text="0" style="-fx-font-size:24px;-fx-font-weight:bold;"/></VBox>
+   <GridPane hgap="16" vgap="16" style="-fx-padding:2 0 2 0;">
+    <columnConstraints>
+     <ColumnConstraints percentWidth="33.333" hgrow="ALWAYS" minWidth="0"/>
+     <ColumnConstraints percentWidth="33.333" hgrow="ALWAYS" minWidth="0"/>
+     <ColumnConstraints percentWidth="33.334" hgrow="ALWAYS" minWidth="0"/>
+    </columnConstraints>
+    <VBox alignment="CENTER_LEFT" spacing="10" minHeight="116" prefHeight="124" maxWidth="Infinity" style="-fx-background-color:#f2f6ff;-fx-background-radius:12;-fx-border-color:#dce6f7;-fx-border-radius:12;-fx-border-width:1;-fx-padding:20;-fx-effect:dropshadow(gaussian, rgba(24,49,83,0.08), 12, 0.12, 0, 3);" GridPane.rowIndex="0" GridPane.columnIndex="0">
+     <Label text="Sales today" style="-fx-font-size:13px;-fx-text-fill:#60718a;-fx-font-weight:bold;"/>
+     <Label fx:id="salesTodayLabel" text="0.00" style="-fx-font-size:28px;-fx-font-weight:bold;-fx-text-fill:#173b70;"/>
+    </VBox>
+    <VBox alignment="CENTER_LEFT" spacing="10" minHeight="116" prefHeight="124" maxWidth="Infinity" style="-fx-background-color:#ffffff;-fx-background-radius:12;-fx-border-color:#dce5f0;-fx-border-radius:12;-fx-border-width:1;-fx-padding:20;-fx-effect:dropshadow(gaussian, rgba(24,49,83,0.08), 12, 0.12, 0, 3);" GridPane.rowIndex="0" GridPane.columnIndex="1">
+     <Label text="Transactions" style="-fx-font-size:13px;-fx-text-fill:#64748b;-fx-font-weight:bold;"/>
+     <Label fx:id="transactionsLabel" text="0" style="-fx-font-size:28px;-fx-font-weight:bold;-fx-text-fill:#172b4d;"/>
+    </VBox>
+    <VBox alignment="CENTER_LEFT" spacing="10" minHeight="116" prefHeight="124" maxWidth="Infinity" style="-fx-background-color:#ffffff;-fx-background-radius:12;-fx-border-color:#dce5f0;-fx-border-radius:12;-fx-border-width:1;-fx-padding:20;-fx-effect:dropshadow(gaussian, rgba(24,49,83,0.08), 12, 0.12, 0, 3);" GridPane.rowIndex="0" GridPane.columnIndex="2">
+     <Label text="Medicines" style="-fx-font-size:13px;-fx-text-fill:#64748b;-fx-font-weight:bold;"/>
+     <Label fx:id="medicineCountLabel" text="0" style="-fx-font-size:28px;-fx-font-weight:bold;-fx-text-fill:#172b4d;"/>
+    </VBox>
+    <VBox alignment="CENTER_LEFT" spacing="10" minHeight="116" prefHeight="124" maxWidth="Infinity" style="-fx-background-color:#fff8ed;-fx-background-radius:12;-fx-border-color:#f0e2cb;-fx-border-radius:12;-fx-border-width:1;-fx-padding:20;-fx-effect:dropshadow(gaussian, rgba(24,49,83,0.07), 12, 0.12, 0, 3);" GridPane.rowIndex="1" GridPane.columnIndex="0">
+     <Label text="Low stock" style="-fx-font-size:13px;-fx-text-fill:#80643d;-fx-font-weight:bold;"/>
+     <Label fx:id="lowStockLabel" text="0" style="-fx-font-size:28px;-fx-font-weight:bold;-fx-text-fill:#8a5717;"/>
+    </VBox>
+    <VBox alignment="CENTER_LEFT" spacing="10" minHeight="116" prefHeight="124" maxWidth="Infinity" style="-fx-background-color:#fff8ed;-fx-background-radius:12;-fx-border-color:#f0e2cb;-fx-border-radius:12;-fx-border-width:1;-fx-padding:20;-fx-effect:dropshadow(gaussian, rgba(24,49,83,0.07), 12, 0.12, 0, 3);" GridPane.rowIndex="1" GridPane.columnIndex="1">
+     <Label text="Expiry ≤30 days" style="-fx-font-size:13px;-fx-text-fill:#80643d;-fx-font-weight:bold;"/>
+     <Label fx:id="expiryLabel" text="0" style="-fx-font-size:28px;-fx-font-weight:bold;-fx-text-fill:#8a5717;"/>
+    </VBox>
+    <VBox alignment="CENTER_LEFT" spacing="10" minHeight="116" prefHeight="124" maxWidth="Infinity" style="-fx-background-color:#f1faf5;-fx-background-radius:12;-fx-border-color:#d9ebe0;-fx-border-radius:12;-fx-border-width:1;-fx-padding:20;-fx-effect:dropshadow(gaussian, rgba(24,49,83,0.07), 12, 0.12, 0, 3);" GridPane.rowIndex="1" GridPane.columnIndex="2">
+     <Label text="Patients" style="-fx-font-size:13px;-fx-text-fill:#587765;-fx-font-weight:bold;"/>
+     <Label fx:id="patientsLabel" text="0" style="-fx-font-size:28px;-fx-font-weight:bold;-fx-text-fill:#216443;"/>
+    </VBox>
    </GridPane>
-   <VBox spacing="6" style="-fx-background-color:#f5f6f8;-fx-padding:16;">
-    <Label text="Stock units" style="-fx-font-weight:bold;"/>
-    <Label fx:id="unitsLabel" text="0" style="-fx-font-size:24px;-fx-font-weight:bold;"/>
+   <VBox spacing="10" minHeight="104" maxWidth="Infinity" alignment="CENTER_LEFT" style="-fx-background-color:#f4f7fb;-fx-background-radius:12;-fx-border-color:#dce5f0;-fx-border-radius:12;-fx-border-width:1;-fx-padding:20;-fx-effect:dropshadow(gaussian, rgba(24,49,83,0.07), 12, 0.12, 0, 3);">
+    <Label text="Stock units" style="-fx-font-size:13px;-fx-text-fill:#64748b;-fx-font-weight:bold;"/>
+    <Label fx:id="unitsLabel" text="0" style="-fx-font-size:28px;-fx-font-weight:bold;-fx-text-fill:#172b4d;"/>
    </VBox>
-   <HBox spacing="14">
+   <HBox spacing="16">
     <VBox spacing="6" HBox.hgrow="ALWAYS">
      <Label text="Sales · 7 days" style="-fx-font-weight:bold;"/>
      <BarChart fx:id="salesTrendChart" animated="false" prefHeight="230"><xAxis><CategoryAxis/></xAxis><yAxis><NumberAxis/></yAxis></BarChart>
@@ -36,13 +59,28 @@
     </VBox>
    </HBox>
    <HBox spacing="14">
-    <VBox spacing="6" HBox.hgrow="ALWAYS"><Label text="Recent sales" style="-fx-font-weight:bold;"/><ListView fx:id="recentSalesList" prefHeight="190"/></VBox>
-    <VBox spacing="6" HBox.hgrow="ALWAYS"><Label text="Top medicines" style="-fx-font-weight:bold;"/><ListView fx:id="topMedicinesList" prefHeight="190"/></VBox>
+    <VBox spacing="6" HBox.hgrow="ALWAYS">
+     <Label text="Recent sales" style="-fx-font-weight:bold;"/>
+     <ListView fx:id="recentSalesList" prefHeight="190"/>
+    </VBox>
+    <VBox spacing="6" HBox.hgrow="ALWAYS">
+     <Label text="Top medicines" style="-fx-font-weight:bold;"/>
+     <ListView fx:id="topMedicinesList" prefHeight="190"/>
+    </VBox>
    </HBox>
-   <VBox spacing="6"><Label text="Expiry alerts · 60 days" style="-fx-font-weight:bold;"/><ListView fx:id="expiryAlertsList" prefHeight="150"/></VBox>
-   <HBox spacing="14">
-    <VBox spacing="6" HBox.hgrow="ALWAYS" style="-fx-background-color:#eefaf2;-fx-padding:16;"><Label text="Gross profit today" style="-fx-font-weight:bold;"/><Label fx:id="profitTodayLabel" text="0.00" style="-fx-font-size:24px;-fx-font-weight:bold;"/></VBox>
-    <VBox spacing="6" HBox.hgrow="ALWAYS" style="-fx-background-color:#fff4e5;-fx-padding:16;"><Label text="Unknown-cost transactions" style="-fx-font-weight:bold;"/><Label fx:id="uncostedTodayLabel" text="0 transaction(s)" style="-fx-font-size:18px;-fx-font-weight:bold;"/></VBox>
+   <VBox spacing="6">
+    <Label text="Expiry alerts · 60 days" style="-fx-font-weight:bold;"/>
+    <ListView fx:id="expiryAlertsList" prefHeight="150"/>
+   </VBox>
+   <HBox spacing="16">
+    <VBox spacing="10" HBox.hgrow="ALWAYS" minHeight="116" maxWidth="Infinity" alignment="CENTER_LEFT" style="-fx-background-color:#f1faf5;-fx-background-radius:12;-fx-border-color:#d9ebe0;-fx-border-radius:12;-fx-border-width:1;-fx-padding:20;-fx-effect:dropshadow(gaussian, rgba(24,49,83,0.07), 12, 0.12, 0, 3);">
+     <Label text="Gross profit today" style="-fx-font-size:13px;-fx-text-fill:#587765;-fx-font-weight:bold;"/>
+     <Label fx:id="profitTodayLabel" text="0.00" style="-fx-font-size:26px;-fx-font-weight:bold;-fx-text-fill:#216443;"/>
+    </VBox>
+    <VBox spacing="10" HBox.hgrow="ALWAYS" minHeight="116" maxWidth="Infinity" alignment="CENTER_LEFT" style="-fx-background-color:#fff8ed;-fx-background-radius:12;-fx-border-color:#f0e2cb;-fx-border-radius:12;-fx-border-width:1;-fx-padding:20;-fx-effect:dropshadow(gaussian, rgba(24,49,83,0.07), 12, 0.12, 0, 3);">
+     <Label text="Unknown-cost transactions" style="-fx-font-size:13px;-fx-text-fill:#80643d;-fx-font-weight:bold;"/>
+     <Label fx:id="uncostedTodayLabel" text="0 transaction(s)" style="-fx-font-size:20px;-fx-font-weight:bold;-fx-text-fill:#8a5717;"/>
+    </VBox>
    </HBox>
   </VBox>
  </content>
