@@ -62,7 +62,12 @@ public class InventoryController implements UserAwareController {
     @FXML private TableView<Medicine> medicineTable;
     @FXML private TableColumn<Medicine,String> nameColumn,batchColumn,expiryColumn,categoryColumn,dosageFormColumn;
     @FXML private TableColumn<Medicine,Integer> stockColumn;
-    @FXML private TextField nameField,strengthField,priceField,stockField,batchField,barcodeField,costPriceField;
+    @FXML private TextField nameField,strengthField,priceField,stockField,batchField,barcodeField,costPriceField,searchField;
+    @FXML private Button previousPageButton,nextPageButton;
+    @FXML private Label pageLabel;
+    private static final int PAGE_SIZE=100;
+    private long currentPage=0,pageCount=1;
+    private String activeSearch="";
     @FXML private ComboBox<String> dosageFormCombo,categoryCombo;
     @FXML private DatePicker expiryPicker;
     @FXML private Button addMedicineButton;
@@ -106,10 +111,39 @@ public class InventoryController implements UserAwareController {
         loadMedicines();
     }
 
+    @FXML private void handleSearch(){loadMedicines();}
+
     private void loadMedicines() {
-        try { medicineTable.setItems(FXCollections.observableArrayList(InventoryService.medicines())); }
-        catch(Exception e) { AppLogger.error("InventoryController operation", e); statusLabel.setText("The inventory operation failed. Please check the details and try again."); }
+        try{
+            activeSearch=searchField.getText()==null?"":searchField.getText().trim();
+            long matches=InventoryService.countMatching(activeSearch);
+            pageCount=matches==0?1:((matches-1)/PAGE_SIZE)+1;
+            currentPage=0;
+            loadPage();
+            statusLabel.setText(InventoryService.countMatching("")+" active medicine/batch record(s) · no registry cap");
+        }catch(Exception error){
+            AppLogger.error("Load inventory registry",error);
+            statusLabel.setText("The inventory list is temporarily unavailable.");
+        }
     }
+
+    private void loadPage(){
+        try{
+            long offset=Math.multiplyExact(currentPage,(long)PAGE_SIZE);
+            medicineTable.setItems(FXCollections.observableArrayList(
+                    InventoryService.searchPage(activeSearch,PAGE_SIZE,offset)));
+            pageLabel.setText("Page "+(currentPage+1)+" of "+pageCount);
+            previousPageButton.setDisable(currentPage==0);
+            nextPageButton.setDisable(currentPage+1>=pageCount);
+        }catch(Exception error){
+            AppLogger.error("Load inventory page",error);
+            medicineTable.getItems().clear();
+            statusLabel.setText("Could not load this inventory page.");
+        }
+    }
+
+    @FXML private void handlePreviousPage(){if(currentPage>0){currentPage--;loadPage();}}
+    @FXML private void handleNextPage(){if(currentPage+1<pageCount){currentPage++;loadPage();}}
 
     @FXML private void handleAdd() {
         try {
