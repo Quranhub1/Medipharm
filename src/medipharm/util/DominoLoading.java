@@ -15,6 +15,7 @@ import javafx.scene.Parent;
 import javafx.scene.control.Label;
 import javafx.scene.effect.DropShadow;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.Pane;
 import javafx.scene.layout.StackPane;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Rectangle;
@@ -39,6 +40,7 @@ public final class DominoLoading {
         return thread;
     });
     private static final Map<StackPane, StackPane> OVERLAYS = new WeakHashMap<>();
+    private static final Map<StackPane, Integer> ACTIVE_COUNTS = new WeakHashMap<>();
 
     private DominoLoading() { }
 
@@ -51,6 +53,7 @@ public final class DominoLoading {
         };
 
         StackPane host = findDashboardHost(anchor);
+        if (host != null) ACTIVE_COUNTS.merge(host, 1, Integer::sum);
         javafx.animation.PauseTransition revealDelay =
                 new javafx.animation.PauseTransition(Duration.millis(180));
         revealDelay.setOnFinished(event -> {
@@ -98,6 +101,12 @@ public final class DominoLoading {
     }
 
     private static void hide(StackPane host) {
+        int remaining = ACTIVE_COUNTS.getOrDefault(host, 1) - 1;
+        if (remaining > 0) {
+            ACTIVE_COUNTS.put(host, remaining);
+            return;
+        }
+        ACTIVE_COUNTS.remove(host);
         StackPane overlay = OVERLAYS.get(host);
         if (overlay != null) {
             overlay.setVisible(false);
@@ -122,7 +131,7 @@ public final class DominoLoading {
                 + "-fx-border-color: rgba(255,255,255,0.16); -fx-border-width: 1;");
         content.setEffect(new DropShadow(20, Color.rgb(0, 0, 0, 0.28)));
 
-        StackPane spinner = new StackPane();
+        Pane spinner = new Pane();
         spinner.setPrefSize(150, 64);
         spinner.setMinSize(150, 64);
         spinner.setMaxSize(150, 64);
@@ -133,8 +142,8 @@ public final class DominoLoading {
             Rectangle bar = new Rectangle(35, 7, Color.WHITE);
             bar.setArcWidth(1);
             bar.setArcHeight(1);
-            bar.setTranslateX(left[i] - 75);
-            bar.setTranslateY(0);
+            bar.setLayoutX(left[i]);
+            bar.setLayoutY(28);
             bar.setEffect(new DropShadow(3, 2, 2, Color.BLACK));
 
             Timeline animation = new Timeline(
@@ -148,6 +157,7 @@ public final class DominoLoading {
             );
             animation.setDelay(Duration.millis(delays[i]));
             animation.setCycleCount(Timeline.INDEFINITE);
+            bar.getProperties().put("domino-animation", animation);
             animation.play();
             spinner.getChildren().add(bar);
         }
