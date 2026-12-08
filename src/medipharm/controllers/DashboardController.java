@@ -10,17 +10,28 @@ import javafx.scene.image.ImageView;
 import javafx.scene.layout.StackPane;
 import medipharm.models.User;
 import medipharm.services.InventoryService;
+import medipharm.services.PharmacyBrandingService;
 import medipharm.util.AppLogger;
 
 public class DashboardController {
     @FXML private StackPane centerPane;
-    @FXML private Label welcomeLabel, totalDrugsLabel;
+    @FXML private Label welcomeLabel, totalDrugsLabel, pharmacyNameLabel;
     @FXML private ImageView brandIcon;
     private User currentUser;
 
     @FXML public void initialize() {
-        var iconUrl = getClass().getResource("/assets/medipharm-icon.png");
-        if (iconUrl != null) brandIcon.setImage(new Image(iconUrl.toExternalForm(), true));
+        try {
+            Image configuredLogo = PharmacyBrandingService.loadLogoImage();
+            if (configuredLogo != null) brandIcon.setImage(configuredLogo);
+            else {
+                var iconUrl = getClass().getResource("/assets/medipharm-icon.png");
+                if (iconUrl != null) brandIcon.setImage(new Image(iconUrl.toExternalForm(), true));
+            }
+            pharmacyNameLabel.setText(PharmacyBrandingService.getBranding().pharmacyName());
+        } catch (Exception e) {
+            AppLogger.error("Load pharmacy branding on dashboard", e);
+            pharmacyNameLabel.setText("MEDIPHARM");
+        }
         refreshTotals();
         loadScreen("Overview.fxml");
     }
@@ -35,6 +46,7 @@ public class DashboardController {
     @FXML private void handleReports(){loadScreen("Reports.fxml");}
     @FXML private void handleUsers(){if(!hasRole("ADMIN")){deny();return;}loadScreen("Users.fxml");}
     @FXML private void handleChangePassword(){loadChangePasswordScreen();}
+    @FXML private void handlePharmacySettings(){if(!hasRole("ADMIN")){deny();return;}loadScreen("PharmacySettings.fxml");}
     private boolean hasRole(String... roles){if(currentUser==null)return false;for(String role:roles)if(role.equalsIgnoreCase(currentUser.role))return true;return false;}
     private void deny(){NotificationDialog.warning("Your account does not have permission to open this module.", "Access restricted");}
     @FXML private void handleLogout(){try{FXMLLoader loader=new FXMLLoader(getClass().getResource("/views/Login.fxml"));Parent root=loader.load();javafx.stage.Stage stage=(javafx.stage.Stage)centerPane.getScene().getWindow();stage.setScene(new javafx.scene.Scene(root,900,600));stage.setTitle("Medipharm - Pharmacy Management System");currentUser=null;}catch(Exception e){AppLogger.error("Logout / return to login screen",e);NotificationDialog.error("Could not return to login: "+e.getMessage(), "Logout failed");}}
