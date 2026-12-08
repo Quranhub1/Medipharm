@@ -65,7 +65,7 @@ public final class UserDAO {
 
                 // The bootstrap file is only for the generated initial administrator.
                 // Remove it after that account has successfully authenticated.
-                if ("admin".equalsIgnoreCase(user.username) && user.mustChangePassword) {
+                if ("admin".equalsIgnoreCase(user.username)) {
                     try {
                         Files.deleteIfExists(Database.getDataDirectory().resolve("INITIAL_ADMIN_CREDENTIALS.txt"));
                     } catch (Exception cleanupError) {
