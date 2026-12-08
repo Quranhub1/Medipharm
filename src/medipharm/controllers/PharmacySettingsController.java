@@ -32,7 +32,7 @@ public class PharmacySettingsController {
             logoPathLabel.setText(branding.logoBase64().isBlank() ? "No custom logo selected" : "Logo stored in application database");
         } catch (Exception e) {
             AppLogger.error("Load pharmacy identity settings", e);
-            statusLabel.setText("Could not load pharmacy identity: " + e.getMessage());
+            statusLabel.setText("Pharmacy settings could not be saved. Please try again.");
         }
     }
 
@@ -60,7 +60,7 @@ public class PharmacySettingsController {
             logoPathLabel.setText(file.getName() + " (ready to save)");
         } catch (Exception e) {
             AppLogger.error("Select pharmacy logo", e);
-            NotificationDialog.error("Could not load the selected logo: " + e.getMessage(), "Logo selection failed");
+            NotificationDialog.error("Pharmacy settings could not be saved. Please try again.", "Operation failed");
         }
     }
 
@@ -77,8 +77,8 @@ public class PharmacySettingsController {
             NotificationDialog.success("Pharmacy name, motto and logo have been saved.", "Settings saved");
         } catch (Exception e) {
             AppLogger.error("Save pharmacy identity settings", e);
-            statusLabel.setText("Could not save pharmacy identity: " + e.getMessage());
-            NotificationDialog.error("Could not save pharmacy identity: " + e.getMessage(), "Settings not saved");
+            statusLabel.setText("Pharmacy settings could not be saved. Please try again.");
+            NotificationDialog.error("Pharmacy settings could not be saved. Please try again.", "Operation failed");
         }
     }
 }
