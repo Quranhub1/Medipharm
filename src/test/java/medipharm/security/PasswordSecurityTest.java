@@ -105,6 +105,19 @@ class PasswordSecurityTest {
     }
 
     @Test
+    void databaseBackupAndRestorePreservesTheSelectedSnapshot() throws Exception {
+        PatientDAO.add(new Patient(0L, "BACKUP-BEFORE", "Backup Snapshot Patient", null, null, null, null, null));
+        Path backup = testHome.resolve("medipharm-test-backup.db");
+        Database.backupTo(backup);
+        PatientDAO.add(new Patient(0L, "BACKUP-AFTER", "Post Backup Patient", null, null, null, null, null));
+
+        Path safetyCopy = Database.restoreFrom(backup);
+        assertTrue(Files.isRegularFile(safetyCopy));
+        assertEquals(1, PatientDAO.search("Backup Snapshot Patient").size());
+        assertEquals(0, PatientDAO.search("Post Backup Patient").size());
+    }
+
+    @Test
     void patientRegistryHasNoConfiguredRecordLimitAndUsesPagedReads() throws Exception {
         final int records = 1_050;
         TransactionManager.run(connection -> {
