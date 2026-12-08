@@ -78,14 +78,11 @@ public class AlertsController implements UserAwareController {
 
     @FXML private void handleSaveSettings() {
         try {
-            Settings settings = new Settings(
-                parse(warningDaysField, "Expiry warning days"),
-                parse(criticalDaysField, "Critical expiry days"),
-                parse(criticalStockField, "Critical stock units"),
-                parse(lowStockField, "Low-stock units"),
-                parse(refreshSecondsField, "Refresh interval"),
-                expiredEnabled.isSelected(), expiryEnabled.isSelected(),
-                lowStockEnabled.isSelected(), outOfStockEnabled.isSelected()
+            Settings settings = AlertService.settingsFromForm(
+                warningDaysField.getText(),criticalDaysField.getText(),criticalStockField.getText(),
+                lowStockField.getText(),refreshSecondsField.getText(),
+                expiredEnabled.isSelected(),expiryEnabled.isSelected(),
+                lowStockEnabled.isSelected(),outOfStockEnabled.isSelected()
             );
             AlertService.saveSettings(settings);
             loadSettings();
@@ -96,10 +93,6 @@ public class AlertsController implements UserAwareController {
         } catch (Exception e) { AppLogger.error("AlertsController operation", e); statusLabel.setText("An alert operation failed. Please refresh and try again."); NotificationDialog.error("An alert operation failed. Please refresh and try again.", "Operation failed"); }
     }
 
-    private int parse(TextField field, String label) {
-        try { return Integer.parseInt(field.getText().trim()); }
-        catch (RuntimeException e) { AppLogger.error("AlertsController operation", e); throw new IllegalArgumentException(label + " must be a whole number."); }
-    }
 
     private void loadSettings() throws Exception {
         Settings s = AlertService.getSettings();
