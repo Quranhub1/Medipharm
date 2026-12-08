@@ -23,7 +23,9 @@ public final class InventoryService {
     public static void adjustStock(int medicineId, int delta) throws SQLException {
         MedicineDAO.updateStock(medicineId, delta);
     }
-    public static void dispense(int id, int qty) throws SQLException {
-        DispensingService.dispense(id, null, qty, "SYSTEM", null, null);
+    public static void dispense(int id, int qty, String actingUser) throws SQLException {
+        if (actingUser == null || actingUser.isBlank())
+            throw new IllegalArgumentException("An authenticated user is required for dispensing.");
+        DispensingService.dispense(id, null, qty, actingUser, null, null);
     }
 }
