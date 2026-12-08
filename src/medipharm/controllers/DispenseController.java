@@ -9,7 +9,8 @@ import javafx.beans.property.SimpleStringProperty;
 import medipharm.services.InventoryService;
 import medipharm.services.PatientService;
 import medipharm.models.DispensingHistoryEntry;
-import medipharm.models.Medicine;
+import medipharm.models.DispensableMedicine;
+import medipharm.util.Money;
 import medipharm.models.Patient;
 import medipharm.models.User;
 import medipharm.services.DispensingService;
@@ -17,7 +18,7 @@ import medipharm.services.DispensingService;
 public class DispenseController implements UserAwareController {
     private static final int HISTORY_LIMIT = 250;
 
-    @FXML private ComboBox<Medicine> medicineBox;
+    @FXML private ComboBox<DispensableMedicine> medicineBox;
     @FXML private ComboBox<Patient> patientBox;
     @FXML private TextField quantityField, patientSearchField;
     @FXML private Label statusLabel, historyStatusLabel;
@@ -62,9 +63,9 @@ public class DispenseController implements UserAwareController {
 
     private void loadMedicines() {
         try {
-            medicineBox.setItems(FXCollections.observableArrayList(InventoryService.dispensableMedicines()));
+            medicineBox.setItems(FXCollections.observableArrayList(InventoryService.dispensableProducts()));
         } catch (Exception error) {
-            AppLogger.error("Load dispensable medicine batches", error);
+            AppLogger.error("Load dispensable medicine products for FEFO dispensing", error);
             statusLabel.setText("The medicine list is temporarily unavailable.");
         }
     }
@@ -104,13 +105,19 @@ public class DispenseController implements UserAwareController {
     @FXML private void handleDispense() {
         try {
             if (user == null) throw new IllegalStateException("No authenticated user.");
-            Medicine medicine = medicineBox.getValue();
-            if (medicine == null) throw new IllegalArgumentException("Select an available medicine batch.");
+            DispensableMedicine medicine = medicineBox.getValue();
+            if (medicine == null) throw new IllegalArgumentException("Select an available medicine.");
             Patient patient = patientBox.getValue();
-            long id = DispensingService.dispenseFromForm(medicine.getId(), patient == null ? null : patient.getId(),
+            DispensingService.FefoDispenseResult result = DispensingService.dispenseFEFOFromForm(
+                    medicine.id(), patient == null ? null : patient.getId(),
                     quantityField.getText(), user.username, null, null);
-            statusLabel.setText("Dispensing recorded. Transaction #" + id);
-            NotificationDialog.success("Dispensing recorded. Transaction #" + id, "Dispensing completed");
+            String transactionList = result.transactionIds().stream()
+                    .map(id -> "#" + id).collect(java.util.stream.Collectors.joining(", "));
+            String allocationSummary = String.join("; ", result.allocations());
+            String message = "Dispensed successfully using FEFO. Transactions " + transactionList
+                    + ". " + allocationSummary + ". Total: " + Money.format(result.totalCents());
+            statusLabel.setText(message);
+            NotificationDialog.success(message, "Dispensing completed");
             quantityField.clear();
             loadMedicines();
             loadHistory();
