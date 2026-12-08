@@ -85,24 +85,26 @@ public final class UserDAO {
     }
 
     private static boolean isLocked(Connection c, String key) throws SQLException {
+        String until;
         try (PreparedStatement p = c.prepareStatement(
                 "SELECT locked_until FROM login_attempts WHERE username_key=?")) {
             p.setString(1, key);
             try (ResultSet r = p.executeQuery()) {
                 if (!r.next()) return false;
-                String until = r.getString(1);
-                if (until == null || until.isBlank()) return false;
-                try {
-                    if (Instant.parse(until).isAfter(Instant.now())) return true;
-                } catch (Exception ignored) {
-                    // An invalid/old lock timestamp is treated as expired.
-                }
+                until = r.getString(1);
             }
         }
+        if (until == null || until.isBlank()) return false;
+        boolean locked;
+        try {
+            locked = Instant.parse(until).isAfter(Instant.now());
+        } catch (Exception invalidTimestamp) {
+            locked = false;
+        }
+        if (locked) return true;
         try (PreparedStatement p = c.prepareStatement(
-                "DELETE FROM login_attempts WHERE username_key=? AND locked_until IS NOT NULL AND locked_until<=?")) {
+                "DELETE FROM login_attempts WHERE username_key=?")) {
             p.setString(1, key);
-            p.setString(2, Instant.now().toString());
             p.executeUpdate();
         }
         return false;
