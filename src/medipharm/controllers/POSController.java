@@ -205,7 +205,6 @@ public class POSController implements UserAwareController {
             java.awt.Desktop.getDesktop().browse(receiptFile.toUri());
             statusLabel.setText("Sale completed (" + result.receiptNo()
                     + "). The original designed receipt was opened in your browser.");
-            NotificationDialog.success("The original designed receipt was opened in your browser.", "Receipt opened");
         } catch (Exception browserError) {
             AppLogger.error("Open designed receipt in system browser", browserError);
             statusLabel.setText("Designed receipt preview and browser opening failed: "
@@ -313,7 +312,6 @@ public class POSController implements UserAwareController {
                         webView.getEngine().print(job);
                         job.endJob();
                         statusLabel.setText("Receipt sent to printer.");
-                        NotificationDialog.success("Receipt sent to printer.", "Receipt printed");
                     } catch (Exception e) {
                         AppLogger.error("Print POS receipt", e);
                         job.cancelJob();
