@@ -119,11 +119,11 @@ public final class SalesService {
                 if (!r.next()) throw new SQLException("Receipt not found.");
                 receiptNo = r.getString("receipt_no");
                 cashier = r.getString("cashier_username");
-                subtotal = r.getDouble("subtotal");
-                discount = r.getDouble("discount");
-                total = r.getDouble("total");
-                amountPaid = r.getDouble("amount_paid");
-                changeDue = r.getDouble("change_due");
+                subtotal = medipharm.util.Money.fromMinorUnits(r.getLong("subtotal_cents"));
+                discount = medipharm.util.Money.fromMinorUnits(r.getLong("discount_cents"));
+                total = medipharm.util.Money.fromMinorUnits(r.getLong("total_cents"));
+                amountPaid = medipharm.util.Money.fromMinorUnits(r.getLong("amount_paid_cents"));
+                changeDue = medipharm.util.Money.fromMinorUnits(r.getLong("change_due_cents"));
                 paymentMethod = r.getString("payment_method");
                 createdAt = r.getString("created_at");
             }
