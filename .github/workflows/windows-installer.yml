@@ -1,0 +1,84 @@
+name: Windows installer
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows-installer:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Install WiX Toolset for jpackage
+        shell: pwsh
+        run: |
+          choco install wixtoolset --yes --no-progress
+          $candle = Get-ChildItem 'C:\Program Files (x86)' -Filter candle.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $candle) { throw 'WiX Toolset candle.exe was not found.' }
+          $wixBin = $candle.Directory.FullName
+          $env:PATH = "$wixBin;$env:PATH"
+          "WIX_BIN=$wixBin" | Out-File -FilePath $env:GITHUB_ENV -Append
+          candle.exe -? | Out-Null
+          light.exe -? | Out-Null
+
+      - name: Build application and collect runtime dependencies
+        shell: pwsh
+        run: |
+          [xml]$pom = Get-Content pom.xml
+          $version = $pom.project.version
+          if ([string]::IsNullOrWhiteSpace($version)) { throw 'Could not read application version from pom.xml.' }
+          "APP_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append
+          mvn --batch-mode --no-transfer-progress clean package dependency:copy-dependencies "-DincludeScope=runtime" "-DoutputDirectory=target/installer-input"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item "target/medipharm-$version.jar" "target/installer-input/"
+          if (-not (Test-Path "target/installer-input/medipharm-$version.jar")) { throw 'Application JAR was not staged.' }
+
+      - name: Create Windows installer
+        shell: pwsh
+        run: |
+          $arguments = @(
+            '--type', 'exe',
+            '--name', 'Medipharm',
+            '--app-version', $env:APP_VERSION,
+            '--vendor', 'Joes Technologies',
+            '--description', 'Medipharm Pharmacy Management System',
+            '--input', 'target/installer-input',
+            '--main-jar', "medipharm-$env:APP_VERSION.jar",
+            '--main-class', 'medipharm.Main',
+            '--dest', 'target/installer',
+            '--win-menu',
+            '--win-menu-group', 'Medipharm',
+            '--win-shortcut',
+            '--win-dir-chooser',
+            '--win-per-user-install',
+            '--win-upgrade-uuid', '7c36f3d1-1c5a-4e6d-a0d2-5c85b3d12a41'
+          )
+          if (Test-Path 'src/assets/medipharm.ico') {
+            $arguments += @('--icon', 'src/assets/medipharm.ico')
+          }
+          jpackage @arguments
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $installer = Get-ChildItem 'target/installer' -Filter '*.exe' | Select-Object -First 1
+          if (-not $installer) { throw 'jpackage did not produce a Windows installer.' }
+          Get-FileHash $installer.FullName -Algorithm SHA256 | Format-List | Out-String | Write-Host
+
+      - name: Upload installable application
+        uses: actions/upload-artifact@v4
+        with:
+          name: Medipharm-Windows-Installer
+          path: target/installer/*.exe
+          if-no-files-found: error
+          retention-days: 30
