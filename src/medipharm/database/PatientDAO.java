@@ -97,7 +97,7 @@ public final class PatientDAO {
 
     public static List<String> dispensingHistory(long patientId) throws SQLException {
         List<String> rows = new ArrayList<>();
-        String sql = "SELECT d.dispensed_at,m.name,d.quantity,d.total_cents,d.dispensed_by FROM dispensing d "
+        String sql = "SELECT datetime(d.dispensed_at,'localtime'),m.name,d.quantity,d.total_cents,d.dispensed_by FROM dispensing d "
                 + "JOIN medicines m ON m.id=d.medicine_id WHERE d.patient_id=? ORDER BY d.dispensed_at DESC,d.id DESC";
         try (Connection connection = Database.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
