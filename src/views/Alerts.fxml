@@ -12,15 +12,32 @@
     <Button text="REFRESH NOW" onAction="#handleRefresh"/>
     <Button fx:id="acknowledgeButton" text="ACKNOWLEDGE SELECTED" onAction="#handleAcknowledge"/>
    </HBox>
-   <GridPane hgap="12" vgap="8">
-    <VBox spacing="4" style="-fx-background-color:#eef4ff;-fx-padding:13;-fx-background-radius:7;" GridPane.columnIndex="0">
-     <Label text="ACTIVE ALERTS"/><Label fx:id="totalAlertsLabel" text="0" style="-fx-font-size:25px;-fx-font-weight:bold;"/>
+   <GridPane hgap="12" vgap="8" maxWidth="Infinity">
+    <columnConstraints>
+     <ColumnConstraints percentWidth="25" hgrow="ALWAYS" minWidth="0"/>
+     <ColumnConstraints percentWidth="25" hgrow="ALWAYS" minWidth="0"/>
+     <ColumnConstraints percentWidth="25" hgrow="ALWAYS" minWidth="0"/>
+     <ColumnConstraints percentWidth="25" hgrow="ALWAYS" minWidth="0"/>
+    </columnConstraints>
+    <VBox spacing="7" minHeight="112" maxWidth="Infinity" style="-fx-background-color:#eff6ff;-fx-padding:16;-fx-background-radius:12;-fx-border-color:#bfdbfe;-fx-border-radius:12;-fx-border-width:1;-fx-effect:dropshadow(gaussian, rgba(30,64,175,0.09), 12, 0.12, 0, 3);" GridPane.columnIndex="0" GridPane.hgrow="ALWAYS">
+     <Label text="ACTIVE ALERTS" style="-fx-font-size:11px;-fx-font-weight:bold;-fx-text-fill:#1d4ed8;"/>
+     <Label fx:id="totalAlertsLabel" text="0" style="-fx-font-size:30px;-fx-font-weight:900;-fx-text-fill:#1e3a8a;"/>
+     <Label text="Inventory items needing review" wrapText="true" style="-fx-font-size:11px;-fx-text-fill:#475569;"/>
     </VBox>
-    <VBox spacing="4" style="-fx-background-color:#fff0f0;-fx-padding:13;-fx-background-radius:7;" GridPane.columnIndex="1">
-     <Label text="CRITICAL"/><Label fx:id="criticalAlertsLabel" text="0" style="-fx-font-size:25px;-fx-font-weight:bold;-fx-text-fill:#b91c1c;"/>
+    <VBox spacing="7" minHeight="112" maxWidth="Infinity" style="-fx-background-color:#fff1f2;-fx-padding:16;-fx-background-radius:12;-fx-border-color:#fecdd3;-fx-border-radius:12;-fx-border-width:1;-fx-effect:dropshadow(gaussian, rgba(190,24,93,0.08), 12, 0.12, 0, 3);" GridPane.columnIndex="1" GridPane.hgrow="ALWAYS">
+     <Label text="CRITICAL" style="-fx-font-size:11px;-fx-font-weight:bold;-fx-text-fill:#be123c;"/>
+     <Label fx:id="criticalAlertsLabel" text="0" style="-fx-font-size:30px;-fx-font-weight:900;-fx-text-fill:#9f1239;"/>
+     <Label text="Requires immediate attention" wrapText="true" style="-fx-font-size:11px;-fx-text-fill:#475569;"/>
     </VBox>
-    <VBox spacing="4" style="-fx-background-color:#fff7e8;-fx-padding:13;-fx-background-radius:7;" GridPane.columnIndex="2">
-     <Label text="WARNINGS"/><Label fx:id="warningAlertsLabel" text="0" style="-fx-font-size:25px;-fx-font-weight:bold;-fx-text-fill:#b45309;"/>
+    <VBox spacing="7" minHeight="112" maxWidth="Infinity" style="-fx-background-color:#fffbeb;-fx-padding:16;-fx-background-radius:12;-fx-border-color:#fde68a;-fx-border-radius:12;-fx-border-width:1;-fx-effect:dropshadow(gaussian, rgba(180,83,9,0.08), 12, 0.12, 0, 3);" GridPane.columnIndex="2" GridPane.hgrow="ALWAYS">
+     <Label text="WARNINGS" style="-fx-font-size:11px;-fx-font-weight:bold;-fx-text-fill:#b45309;"/>
+     <Label fx:id="warningAlertsLabel" text="0" style="-fx-font-size:30px;-fx-font-weight:900;-fx-text-fill:#92400e;"/>
+     <Label text="Monitor and plan replenishment" wrapText="true" style="-fx-font-size:11px;-fx-text-fill:#475569;"/>
+    </VBox>
+    <VBox spacing="7" minHeight="112" maxWidth="Infinity" style="-fx-background-color:#ecfdf5;-fx-padding:16;-fx-background-radius:12;-fx-border-color:#a7f3d0;-fx-border-radius:12;-fx-border-width:1;-fx-effect:dropshadow(gaussian, rgba(5,150,105,0.08), 12, 0.12, 0, 3);" GridPane.columnIndex="3" GridPane.hgrow="ALWAYS">
+     <Label text="ACKNOWLEDGED" style="-fx-font-size:11px;-fx-font-weight:bold;-fx-text-fill:#047857;"/>
+     <Label fx:id="acknowledgedAlertsLabel" text="0" style="-fx-font-size:30px;-fx-font-weight:900;-fx-text-fill:#065f46;"/>
+     <Label text="Reviewed by a signed-in user" wrapText="true" style="-fx-font-size:11px;-fx-text-fill:#475569;"/>
     </VBox>
    </GridPane>
   </VBox>
