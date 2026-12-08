@@ -26,6 +26,7 @@ public class OverviewController implements UserAwareController {
     };
 
     @FXML private Label salesTodayLabel,transactionsLabel,medicineCountLabel,lowStockLabel,expiryLabel,patientsLabel,unitsLabel;
+    @FXML private Label profitTodayLabel,uncostedTodayLabel;
     @FXML private ListView<String> recentSalesList,topMedicinesList,expiryAlertsList;
     @FXML private BarChart<String,Number> salesTrendChart;
     @FXML private PieChart categoryChart;
@@ -41,6 +42,9 @@ public class OverviewController implements UserAwareController {
             LocalDate today=LocalDate.now();
             salesTodayLabel.setText(String.format(Locale.ROOT,"%.2f",SalesService.salesTotal(today,today)));
             transactionsLabel.setText(String.valueOf(SalesService.salesCount(today,today)));
+            SalesService.ProfitSummary todayProfit=SalesService.profitSummary(today,today);
+            profitTodayLabel.setText(String.format(Locale.ROOT,"%.2f",todayProfit.knownGrossProfit()));
+            uncostedTodayLabel.setText(todayProfit.uncostedTransactions()+" transaction(s)");
             medicineCountLabel.setText(count(c,"SELECT COUNT(*) FROM medicines"));
             lowStockLabel.setText(count(c,"SELECT COUNT(*) FROM medicines WHERE stock<=low_stock_level"));
             expiryLabel.setText(count(c,"SELECT COUNT(*) FROM medicines WHERE expiry IS NOT NULL AND date(expiry)<=date('now','+30 days')"));
