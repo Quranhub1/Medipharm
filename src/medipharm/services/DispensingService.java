@@ -1,8 +1,12 @@
 package medipharm.services;
 
+import medipharm.config.Database;
+import medipharm.models.DispensingHistoryEntry;
 import medipharm.util.Money;
 import java.sql.*;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 
 public final class DispensingService {
     private DispensingService() {}
@@ -86,5 +90,39 @@ public final class DispensingService {
             }
             return id;
         });
+    }
+
+    /** Returns the newest dispensing transactions for the dispensing screen. */
+    public static List<DispensingHistoryEntry> recentHistory(int limit) throws SQLException {
+        if (limit < 1 || limit > 1000) throw new IllegalArgumentException("History limit must be between 1 and 1000.");
+        String sql = "SELECT d.id,d.dispensed_at,p.patient_number,p.full_name,p.phone,"
+                + "m.name,m.strength,m.batch,d.quantity,d.total_cents,d.total,d.dispensed_by,"
+                + "d.prescription_ref,d.diagnosis "
+                + "FROM dispensing d "
+                + "LEFT JOIN patients p ON p.id=d.patient_id "
+                + "LEFT JOIN medicines m ON m.id=d.medicine_id "
+                + "ORDER BY d.dispensed_at DESC,d.id DESC LIMIT ?";
+        List<DispensingHistoryEntry> rows = new ArrayList<>();
+        try (Connection c = Database.getConnection();
+             PreparedStatement p = c.prepareStatement(sql)) {
+            p.setInt(1, limit);
+            try (ResultSet r = p.executeQuery()) {
+                while (r.next()) {
+                    String name = r.getString("name");
+                    String strength = r.getString("strength");
+                    String medicine = name == null ? "Medicine record unavailable"
+                            : name + (strength == null || strength.isBlank() ? "" : " " + strength);
+                    long cents = r.getLong("total_cents");
+                    if (r.wasNull() || (cents == 0 && r.getDouble("total") > 0))
+                        cents = Money.toMinorUnits(r.getDouble("total"));
+                    rows.add(new DispensingHistoryEntry(
+                            r.getLong("id"), r.getString("dispensed_at"),
+                            r.getString("patient_number"), r.getString("full_name"), r.getString("phone"),
+                            medicine, r.getString("batch"), r.getInt("quantity"), Money.format(cents),
+                            r.getString("dispensed_by"), r.getString("prescription_ref"), r.getString("diagnosis")));
+                }
+            }
+        }
+        return rows;
     }
 }
