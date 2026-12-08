@@ -205,7 +205,7 @@ public class POSController implements UserAwareController {
 
     private String pharmacyName() {
         try {
-            return PharmacyBrandingService.getBranding().pharmacyName();
+            return pharmacyName();
         } catch (Exception e) {
             AppLogger.error("Load pharmacy name for receipt fallback", e);
             return "MEDIPHARM";
@@ -316,7 +316,7 @@ public class POSController implements UserAwareController {
         ButtonType close = new ButtonType("CLOSE", ButtonBar.ButtonData.CANCEL_CLOSE);
 
         Dialog<ButtonType> dialog = new Dialog<>();
-        dialog.setTitle("MEDIPHARM - Pharmacy Sales Receipt");
+        dialog.setTitle(pharmacyName() + " - Pharmacy Sales Receipt");
         dialog.getDialogPane().getButtonTypes().addAll(print, close);
         dialog.getDialogPane().setContent(webView);
         fitReceiptPreview(dialog, webView);
