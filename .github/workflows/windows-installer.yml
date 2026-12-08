@@ -38,7 +38,8 @@ jobs:
         shell: pwsh
         run: |
           [xml]$pom = Get-Content pom.xml
-          $version = $pom.project.version
+          $versionNode = $pom.SelectSingleNode("/*[local-name()='project']/*[local-name()='version']")
+          $version = if ($versionNode) { $versionNode.InnerText.Trim() } else { $null }
           if ([string]::IsNullOrWhiteSpace($version)) { throw 'Could not read application version from pom.xml.' }
           "APP_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append
           mvn --batch-mode --no-transfer-progress clean package dependency:copy-dependencies "-DincludeScope=runtime" "-DoutputDirectory=target/installer-input"
