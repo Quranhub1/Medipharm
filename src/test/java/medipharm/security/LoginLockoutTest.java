@@ -28,7 +28,7 @@ class LoginLockoutTest {
         for (int attempt = 0; attempt < 5; attempt++) {
             char[] password = "incorrect-password".toCharArray();
             assertNull(UserDAO.authenticate(username, password));
-            assertArrayEquals(new char[]{'\0'}, password,
+            assertArrayEquals(new char[password.length], password,
                     "Authentication must clear the caller-provided password array.");
         }
 
@@ -39,7 +39,7 @@ class LoginLockoutTest {
         char[] blockedPassword = "another-password".toCharArray();
         assertNull(UserDAO.authenticate(username, blockedPassword),
                 "Authentication must remain blocked while the lockout is active.");
-        assertArrayEquals(new char[]{'\0'}, blockedPassword);
+        assertArrayEquals(new char[blockedPassword.length], blockedPassword);
         assertTrue(UserDAO.getLockoutRemainingSeconds(username) > 0);
     }
 }
