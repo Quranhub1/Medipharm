@@ -5,11 +5,10 @@
 <ScrollPane fitToWidth="true" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="medipharm.controllers.OverviewController">
  <content>
   <VBox spacing="18" style="-fx-padding:22;">
-   <HBox alignment="CENTER_LEFT">
-    <Label text="OVERVIEW" style="-fx-font-size:24px;-fx-font-weight:bold;-fx-text-fill:#172b4d;"/>
-    <Region HBox.hgrow="ALWAYS"/>
-    <Button text="Refresh" onAction="#handleRefresh"/>
-   </HBox>
+   <StackPane>
+    <Label text="OVERVIEW" maxWidth="Infinity" alignment="CENTER" textAlignment="CENTER" style="-fx-font-size:24px;-fx-font-weight:bold;-fx-text-fill:#172b4d;"/>
+    <Button text="Refresh" onAction="#handleRefresh" StackPane.alignment="CENTER_RIGHT"/>
+   </StackPane>
    <GridPane hgap="16" vgap="16" style="-fx-padding:2 0 2 0;">
     <columnConstraints>
      <ColumnConstraints percentWidth="33.333" hgrow="ALWAYS" minWidth="0"/>

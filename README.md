@@ -1,28 +1,129 @@
 # Medipharm
 
-Desktop pharmacy management system built with Java 21, JavaFX 21.0.2, Maven and SQLite.
+Medipharm is a desktop pharmacy management system for day-to-day community pharmacy operations. It combines medicine and batch inventory, point-of-sale checkout, patient registration, prescription dispensing, supplier purchasing, stock and expiry monitoring, user access control, pharmacy branding, and financial and operational reporting in one application.
 
-## Modules
-- Secure login and password management with PBKDF2 password hashes.
-- Role-based user administration (ADMIN, PHARMACIST and CASHIER).
-- Medicine and batch inventory with dosage form, barcode, category, expiry, stock and selling/cost prices.
-- Retail Point of Sale with multi-item cart, discounts, cash/card/bank-transfer tender recording, cash change, transaction records and printable receipts.
-- Patient registration and prescription dispensing, maintained separately from retail POS sales.
-- Supplier registration and purchase receiving, updating on-hand stock.
-- Dashboard KPIs and sales, purchases, dispensing and stock-cost reports.
+## Technology
 
-## Data safety
-The runtime database remains at `~/.medipharm/Medipharm.db`. Startup performs additive `CREATE TABLE IF NOT EXISTS` and `ALTER TABLE ADD COLUMN` migrations. Existing medicines, patients, dispensing records, suppliers, purchases and users are retained. Back up the database before deploying application updates. Sales checkout, dispensing and receiving use database transactions.
+- Java 21
+- JavaFX 21.0.2
+- Maven
+- SQLite
+- PBKDF2 password hashing
+
+## System features
+
+### Inventory and medicine records
+- Maintain medicine and stock-batch records, including medicine name, strength, therapeutic category, dosage form, barcode, batch number, expiry date, quantity, selling price, and unit cost.
+- Keep batches as separate stock records so expiry and stock levels can be monitored independently.
+- Support medicine categories and a broad set of dosage forms.
+- Update stock through purchase receiving and reduce stock through completed sales and dispensing.
+- Prevent expired batches from being sold at POS checkout or selected for dispensing.
+
+### Point of Sale and receipts
+- Search stock by medicine, strength, batch, or barcode.
+- Build a multi-item cart, change quantities, remove lines, and apply discounts.
+- Record cash, card, and bank-transfer tender details, amount paid, and change.
+- Commit completed sales in a database transaction and generate formatted receipts.
+- Reprint saved receipts from the Reports screen. If the embedded receipt preview is unavailable, the application can open the saved receipt in the system browser.
+
+### Patients and dispensing
+- Register patients with patient number, name, phone, age, sex, allergies, and clinical notes.
+- View patient dispensing history.
+- Dispense available, unexpired medicine batches, optionally linking each dispensing record to a registered patient.
+- Keep prescription dispensing records separate from retail POS transactions.
+
+### Purchasing and suppliers
+- Register suppliers and retain supplier contact details.
+- Record received stock against a supplier, medicine or batch, invoice number, quantity, and unit cost.
+- Increase on-hand stock when a purchase receipt is committed.
+- Review purchase and receiving history.
+
+### Alerts and notifications
+- Monitor expired batches, critical and upcoming expiry, out-of-stock items, critical low stock, and low-stock items.
+- Configure expiry warning and critical windows, stock thresholds, and automatic refresh interval from the administrator alert settings.
+- Acknowledge alerts and retain acknowledgement information.
+- Apply the configured global low-stock threshold to existing and newly added medicine records.
+- Alerts are displayed inside the application; external SMS, email, and Windows notification delivery are not currently integrated.
+
+### Overview and reporting
+- Show daily sales, transaction count, medicine records, low-stock items, near-expiry items, registered patients, stock units, and gross-profit indicators on the Overview screen.
+- Display a seven-day sales chart, stock by category, recent POS sales, top-selling medicines, and upcoming expiry alerts.
+- Filter reports by date range and review POS sales, dispensing, purchase receipts, cost of goods sold (COGS), gross profit, and transactions with unknown historical costs.
+- Preserve unit-cost snapshots on newly recorded sale and dispensing lines. Historical transactions without a recorded cost remain classified as unknown-cost rather than being assigned an invented cost.
+- Gross profit is not net profit; it does not deduct overheads such as rent, wages, utilities, or taxes.
+
+### Security, roles, and pharmacy identity
+- Authenticate users with PBKDF2 password hashes.
+- Support ADMIN, PHARMACIST, and CASHIER roles with role-restricted access to user administration, purchasing, dispensing, and pharmacy settings.
+- Allow administrators to create, activate or deactivate, and reset user accounts.
+- Require users to change temporary passwords when prompted and provide a Change Password screen.
+- Store the pharmacy name, motto, and logo in the application database and reuse the identity on the login screen, application window, dashboard, and receipts.
+- Accept PNG, JPG/JPEG, GIF, BMP, TIFF, and WebP logo uploads; selected images are normalized to PNG for storage.
+
+## Screen guide
+
+### 1. Login
+Authenticates the user and displays the configured pharmacy logo, name, and motto. It includes the live clock and branded background watermark treatment. Users who must replace a temporary password are directed to the password-change flow.
+
+### 2. Dashboard shell
+Provides the main application workspace, pharmacy branding, navigation, and account context. The navigation opens the operational screens; access to restricted modules is checked against the signed-in user's role. The header displays the pharmacy identity and welcome information without a stock-total strip.
+
+### 3. Overview
+Presents the pharmacy's operational snapshot: sales today, transactions, medicine records, low stock, expiry within 30 days, patients, stock units, and today's gross-profit and unknown-cost indicators. It also includes the seven-day sales trend, stock-category chart, recent sales, top-selling medicines, and expiry alerts.
+
+### 4. Point of Sale
+Supports medicine search and selection, cart management, quantity entry, discounts, payment method selection, tender amount, change calculation, sale completion, and receipt generation. Expired batches cannot be checked out.
+
+### 5. Inventory and Batch Management
+Lists medicine batches and their category, dosage form, batch number, expiry date, and stock. The entry form captures medicine details, barcode, batch, expiry, selling price, buying or unit cost, and opening stock.
+
+### 6. Alerts and Notifications
+Shows active inventory alerts with severity, alert type, medicine, batch, expiry, stock, details, and acknowledgement status. Users can refresh and acknowledge alerts. Administrators can configure expiry windows, stock thresholds, and automatic refresh behaviour.
+
+### 7. Purchases and Stock Receiving
+Allows supplier registration and records incoming stock using supplier, medicine or batch, invoice, quantity, and unit cost. The purchase table provides a history of received stock.
+
+### 8. Dispense Medicine
+Records medicine dispensed from an in-stock, unexpired batch. A registered patient can be selected optionally, along with the quantity to dispense.
+
+### 9. Patients and Dispensing History
+Provides patient search and a patient registry with patient number, name, and phone. Selecting a patient displays dispensing history; the registration form captures demographics, allergies, and clinical notes.
+
+### 10. Sales, Purchases, and Dispensing Reports
+Provides date-filtered operational and financial summaries for POS sales, dispensing, COGS, gross profit, unknown-cost transactions and revenue, purchase receipts, and stock valuation. The sales table supports selecting and reprinting a historical receipt.
+
+### 11. User and Access Management
+Allows administrators to create accounts, assign roles, activate or deactivate users, and reset passwords. The user table displays usernames, roles, and account status.
+
+### 12. Pharmacy Identity Settings
+Allows administrators to update the pharmacy name and motto and choose a logo image. Saved branding is reused across the application and generated receipts.
+
+### 13. Change Password
+Allows a signed-in user to verify the current password, enter and confirm a new password, or clear the form. Passwords must meet the application's minimum length requirement.
+
+## Data storage and safety
+
+The runtime SQLite database is stored at ~/.medipharm/Medipharm.db. Startup applies additive schema migrations using CREATE TABLE IF NOT EXISTS and ALTER TABLE ADD COLUMN; existing medicines, patients, dispensing records, suppliers, purchases, and users are retained. Sales checkout, dispensing, and purchase receiving use database transactions.
+
+Back up the database before deploying an application update. Existing historical transactions without stored unit-cost snapshots remain unknown-cost in profit reporting. Cash, card, and bank-transfer tenders are recorded locally; no external payment gateway is connected. Refund processing and mobile-money payment integration are not currently included.
 
 ## Build and run
-```text
+
+Build the application:
+
+```bash
 mvn clean package
+```
+
+Run the JavaFX application:
+
+```bash
 mvn javafx:run
 ```
 
-## Operational notes
-- Each medicine row represents a stock batch. Use a separate row for each batch/expiry.
-- Expired batches are blocked at POS checkout.
-- Refund processing and mobile-money payments are intentionally not included.
-- Profit is not reported because reliable historical unit-cost snapshots are not yet maintained for every legacy purchase/sale. The stock-cost figure is an estimate based on the latest recorded cost per medicine row.
-- Cash, card and bank-transfer tenders are recorded locally; no external payment gateway is connected.
+## Current limitations
+
+- Alerts are in-app; SMS, email, and native Windows notifications are not integrated.
+- Card and bank-transfer payments are recorded as tender types; no payment processor is connected.
+- Mobile-money integration and refund workflows are not included.
+- Gross profit excludes transactions with unknown costs and does not deduct operating overheads.

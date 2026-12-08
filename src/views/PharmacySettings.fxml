@@ -5,7 +5,7 @@
 <ScrollPane fitToWidth="true" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="medipharm.controllers.PharmacySettingsController">
  <content>
   <VBox spacing="16" maxWidth="760" style="-fx-padding:24;">
-   <Label text="PHARMACY IDENTITY SETTINGS" style="-fx-font-size:23px;-fx-font-weight:bold;"/>
+   <Label text="PHARMACY IDENTITY SETTINGS" maxWidth="Infinity" alignment="CENTER" textAlignment="CENTER" style="-fx-font-size:23px;-fx-font-weight:bold;"/>
    <Label text="These details are stored in the Medipharm database and reused throughout the application, including login branding and receipts." wrapText="true"/>
    <VBox spacing="7">
     <Label text="PHARMACY NAME"/>
