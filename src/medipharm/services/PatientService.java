@@ -1,10 +1,8 @@
 package medipharm.services;
 
-import medipharm.config.Database;
 import medipharm.database.PatientDAO;
 import medipharm.models.Patient;
 
-import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.List;
 
@@ -26,18 +24,10 @@ public final class PatientService {
 
     public static void register(Patient patient) throws SQLException {
         validate(patient);
-        try (Connection connection = Database.getConnection()) {
-            connection.setAutoCommit(false);
-            try {
-                PatientDAO.add(connection, patient);
-                connection.commit();
-            } catch (Exception failure) {
-                try { connection.rollback(); } catch (SQLException rollback) { failure.addSuppressed(rollback); }
-                if (failure instanceof SQLException sql) throw sql;
-                if (failure instanceof RuntimeException runtime) throw runtime;
-                throw new SQLException("Patient registration failed.", failure);
-            }
-        }
+        TransactionManager.run(connection -> {
+            PatientDAO.add(connection, patient);
+            return null;
+        });
     }
 
     public static List<String> dispensingHistory(long patientId) throws SQLException {
