@@ -4,7 +4,6 @@ import javafx.application.Platform;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
-import javafx.scene.layout.Region;
 import medipharm.services.PatientService;
 import medipharm.models.Patient;
 import medipharm.util.AppLogger;
@@ -20,9 +19,12 @@ public class PatientsController {
     @FXML private TextArea allergiesArea,notesArea,historyArea;
     @FXML private Label statusLabel;
     @FXML private Button savePatientButton;
-    @FXML private Pagination patientPagination;
+    @FXML private Button previousPageButton,nextPageButton;
+    @FXML private Label patientPageLabel;
     private boolean saveInProgress;
     private String activeSearch = "";
+    private long currentPage = 0;
+    private long pageCount = 1;
 
     @FXML public void initialize() {
         numberColumn.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(c.getValue().getPatientNumber()));
@@ -32,10 +34,6 @@ public class PatientsController {
         sexBox.setPromptText("Sex (optional)");
         sexBox.setVisibleRowCount(4);
         patientsTable.getSelectionModel().selectedItemProperty().addListener((o,a,b) -> showHistory(b));
-        patientPagination.setPageFactory(index -> {
-            loadPage(index);
-            return new Region();
-        });
         load();
     }
 
@@ -45,12 +43,9 @@ public class PatientsController {
         try {
             activeSearch = searchField.getText() == null ? "" : searchField.getText().trim();
             long matches = PatientService.countMatching(activeSearch);
-            long pageCount = matches == 0 ? 1 : ((matches - 1) / PAGE_SIZE) + 1;
-            // JavaFX Pagination uses an int page index; the underlying registry and
-            // SQLite patient IDs remain uncapped and 64-bit.
-            patientPagination.setPageCount((int)Math.min(Integer.MAX_VALUE, pageCount));
-            patientPagination.setCurrentPageIndex(0);
-            loadPage(0);
+            pageCount = matches == 0 ? 1 : ((matches - 1) / PAGE_SIZE) + 1;
+            currentPage = 0;
+            loadPage();
             statusLabel.setText(PatientService.patientCount() + " registered patient(s) · no patient-count limit");
         } catch (Exception e) {
             AppLogger.error("Load patient registry", e);
@@ -58,17 +53,23 @@ public class PatientsController {
         }
     }
 
-    private void loadPage(int pageIndex) {
+    private void loadPage() {
         try {
-            long offset = Math.multiplyExact((long)pageIndex, PAGE_SIZE);
+            long offset = Math.multiplyExact(currentPage, (long)PAGE_SIZE);
             patientsTable.setItems(FXCollections.observableArrayList(
                     PatientService.searchPage(activeSearch, PAGE_SIZE, offset)));
+            patientPageLabel.setText("Page " + (currentPage + 1) + " of " + pageCount);
+            previousPageButton.setDisable(currentPage == 0);
+            nextPageButton.setDisable(currentPage + 1 >= pageCount);
         } catch (Exception e) {
             AppLogger.error("Load patient registry page", e);
             patientsTable.getItems().clear();
             statusLabel.setText("Could not load this patient page. Please try again.");
         }
     }
+
+    @FXML private void handlePreviousPage() { if (currentPage > 0) { currentPage--; loadPage(); } }
+    @FXML private void handleNextPage() { if (currentPage + 1 < pageCount) { currentPage++; loadPage(); } }
 
     @FXML private void handleAdd() {
         if (saveInProgress) return;
