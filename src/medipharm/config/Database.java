@@ -49,17 +49,17 @@ public final class Database {
             s.executeUpdate("CREATE INDEX IF NOT EXISTS idx_password_history_user ON password_history(user_id,created_at)");
             addColumnIfMissing(c,"medicines","low_stock_level","INTEGER NOT NULL DEFAULT 10");
             addColumnIfMissing(c,"medicines","deleted_at","TEXT");
-            addColumnIfMissing(c,"medicines","updated_at","TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP");
-            addColumnIfMissing(c,"patients","updated_at","TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP");
-            addColumnIfMissing(c,"users","updated_at","TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP");
-            addColumnIfMissing(c,"suppliers","updated_at","TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP");
-            addColumnIfMissing(c,"dispensing","updated_at","TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP");
-            addColumnIfMissing(c,"purchases","updated_at","TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP");addColumnIfMissing(c,"medicines","barcode","TEXT");addColumnIfMissing(c,"medicines","category","TEXT");addColumnIfMissing(c,"medicines","cost_price","REAL NOT NULL DEFAULT 0");addColumnIfMissing(c,"medicines","dosage_form","TEXT");
+            addColumnIfMissing(c,"medicines","updated_at","TEXT");
+            addColumnIfMissing(c,"patients","updated_at","TEXT");
+            addColumnIfMissing(c,"users","updated_at","TEXT");
+            addColumnIfMissing(c,"suppliers","updated_at","TEXT");
+            addColumnIfMissing(c,"dispensing","updated_at","TEXT");
+            addColumnIfMissing(c,"purchases","updated_at","TEXT");addColumnIfMissing(c,"medicines","barcode","TEXT");addColumnIfMissing(c,"medicines","category","TEXT");addColumnIfMissing(c,"medicines","cost_price","REAL NOT NULL DEFAULT 0");addColumnIfMissing(c,"medicines","dosage_form","TEXT");
             addColumnIfMissing(c,"dispensing","patient_id","INTEGER REFERENCES patients(id)");addColumnIfMissing(c,"dispensing","diagnosis","TEXT");addColumnIfMissing(c,"dispensing","prescription_ref","TEXT");
             s.executeUpdate("CREATE TABLE IF NOT EXISTS sales(id INTEGER PRIMARY KEY AUTOINCREMENT,receipt_no TEXT NOT NULL UNIQUE,cashier_user_id INTEGER,cashier_username TEXT NOT NULL,subtotal REAL NOT NULL,discount REAL NOT NULL DEFAULT 0,total REAL NOT NULL,amount_paid REAL NOT NULL,change_due REAL NOT NULL DEFAULT 0,payment_method TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'COMPLETED',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,FOREIGN KEY(cashier_user_id) REFERENCES users(id))");
             s.executeUpdate("CREATE TABLE IF NOT EXISTS sale_items(id INTEGER PRIMARY KEY AUTOINCREMENT,sale_id INTEGER NOT NULL,medicine_id INTEGER NOT NULL,medicine_name TEXT NOT NULL,strength TEXT,batch TEXT,quantity INTEGER NOT NULL CHECK(quantity>0),unit_price REAL NOT NULL,line_total REAL NOT NULL,unit_cost REAL,FOREIGN KEY(sale_id) REFERENCES sales(id) ON DELETE CASCADE,FOREIGN KEY(medicine_id) REFERENCES medicines(id))");
             s.executeUpdate("CREATE TABLE IF NOT EXISTS sale_payments(id INTEGER PRIMARY KEY AUTOINCREMENT,sale_id INTEGER NOT NULL,payment_method TEXT NOT NULL,amount REAL NOT NULL,reference TEXT,paid_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,FOREIGN KEY(sale_id) REFERENCES sales(id) ON DELETE CASCADE)");
-            addColumnIfMissing(c,"sales","updated_at","TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP");
+            addColumnIfMissing(c,"sales","updated_at","TEXT");
             addColumnIfMissing(c,"sale_items","unit_cost","REAL");addColumnIfMissing(c,"dispensing","unit_cost","REAL");
             // Integer minor-unit columns are the canonical money representation.
             addColumnIfMissing(c,"medicines","price_cents","INTEGER NOT NULL DEFAULT 0");
@@ -218,7 +218,22 @@ public final class Database {
 
     private static boolean tableExists(Connection c,String name)throws SQLException{try(PreparedStatement p=c.prepareStatement("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?")){p.setString(1,name);try(ResultSet r=p.executeQuery()){return r.next();}}}
     private static boolean columnExists(Connection c,String table,String column)throws SQLException{try(Statement s=c.createStatement();ResultSet r=s.executeQuery("PRAGMA table_info("+table+")")){while(r.next())if(column.equalsIgnoreCase(r.getString("name")))return true;}return false;}
-    private static void addColumnIfMissing(Connection c,String table,String column,String definition)throws SQLException{if(!columnExists(c,table,column))try(Statement s=c.createStatement()){s.execute("ALTER TABLE "+table+" ADD COLUMN "+column+" "+definition);}}
+    private static void addColumnIfMissing(Connection c,String table,String column,String definition)throws SQLException{
+        boolean added = false;
+        if(!columnExists(c,table,column)) {
+            try(Statement s=c.createStatement()) {
+                s.execute("ALTER TABLE "+table+" ADD COLUMN "+column+" "+definition);
+                added = true;
+            }
+        }
+        // SQLite rejects non-constant defaults in ALTER TABLE ADD COLUMN.
+        // Backfill updated_at separately; triggers maintain it on later updates.
+        if ("updated_at".equalsIgnoreCase(column) && added) {
+            try(Statement s=c.createStatement()) {
+                s.executeUpdate("UPDATE "+table+" SET updated_at=CURRENT_TIMESTAMP WHERE updated_at IS NULL OR updated_at=''");
+            }
+        }
+    }
     private static void migrateLegacyMedicineTable(Connection c)throws SQLException{if(!tableExists(c,"medicine"))return;try(Statement s=c.createStatement()){s.executeUpdate("INSERT OR IGNORE INTO medicines(id,name,price,stock,expiry) SELECT id,name,COALESCE(price,0),COALESCE(quantity,0),expiry_date FROM medicine");}}
     private static void migrateLegacyUsers(Connection c)throws SQLException{
         if(!columnExists(c,"users","password"))return;
