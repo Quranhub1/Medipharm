@@ -7,6 +7,7 @@ import javafx.scene.control.*;
 import medipharm.services.PatientService;
 import medipharm.models.Patient;
 import medipharm.util.AppLogger;
+import medipharm.util.DominoLoading;
 import medipharm.util.NotificationDialog;
 
 public class PatientsController {
@@ -39,31 +40,52 @@ public class PatientsController {
 
     @FXML private void handleSearch() { load(); }
 
+    private record PatientPageData(long matches, long total, java.util.List<Patient> patients) { }
+
     private void load() {
-        try {
-            activeSearch = searchField.getText() == null ? "" : searchField.getText().trim();
-            long matches = PatientService.countMatching(activeSearch);
-            pageCount = matches == 0 ? 1 : ((matches - 1) / PAGE_SIZE) + 1;
-            currentPage = 0;
-            loadPage();
-            statusLabel.setText(PatientService.patientCount() + " registered patient(s) · no patient-count limit");
-        } catch (Exception e) {
-            AppLogger.error("Load patient registry", e);
-            statusLabel.setText("The patient registry is temporarily unavailable. Please try again.");
-        }
+        activeSearch = searchField.getText() == null ? "" : searchField.getText().trim();
+        final String query = activeSearch;
+        DominoLoading.run(patientsTable, "Loading patient registry...",
+                () -> {
+                    long matches = PatientService.countMatching(query);
+                    long total = PatientService.patientCount();
+                    java.util.List<Patient> rows = PatientService.searchPage(query, PAGE_SIZE, 0);
+                    return new PatientPageData(matches, total, rows);
+                },
+                result -> {
+                    pageCount = result.matches() == 0 ? 1 : ((result.matches() - 1) / PAGE_SIZE) + 1;
+                    currentPage = 0;
+                    patientsTable.setItems(FXCollections.observableArrayList(result.patients()));
+                    patientPageLabel.setText("Page 1 of " + pageCount);
+                    previousPageButton.setDisable(true);
+                    nextPageButton.setDisable(pageCount <= 1);
+                    statusLabel.setText(result.total() + " registered patient(s) · no patient-count limit");
+                },
+                error -> {
+                    AppLogger.error("Load patient registry", error);
+                    statusLabel.setText("The patient registry is temporarily unavailable. Please try again.");
+                });
     }
 
     private void loadPage() {
+        final long requestedPage = currentPage;
+        final String query = activeSearch;
         try {
-            long offset = Math.multiplyExact(currentPage, (long)PAGE_SIZE);
-            patientsTable.setItems(FXCollections.observableArrayList(
-                    PatientService.searchPage(activeSearch, PAGE_SIZE, offset)));
-            patientPageLabel.setText("Page " + (currentPage + 1) + " of " + pageCount);
-            previousPageButton.setDisable(currentPage == 0);
-            nextPageButton.setDisable(currentPage + 1 >= pageCount);
-        } catch (Exception e) {
-            AppLogger.error("Load patient registry page", e);
-            patientsTable.getItems().clear();
+            long offset = Math.multiplyExact(requestedPage, (long) PAGE_SIZE);
+            DominoLoading.run(patientsTable, "Loading patient records...",
+                    () -> PatientService.searchPage(query, PAGE_SIZE, offset),
+                    rows -> {
+                        patientsTable.setItems(FXCollections.observableArrayList(rows));
+                        patientPageLabel.setText("Page " + (requestedPage + 1) + " of " + pageCount);
+                        previousPageButton.setDisable(requestedPage == 0);
+                        nextPageButton.setDisable(requestedPage + 1 >= pageCount);
+                    },
+                    error -> {
+                        AppLogger.error("Load patient registry page", error);
+                        statusLabel.setText("Could not load this patient page. Please try again.");
+                    });
+        } catch (ArithmeticException e) {
+            AppLogger.error("Calculate patient page offset", e);
             statusLabel.setText("Could not load this patient page. Please try again.");
         }
     }
