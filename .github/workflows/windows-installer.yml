@@ -36,6 +36,7 @@ jobs:
           light.exe -? | Out-Null
 
       - name: Build application and collect runtime dependencies
+        id: build
         shell: pwsh
         run: |
           [xml]$pom = Get-Content pom.xml
@@ -46,6 +47,7 @@ jobs:
             throw "Release tag $env:GITHUB_REF_NAME does not match pom.xml version v$version."
           }
           "APP_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           mvn --batch-mode --no-transfer-progress clean package dependency:copy-dependencies "-DincludeScope=runtime" "-DoutputDirectory=target/installer-input"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Copy-Item "target/medipharm-$version.jar" "target/installer-input/"
@@ -92,6 +94,6 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          name: Medipharm v${{ env.APP_VERSION }}
+          name: Medipharm v${{ steps.build.outputs.version }}
           generate_release_notes: true
           files: target/installer/*.exe
