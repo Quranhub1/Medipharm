@@ -15,6 +15,7 @@ public final class UserDAO {
     private static final int MAX_FAILED_ATTEMPTS = 5;
     private static final long LOCKOUT_MINUTES = 15;
     private static final String DUMMY_SALT = "AAAAAAAAAAAAAAAAAAAAAA==";
+    private static final String DUMMY_HASH = PasswordHasher.hash(new char[0], DUMMY_SALT);
     private UserDAO() {}
 
     public static User authenticate(String username, char[] password) throws SQLException {
@@ -32,7 +33,7 @@ public final class UserDAO {
 
                 User user = null;
                 String salt = DUMMY_SALT;
-                String hash = PasswordHasher.hash(new char[0], DUMMY_SALT);
+                String hash = DUMMY_HASH;
                 try (PreparedStatement p = c.prepareStatement(
                         "SELECT id,username,role,active,password_hash,password_salt,must_change_password "
                                 + "FROM users WHERE LOWER(username)=LOWER(?) AND active=1")) {
@@ -97,7 +98,7 @@ public final class UserDAO {
             }
         }
         try (PreparedStatement p = c.prepareStatement(
-                "DELETE FROM login_attempts WHERE username_key=? AND (locked_until IS NULL OR locked_until<=?)")) {
+                "DELETE FROM login_attempts WHERE username_key=? AND locked_until IS NOT NULL AND locked_until<=?")) {
             p.setString(1, key);
             p.setString(2, Instant.now().toString());
             p.executeUpdate();
