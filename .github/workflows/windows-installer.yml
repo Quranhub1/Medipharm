@@ -3,10 +3,11 @@ name: Windows installer
 on:
   push:
     branches: [main]
+    tags: ['v*']
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-windows-installer:
@@ -35,13 +36,18 @@ jobs:
           light.exe -? | Out-Null
 
       - name: Build application and collect runtime dependencies
+        id: build
         shell: pwsh
         run: |
           [xml]$pom = Get-Content pom.xml
           $versionNode = $pom.SelectSingleNode("/*[local-name()='project']/*[local-name()='version']")
           $version = if ($versionNode) { $versionNode.InnerText.Trim() } else { $null }
           if ([string]::IsNullOrWhiteSpace($version)) { throw 'Could not read application version from pom.xml.' }
+          if ($env:GITHUB_REF -like 'refs/tags/*' -and $env:GITHUB_REF_NAME -ne "v$version") {
+            throw "Release tag $env:GITHUB_REF_NAME does not match pom.xml version v$version."
+          }
           "APP_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           mvn --batch-mode --no-transfer-progress clean package dependency:copy-dependencies "-DincludeScope=runtime" "-DoutputDirectory=target/installer-input"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Copy-Item "target/medipharm-$version.jar" "target/installer-input/"
@@ -79,7 +85,15 @@ jobs:
       - name: Upload installable application
         uses: actions/upload-artifact@v4
         with:
-          name: Medipharm-Windows-Installer
+          name: Medipharm-Windows-Installer-v${{ github.ref_type == 'tag' && github.ref_name || 'build' }}-${{ github.run_number }}
           path: target/installer/*.exe
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish versioned GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Medipharm v${{ steps.build.outputs.version }}
+          generate_release_notes: true
+          files: target/installer/*.exe
