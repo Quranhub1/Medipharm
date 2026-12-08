@@ -89,7 +89,7 @@ public final class DispensingService {
             }
 
             if (available < quantity) {
-                throw new SQLException("Insufficient unexpired stock. Available: " + available
+                throw new IllegalArgumentException("Insufficient unexpired stock. Available: " + available
                         + " unit(s); requested: " + quantity + ". Expired and undated batches are excluded.");
             }
 
