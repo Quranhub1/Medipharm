@@ -118,6 +118,7 @@ public final class DispensingService {
                     rows.add(new DispensingHistoryEntry(
                             r.getLong("id"), r.getString("dispensed_at"),
                             r.getString("patient_number"), r.getString("full_name"), r.getString("phone"),
+                            r.getObject("age") == null ? null : r.getString("age"), r.getString("sex"),
                             medicine, r.getString("batch"), r.getInt("quantity"), Money.format(cents),
                             r.getString("dispensed_by"), r.getString("prescription_ref"), r.getString("diagnosis")));
                 }
