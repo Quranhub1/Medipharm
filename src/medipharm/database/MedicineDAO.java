@@ -13,7 +13,19 @@ public final class MedicineDAO {
     private static final String FEFO=" ORDER BY name,CASE WHEN expiry IS NULL OR expiry='' THEN 1 ELSE 0 END,date(expiry),batch";
     public static List<Medicine> getAllMedicines()throws SQLException{return query(SELECT+FEFO,null);}
     public static List<Medicine> searchMedicine(String term)throws SQLException{String q="%"+(term==null?"":term.trim())+"%";return query(SELECT+" WHERE name LIKE ? OR strength LIKE ? OR batch LIKE ? OR barcode LIKE ?"+FEFO,p->{for(int i=1;i<=4;i++)p.setString(i,q);});}
-    public static void add(Medicine m)throws SQLException{validate(m);String sql="INSERT INTO medicines(name,strength,price,stock,voucher,batch,expiry,entry_date,barcode,category,cost_price,dosage_form) VALUES(?,?,?,?,?,?,?,COALESCE(?,CURRENT_DATE),?,?,?,?)";try(Connection c=Database.getConnection();PreparedStatement p=c.prepareStatement(sql)){p.setString(1,optionalName(m.getName()));p.setString(2,blank(m.getStrength()));p.setDouble(3,m.getPrice());p.setInt(4,m.getStock());p.setString(5,blank(m.getVoucher()));p.setString(6,m.getBatch().trim());p.setString(7,m.getExpiry());p.setString(8,m.getEntryDate());p.setString(9,blank(m.getBarcode()));p.setString(10,blank(m.getCategory()));p.setDouble(11,m.getCostPrice());p.setString(12,m.getDosageForm().trim());p.executeUpdate();}}
+    public static void add(Medicine m)throws SQLException{add(m,10);}
+    public static void add(Medicine m,int lowStockLevel)throws SQLException{
+        validate(m);
+        if(lowStockLevel<1||lowStockLevel>100000)throw new IllegalArgumentException("Low-stock threshold must be between 1 and 100000 units.");
+        String sql="INSERT INTO medicines(name,strength,price,stock,voucher,batch,expiry,entry_date,barcode,category,cost_price,dosage_form,low_stock_level) VALUES(?,?,?,?,?,?,?,COALESCE(?,CURRENT_DATE),?,?,?,?,?)";
+        try(Connection c=Database.getConnection();PreparedStatement p=c.prepareStatement(sql)){
+            p.setString(1,optionalName(m.getName()));p.setString(2,blank(m.getStrength()));p.setDouble(3,m.getPrice());
+            p.setInt(4,m.getStock());p.setString(5,blank(m.getVoucher()));p.setString(6,m.getBatch().trim());
+            p.setString(7,m.getExpiry());p.setString(8,m.getEntryDate());p.setString(9,blank(m.getBarcode()));
+            p.setString(10,blank(m.getCategory()));p.setDouble(11,m.getCostPrice());p.setString(12,m.getDosageForm().trim());
+            p.setInt(13,lowStockLevel);p.executeUpdate();
+        }
+    }
     public static void update(Medicine m)throws SQLException{validate(m);String sql="UPDATE medicines SET name=?,strength=?,price=?,stock=?,voucher=?,batch=?,expiry=?,barcode=?,category=?,cost_price=?,dosage_form=? WHERE id=?";try(Connection c=Database.getConnection();PreparedStatement p=c.prepareStatement(sql)){p.setString(1,optionalName(m.getName()));p.setString(2,blank(m.getStrength()));p.setDouble(3,m.getPrice());p.setInt(4,m.getStock());p.setString(5,blank(m.getVoucher()));p.setString(6,m.getBatch().trim());p.setString(7,m.getExpiry());p.setString(8,blank(m.getBarcode()));p.setString(9,blank(m.getCategory()));p.setDouble(10,m.getCostPrice());p.setString(11,m.getDosageForm().trim());p.setInt(12,m.getId());if(p.executeUpdate()!=1)throw new SQLException("Medicine not found");}}
     public static void delete(int id)throws SQLException{try(Connection c=Database.getConnection();PreparedStatement p=c.prepareStatement("DELETE FROM medicines WHERE id=?")){p.setInt(1,id);if(p.executeUpdate()!=1)throw new SQLException("Medicine not found");}}
     public static void updateStock(int id,int delta)throws SQLException{try(Connection c=Database.getConnection();PreparedStatement p=c.prepareStatement("UPDATE medicines SET stock=stock+? WHERE id=? AND stock+?>=0")){p.setInt(1,delta);p.setInt(2,id);p.setInt(3,delta);if(p.executeUpdate()!=1)throw new SQLException("Medicine not found or insufficient stock");}}
