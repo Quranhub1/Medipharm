@@ -52,7 +52,10 @@
         <Label text="The system allocates stock from the earliest-expiring eligible batch first. If needed, one dispense is split across multiple batches; all batch deductions are recorded below."
                wrapText="true"/>
         <TableView fx:id="dispensingTable" prefHeight="330" minHeight="180"
-                   VBox.vgrow="ALWAYS" columnResizePolicy="CONSTRAINED_RESIZE_POLICY">
+                   VBox.vgrow="ALWAYS">
+            <columnResizePolicy>
+                <TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/>
+            </columnResizePolicy>
             <columns>
                 <TableColumn fx:id="transactionColumn" text="Transaction" prefWidth="85"/>
                 <TableColumn fx:id="dateColumn" text="Date / Time" prefWidth="145"/>
