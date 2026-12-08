@@ -76,6 +76,7 @@ public final class Database {
             addColumnIfMissing(c,"sale_items","line_total_cents","INTEGER NOT NULL DEFAULT 0");
             addColumnIfMissing(c,"sale_items","unit_cost_cents","INTEGER");
             addColumnIfMissing(c,"sale_payments","amount_cents","INTEGER NOT NULL DEFAULT 0");
+            migrateLegacyMedicineTable(c);
             migrateMoneyToMinorUnits(c);
             createMoneyConsistencyTriggers(c);
             s.executeUpdate("CREATE INDEX IF NOT EXISTS idx_medicines_barcode ON medicines(barcode)");
@@ -90,7 +91,7 @@ public final class Database {
             s.executeUpdate("CREATE INDEX IF NOT EXISTS idx_sales_created ON sales(created_at)");
             s.executeUpdate("CREATE INDEX IF NOT EXISTS idx_sale_items_sale ON sale_items(sale_id)");
             createUpdatedAtTriggers(c);
-            migrateLegacyMedicineTable(c);migrateLegacyUsers(c);bootstrapAdministrator(c);
+            migrateLegacyUsers(c);bootstrapAdministrator(c);
         }
     }
     private static void migrateMoneyToMinorUnits(Connection c) throws SQLException {
