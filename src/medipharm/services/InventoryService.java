@@ -17,6 +17,15 @@ public final class InventoryService {
     private InventoryService() {}
 
     public static List<Medicine> medicines() throws SQLException { return MedicineDAO.getAllMedicines(); }
+    public static List<Medicine> medicines(int page, int pageSize) throws SQLException {
+        return MedicineDAO.getMedicinesPage(page, pageSize);
+    }
+    public static List<Medicine> search(String query, int page, int pageSize) throws SQLException {
+        return MedicineDAO.searchMedicinePage(query, page, pageSize);
+    }
+    public static long countMedicines(String query) throws SQLException {
+        return MedicineDAO.countMedicines(query);
+    }
     public static List<Medicine> search(String query) throws SQLException { return MedicineDAO.searchMedicine(query); }
     public static List<Medicine> findByBarcode(String barcode) throws SQLException { return MedicineDAO.findByBarcode(barcode); }
     public static List<Medicine> lowStock() throws SQLException { return MedicineDAO.lowStock(); }
