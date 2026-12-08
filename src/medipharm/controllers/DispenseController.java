@@ -6,8 +6,8 @@ import medipharm.util.NotificationDialog;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
-import medipharm.database.MedicineDAO;
-import medipharm.database.PatientDAO;
+import medipharm.services.InventoryService;
+import medipharm.services.PatientService;
 import medipharm.models.Medicine;
 import medipharm.models.Patient;
 import medipharm.models.User;
@@ -35,7 +35,7 @@ public class DispenseController implements UserAwareController {
     private void loadMedicines(){
         try{
             medicineBox.setItems(FXCollections.observableArrayList(
-                MedicineDAO.getAllMedicines().stream()
+                InventoryService.medicines().stream()
                     .filter(m->m.getStock()>0&&isDispensableExpiry(m.getExpiry()))
                     .collect(Collectors.toList())
             ));
@@ -49,7 +49,7 @@ public class DispenseController implements UserAwareController {
     }
 
     private void loadPatients(){
-        try{patientBox.setItems(FXCollections.observableArrayList(PatientDAO.search("")));}
+        try{patientBox.setItems(FXCollections.observableArrayList(PatientService.allPatients()));}
         catch(Exception e){ AppLogger.error("DispenseController operation", e);statusLabel.setText("The dispensing operation failed. Please check the details and try again.");}
     }
 
