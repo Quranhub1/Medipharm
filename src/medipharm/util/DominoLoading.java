@@ -1,0 +1,170 @@
+package medipharm.util;
+
+// From Uiverse.io by satyamchaudharydev - https://uiverse.io/satyamchaudharydev/splendid-husky-54
+// MIT License, Copyright (c) satyamchaudharydev (satyam)
+
+import javafx.animation.KeyFrame;
+import javafx.animation.KeyValue;
+import javafx.animation.Timeline;
+import javafx.application.Platform;
+import javafx.concurrent.Task;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.Parent;
+import javafx.scene.control.Label;
+import javafx.scene.effect.DropShadow;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.StackPane;
+import javafx.scene.paint.Color;
+import javafx.scene.shape.Rectangle;
+import javafx.util.Duration;
+
+import java.util.Map;
+import java.util.WeakHashMap;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.function.Consumer;
+
+/**
+ * Reusable, delayed loading overlay for database-backed screens. Work is
+ * performed away from the JavaFX Application Thread so the animation remains
+ * responsive while a screen is loading.
+ */
+public final class DominoLoading {
+    private static final ExecutorService EXECUTOR = Executors.newFixedThreadPool(3, runnable -> {
+        Thread thread = new Thread(runnable, "medipharm-loading-worker");
+        thread.setDaemon(true);
+        return thread;
+    });
+    private static final Map<StackPane, StackPane> OVERLAYS = new WeakHashMap<>();
+
+    private DominoLoading() { }
+
+    public static <T> Task<T> run(Node anchor, String message, Callable<T> work,
+                                  Consumer<T> onSuccess, Consumer<Throwable> onFailure) {
+        Task<T> task = new Task<>() {
+            @Override protected T call() throws Exception {
+                return work.call();
+            }
+        };
+
+        StackPane host = findDashboardHost(anchor);
+        javafx.animation.PauseTransition revealDelay =
+                new javafx.animation.PauseTransition(Duration.millis(180));
+        revealDelay.setOnFinished(event -> {
+            if (task.isRunning() && host != null) show(host, message);
+        });
+        revealDelay.play();
+
+        task.setOnSucceeded(event -> {
+            revealDelay.stop();
+            if (host != null) hide(host);
+            if (onSuccess != null) onSuccess.accept(task.getValue());
+        });
+        task.setOnFailed(event -> {
+            revealDelay.stop();
+            if (host != null) hide(host);
+            if (onFailure != null) onFailure.accept(task.getException());
+        });
+        task.setOnCancelled(event -> {
+            revealDelay.stop();
+            if (host != null) hide(host);
+        });
+        EXECUTOR.execute(task);
+        return task;
+    }
+
+    private static StackPane findDashboardHost(Node anchor) {
+        Parent current = anchor == null ? null : anchor.getParent();
+        while (current != null) {
+            if (current instanceof StackPane pane && pane.getParent() instanceof BorderPane) {
+                return pane;
+            }
+            current = current.getParent();
+        }
+        return null;
+    }
+
+    private static void show(StackPane host, String message) {
+        StackPane overlay = OVERLAYS.computeIfAbsent(host, DominoLoading::createOverlay);
+        Label label = (Label) overlay.getProperties().get("loading-message");
+        label.setText(message == null || message.isBlank() ? "Loading..." : message);
+        if (!host.getChildren().contains(overlay)) host.getChildren().add(overlay);
+        overlay.setVisible(true);
+        overlay.setManaged(true);
+        overlay.toFront();
+    }
+
+    private static void hide(StackPane host) {
+        StackPane overlay = OVERLAYS.get(host);
+        if (overlay != null) {
+            overlay.setVisible(false);
+            overlay.setManaged(false);
+            host.getChildren().remove(overlay);
+        }
+    }
+
+    private static StackPane createOverlay(StackPane host) {
+        StackPane overlay = new StackPane();
+        overlay.setAlignment(Pos.CENTER);
+        overlay.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
+        overlay.setStyle("-fx-background-color: rgba(15, 23, 42, 0.48);");
+        overlay.setPickOnBounds(true);
+
+        StackPane content = new StackPane();
+        content.setAlignment(Pos.CENTER);
+        content.setPadding(new Insets(18, 26, 18, 26));
+        content.setMaxWidth(230);
+        content.setStyle("-fx-background-color: rgba(15, 23, 42, 0.94);"
+                + "-fx-background-radius: 14; -fx-border-radius: 14;"
+                + "-fx-border-color: rgba(255,255,255,0.16); -fx-border-width: 1;");
+        content.setEffect(new DropShadow(20, Color.rgb(0, 0, 0, 0.28)));
+
+        StackPane spinner = new StackPane();
+        spinner.setPrefSize(150, 64);
+        spinner.setMinSize(150, 64);
+        spinner.setMaxSize(150, 64);
+
+        double[] left = {80, 70, 60, 50, 40, 30, 20, 10};
+        double[] delays = {125, 300, 425, 540, 665, 790, 915, 0};
+        for (int i = 0; i < 8; i++) {
+            Rectangle bar = new Rectangle(35, 7, Color.WHITE);
+            bar.setArcWidth(1);
+            bar.setArcHeight(1);
+            bar.setTranslateX(left[i] - 75);
+            bar.setTranslateY(0);
+            bar.setEffect(new DropShadow(3, 2, 2, Color.BLACK));
+
+            Timeline animation = new Timeline(
+                    new KeyFrame(Duration.ZERO, new KeyValue(bar.opacityProperty(), 1),
+                            new KeyValue(bar.rotateProperty(), 0)),
+                    new KeyFrame(Duration.millis(500), new KeyValue(bar.opacityProperty(), 0.7)),
+                    new KeyFrame(Duration.millis(750), new KeyValue(bar.rotateProperty(), 90)),
+                    new KeyFrame(Duration.millis(800), new KeyValue(bar.opacityProperty(), 1)),
+                    new KeyFrame(Duration.millis(1000), new KeyValue(bar.opacityProperty(), 1),
+                            new KeyValue(bar.rotateProperty(), 0))
+            );
+            animation.setDelay(Duration.millis(delays[i]));
+            animation.setCycleCount(Timeline.INDEFINITE);
+            animation.play();
+            spinner.getChildren().add(bar);
+        }
+
+        Label message = new Label("Loading...");
+        message.setTextFill(Color.WHITE);
+        message.setStyle("-fx-font-size: 12px; -fx-font-weight: bold;");
+        message.setPadding(new Insets(8, 0, 0, 0));
+        StackPane.setAlignment(message, Pos.BOTTOM_CENTER);
+        // Keep the spinner and message grouped while retaining the original domino animation.
+        javafx.scene.layout.VBox group = new javafx.scene.layout.VBox(2, spinner, message);
+        group.setAlignment(Pos.CENTER);
+        content.getChildren().add(group);
+        overlay.getChildren().add(content);
+        overlay.getProperties().put("loading-message", message);
+        overlay.setVisible(false);
+        overlay.setManaged(false);
+        return overlay;
+    }
+}
