@@ -23,7 +23,7 @@ public class DispenseController implements UserAwareController {
     @FXML private Label statusLabel, historyStatusLabel;
     @FXML private TableView<DispensingHistoryEntry> dispensingTable;
     @FXML private TableColumn<DispensingHistoryEntry,String> transactionColumn, dateColumn,
-            patientNumberColumn, patientNameColumn, patientPhoneColumn, medicineColumn,
+            patientNumberColumn, patientNameColumn, patientPhoneColumn, patientAgeColumn, patientSexColumn, medicineColumn,
             batchColumn, quantityColumn, totalColumn, dispensedByColumn, prescriptionColumn;
     private User user;
 
@@ -44,6 +44,8 @@ public class DispenseController implements UserAwareController {
         patientNumberColumn.setCellValueFactory(c -> cell(c.getValue().getPatientNumber()));
         patientNameColumn.setCellValueFactory(c -> cell(c.getValue().getPatientName()));
         patientPhoneColumn.setCellValueFactory(c -> cell(c.getValue().getPatientPhone()));
+        patientAgeColumn.setCellValueFactory(c -> cell(c.getValue().getPatientAge()));
+        patientSexColumn.setCellValueFactory(c -> cell(c.getValue().getPatientSex()));
         medicineColumn.setCellValueFactory(c -> cell(c.getValue().getMedicine()));
         batchColumn.setCellValueFactory(c -> cell(c.getValue().getBatch()));
         quantityColumn.setCellValueFactory(c -> cell(c.getValue().getQuantity()));
