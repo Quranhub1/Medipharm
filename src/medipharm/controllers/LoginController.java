@@ -177,7 +177,7 @@ public class LoginController {
                             ? AuthService.getLockoutRemainingSeconds(username) : 0L;
                     return new LoginResult(authenticated, lockout);
                 } finally {
-                    java.util.Arrays.fill(password, '\\0');
+                    java.util.Arrays.fill(password, '\0');
                 }
             }
         };
