@@ -14,7 +14,7 @@ public final class AuditService {
     public static List<AuditEvent> recent(int requestedLimit) throws SQLException {
         int limit=Math.max(1,Math.min(requestedLimit,1000));
         List<AuditEvent> events=new ArrayList<>();
-        String sql="SELECT id,created_at,COALESCE(username,''),action,COALESCE(details,'') FROM audit_log ORDER BY id DESC LIMIT ?";
+        String sql="SELECT id,datetime(created_at,'localtime'),COALESCE(username,''),action,COALESCE(details,'') FROM audit_log ORDER BY id DESC LIMIT ?";
         try(Connection c=Database.getConnection();PreparedStatement p=c.prepareStatement(sql)){
             p.setInt(1,limit);
             try(ResultSet r=p.executeQuery()){
