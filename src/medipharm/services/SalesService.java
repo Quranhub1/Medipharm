@@ -32,7 +32,7 @@ public final class SalesService {
                 Map<Integer,Double> unitCosts=new HashMap<>();
                 for(SaleLine line:cart){
                     if(line.getQuantity()<=0)throw new IllegalArgumentException("Item quantity must be positive.");
-                    try(PreparedStatement p=c.prepareStatement("SELECT name,strength,batch,price,stock,expiry,cost_price FROM medicines WHERE id=?")){
+                    try(PreparedStatement p=c.prepareStatement("SELECT name,strength,batch,price,stock,expiry,cost_price FROM medicines WHERE id=? AND deleted_at IS NULL")){
                         p.setInt(1,line.getMedicineId());try(ResultSet r=p.executeQuery()){
                             if(!r.next())throw new SQLException("A cart medicine no longer exists.");
                             if(r.getInt("stock")<line.getQuantity())throw new SQLException("Insufficient stock for "+r.getString("name")+". Available: "+r.getInt("stock"));
@@ -52,8 +52,8 @@ public final class SalesService {
                 }
                 for(SaleLine line:cart){
                     String name,strength,batch;double price;
-                    try(PreparedStatement p=c.prepareStatement("SELECT name,strength,batch,price FROM medicines WHERE id=?")){p.setInt(1,line.getMedicineId());try(ResultSet r=p.executeQuery()){if(!r.next())throw new SQLException("Medicine not found.");name=r.getString(1);strength=r.getString(2);batch=r.getString(3);price=r.getDouble(4);}}
-                    try(PreparedStatement p=c.prepareStatement("UPDATE medicines SET stock=stock-? WHERE id=? AND stock>=?")){p.setInt(1,line.getQuantity());p.setInt(2,line.getMedicineId());p.setInt(3,line.getQuantity());if(p.executeUpdate()!=1)throw new SQLException("Stock changed during checkout. Refresh and retry.");}
+                    try(PreparedStatement p=c.prepareStatement("SELECT name,strength,batch,price FROM medicines WHERE id=? AND deleted_at IS NULL")){p.setInt(1,line.getMedicineId());try(ResultSet r=p.executeQuery()){if(!r.next())throw new SQLException("Medicine not found.");name=r.getString(1);strength=r.getString(2);batch=r.getString(3);price=r.getDouble(4);}}
+                    try(PreparedStatement p=c.prepareStatement("UPDATE medicines SET stock=stock-? WHERE id=? AND stock>=? AND deleted_at IS NULL")){p.setInt(1,line.getQuantity());p.setInt(2,line.getMedicineId());p.setInt(3,line.getQuantity());if(p.executeUpdate()!=1)throw new SQLException("Stock changed during checkout. Refresh and retry.");}
                     try(PreparedStatement p=c.prepareStatement("INSERT INTO sale_items(sale_id,medicine_id,medicine_name,strength,batch,quantity,unit_price,line_total,unit_cost) VALUES(?,?,?,?,?,?,?,?,?)")){p.setLong(1,id);p.setInt(2,line.getMedicineId());p.setString(3,name);p.setString(4,strength);p.setString(5,batch);p.setInt(6,line.getQuantity());p.setDouble(7,price);p.setDouble(8,round(price*line.getQuantity()));Double unitCost=unitCosts.get(line.getMedicineId());if(unitCost==null)p.setNull(9,Types.REAL);else p.setDouble(9,unitCost);p.executeUpdate();}
                 }
                 try(PreparedStatement p=c.prepareStatement("INSERT INTO sale_payments(sale_id,payment_method,amount) VALUES(?,?,?)")){p.setLong(1,id);p.setString(2,paymentMethod);p.setDouble(3,total);p.executeUpdate();}
