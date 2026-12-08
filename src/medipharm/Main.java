@@ -7,6 +7,7 @@ import javafx.scene.image.Image;
 import javafx.stage.Stage;
 import medipharm.config.Database;
 import medipharm.util.AppLogger;
+import medipharm.services.PharmacyBrandingService;
 
 import java.io.InputStream;
 
@@ -20,10 +21,14 @@ public class Main extends Application {
         stage.setTitle("Medipharm - Pharmacy Management System");
 
         // Keep the MEDIPHARM identity on the window and Windows taskbar.
-        try (InputStream icon = getClass().getResourceAsStream("/assets/medipharm-icon.png")) {
-            if (icon != null) {
-                stage.getIcons().add(new Image(icon));
+        try {
+            Image configuredLogo = PharmacyBrandingService.loadLogoImage();
+            if (configuredLogo != null) stage.getIcons().add(configuredLogo);
+            else try (InputStream icon = getClass().getResourceAsStream("/assets/medipharm-icon.png")) {
+                if (icon != null) stage.getIcons().add(new Image(icon));
             }
+        } catch (Exception brandingError) {
+            AppLogger.error("Load configured pharmacy window icon", brandingError);
         }
 
         stage.setScene(scene);
