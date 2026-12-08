@@ -11,18 +11,30 @@ import java.sql.*;
 import java.util.*;
 
 public final class Database {
-    private static final Path DATA_DIR = Path.of(System.getProperty("user.home"), ".medipharm");
-    private static final String URL = "jdbc:sqlite:" + DATA_DIR.resolve("Medipharm.db");
+    private static final Path DATA_DIR = resolveDataDirectory();
+    private static final Path DATABASE_FILE = DATA_DIR.resolve("Medipharm.db");
+    private static final String URL = "jdbc:sqlite:" + DATABASE_FILE;
+
+    private static Path resolveDataDirectory() {
+        String configured = System.getProperty("medipharm.dataDir");
+        if (configured == null || configured.isBlank()) configured = System.getenv("MEDIPHARM_DATA_DIR");
+        return configured == null || configured.isBlank()
+                ? Path.of(System.getProperty("user.home"), ".medipharm").toAbsolutePath().normalize()
+                : Path.of(configured.trim()).toAbsolutePath().normalize();
+    }
     private Database() {}
     public static Connection getConnection() throws SQLException {
         try { Files.createDirectories(DATA_DIR); }
         catch (IOException e) { throw new SQLException("Cannot create Medipharm data directory: " + DATA_DIR, e); }
         Connection c=DriverManager.getConnection(URL);
-        try(Statement s=c.createStatement()){s.execute("PRAGMA foreign_keys=ON");s.execute("PRAGMA busy_timeout=10000");s.execute("PRAGMA journal_mode=WAL");s.execute("PRAGMA synchronous=NORMAL");}
+        try(Statement s=c.createStatement()){s.execute("PRAGMA foreign_keys=ON");s.execute("PRAGMA busy_timeout=10000");s.execute("PRAGMA synchronous=NORMAL");}
         catch(SQLException e){c.close();throw e;} return c;
     }
     public static void initialize() throws SQLException {
         try(Connection c=getConnection();Statement s=c.createStatement()){
+            // WAL is persistent in the database file. Configure it once at startup,
+            // not on every connection acquisition.
+            s.execute("PRAGMA journal_mode=WAL");
             s.executeUpdate("CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY AUTOINCREMENT,username TEXT NOT NULL UNIQUE,password_hash TEXT,password_salt TEXT,role TEXT NOT NULL DEFAULT 'CASHIER',active INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,must_change_password INTEGER NOT NULL DEFAULT 0)");
             s.executeUpdate("CREATE TABLE IF NOT EXISTS medicines(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,strength TEXT,price REAL NOT NULL DEFAULT 0 CHECK(price>=0),stock INTEGER NOT NULL DEFAULT 0 CHECK(stock>=0),voucher TEXT,batch TEXT,expiry TEXT,entry_date TEXT NOT NULL DEFAULT CURRENT_DATE,low_stock_level INTEGER NOT NULL DEFAULT 10)");
             s.executeUpdate("CREATE TABLE IF NOT EXISTS patients(id INTEGER PRIMARY KEY AUTOINCREMENT,patient_number TEXT UNIQUE,full_name TEXT NOT NULL,phone TEXT,age INTEGER,sex TEXT,allergies TEXT,notes TEXT,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
@@ -34,16 +46,72 @@ public final class Database {
             s.executeUpdate("CREATE TABLE IF NOT EXISTS login_attempts(username_key TEXT PRIMARY KEY,failed_attempts INTEGER NOT NULL DEFAULT 0,locked_until TEXT,last_attempt_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
             s.executeUpdate("CREATE TABLE IF NOT EXISTS password_history(id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER NOT NULL,password_hash TEXT NOT NULL,password_salt TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE)");
             s.executeUpdate("CREATE INDEX IF NOT EXISTS idx_password_history_user ON password_history(user_id,created_at)");
-            addColumnIfMissing(c,"medicines","low_stock_level","INTEGER NOT NULL DEFAULT 10");addColumnIfMissing(c,"medicines","barcode","TEXT");addColumnIfMissing(c,"medicines","category","TEXT");addColumnIfMissing(c,"medicines","cost_price","REAL NOT NULL DEFAULT 0");addColumnIfMissing(c,"medicines","dosage_form","TEXT");
+            addColumnIfMissing(c,"medicines","low_stock_level","INTEGER NOT NULL DEFAULT 10");
+            addColumnIfMissing(c,"medicines","deleted_at","TEXT");
+            addColumnIfMissing(c,"medicines","updated_at","TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP");
+            addColumnIfMissing(c,"patients","updated_at","TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP");
+            addColumnIfMissing(c,"users","updated_at","TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP");
+            addColumnIfMissing(c,"suppliers","updated_at","TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP");
+            addColumnIfMissing(c,"sales","updated_at","TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP");
+            addColumnIfMissing(c,"dispensing","updated_at","TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP");
+            addColumnIfMissing(c,"purchases","updated_at","TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP");addColumnIfMissing(c,"medicines","barcode","TEXT");addColumnIfMissing(c,"medicines","category","TEXT");addColumnIfMissing(c,"medicines","cost_price","REAL NOT NULL DEFAULT 0");addColumnIfMissing(c,"medicines","dosage_form","TEXT");
             addColumnIfMissing(c,"dispensing","patient_id","INTEGER REFERENCES patients(id)");addColumnIfMissing(c,"dispensing","diagnosis","TEXT");addColumnIfMissing(c,"dispensing","prescription_ref","TEXT");
             s.executeUpdate("CREATE TABLE IF NOT EXISTS sales(id INTEGER PRIMARY KEY AUTOINCREMENT,receipt_no TEXT NOT NULL UNIQUE,cashier_user_id INTEGER,cashier_username TEXT NOT NULL,subtotal REAL NOT NULL,discount REAL NOT NULL DEFAULT 0,total REAL NOT NULL,amount_paid REAL NOT NULL,change_due REAL NOT NULL DEFAULT 0,payment_method TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'COMPLETED',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,FOREIGN KEY(cashier_user_id) REFERENCES users(id))");
             s.executeUpdate("CREATE TABLE IF NOT EXISTS sale_items(id INTEGER PRIMARY KEY AUTOINCREMENT,sale_id INTEGER NOT NULL,medicine_id INTEGER NOT NULL,medicine_name TEXT NOT NULL,strength TEXT,batch TEXT,quantity INTEGER NOT NULL CHECK(quantity>0),unit_price REAL NOT NULL,line_total REAL NOT NULL,unit_cost REAL,FOREIGN KEY(sale_id) REFERENCES sales(id) ON DELETE CASCADE,FOREIGN KEY(medicine_id) REFERENCES medicines(id))");
             s.executeUpdate("CREATE TABLE IF NOT EXISTS sale_payments(id INTEGER PRIMARY KEY AUTOINCREMENT,sale_id INTEGER NOT NULL,payment_method TEXT NOT NULL,amount REAL NOT NULL,reference TEXT,paid_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,FOREIGN KEY(sale_id) REFERENCES sales(id) ON DELETE CASCADE)");
             addColumnIfMissing(c,"sale_items","unit_cost","REAL");addColumnIfMissing(c,"dispensing","unit_cost","REAL");
-            s.executeUpdate("CREATE INDEX IF NOT EXISTS idx_medicines_barcode ON medicines(barcode)");s.executeUpdate("CREATE INDEX IF NOT EXISTS idx_sales_created ON sales(created_at)");s.executeUpdate("CREATE INDEX IF NOT EXISTS idx_sale_items_sale ON sale_items(sale_id)");
+            s.executeUpdate("CREATE INDEX IF NOT EXISTS idx_medicines_barcode ON medicines(barcode)");
+            s.executeUpdate("CREATE INDEX IF NOT EXISTS idx_medicines_name ON medicines(name COLLATE NOCASE)");
+            s.executeUpdate("CREATE INDEX IF NOT EXISTS idx_dispensing_medicine ON dispensing(medicine_id)");
+            s.executeUpdate("CREATE INDEX IF NOT EXISTS idx_dispensing_patient ON dispensing(patient_id)");
+            s.executeUpdate("CREATE INDEX IF NOT EXISTS idx_dispensing_dispensed_at ON dispensing(dispensed_at)");
+            s.executeUpdate("CREATE INDEX IF NOT EXISTS idx_patients_name ON patients(full_name COLLATE NOCASE)");
+            s.executeUpdate("CREATE INDEX IF NOT EXISTS idx_patients_number ON patients(patient_number)");
+            s.executeUpdate("CREATE INDEX IF NOT EXISTS idx_patients_phone ON patients(phone)");
+            s.executeUpdate("CREATE INDEX IF NOT EXISTS idx_purchases_date ON purchases(purchased_at)");
+            s.executeUpdate("CREATE INDEX IF NOT EXISTS idx_sales_created ON sales(created_at)");
+            s.executeUpdate("CREATE INDEX IF NOT EXISTS idx_sale_items_sale ON sale_items(sale_id)");
+            createUpdatedAtTriggers(c);
             migrateLegacyMedicineTable(c);migrateLegacyUsers(c);bootstrapAdministrator(c);
         }
     }
+    private static void createUpdatedAtTriggers(Connection c) throws SQLException {
+        String[][] tables = {{"medicines","id"},{"patients","id"},{"users","id"},{"suppliers","id"},
+                {"sales","id"},{"dispensing","id"},{"purchases","id"}};
+        for (String[] table : tables) {
+            String name = table[0];
+            String trigger = "trg_" + name + "_updated_at";
+            try (Statement s = c.createStatement()) {
+                s.execute("CREATE TRIGGER IF NOT EXISTS " + trigger + " AFTER UPDATE ON " + name
+                        + " FOR EACH ROW WHEN NEW.updated_at = OLD.updated_at BEGIN UPDATE " + name
+                        + " SET updated_at=strftime('%Y-%m-%d %H:%M:%f','now') WHERE " + table[1]
+                        + "=NEW." + table[1] + "; END");
+            }
+        }
+    }
+
+    public static void checkpoint() throws SQLException {
+        try (Connection c = getConnection(); Statement s = c.createStatement()) {
+            s.execute("PRAGMA wal_checkpoint(TRUNCATE)");
+        }
+    }
+
+    /** Creates a consistent standalone SQLite backup using SQLite's online VACUUM INTO. */
+    public static Path backupTo(Path destination) throws SQLException, IOException {
+        if (destination == null) throw new IllegalArgumentException("A backup destination is required.");
+        Path target = destination.toAbsolutePath().normalize();
+        if (target.equals(DATABASE_FILE.toAbsolutePath().normalize()))
+            throw new IllegalArgumentException("Backup destination cannot be the live database file.");
+        if (Files.exists(target)) throw new FileAlreadyExistsException(target.toString());
+        Path parent = target.getParent();
+        if (parent != null) Files.createDirectories(parent);
+        String escaped = target.toString().replace("'", "''");
+        try (Connection c = getConnection(); Statement s = c.createStatement()) {
+            s.execute("VACUUM INTO '" + escaped + "'");
+        }
+        return target;
+    }
+
     private static boolean tableExists(Connection c,String name)throws SQLException{try(PreparedStatement p=c.prepareStatement("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?")){p.setString(1,name);try(ResultSet r=p.executeQuery()){return r.next();}}}
     private static boolean columnExists(Connection c,String table,String column)throws SQLException{try(Statement s=c.createStatement();ResultSet r=s.executeQuery("PRAGMA table_info("+table+")")){while(r.next())if(column.equalsIgnoreCase(r.getString("name")))return true;}return false;}
     private static void addColumnIfMissing(Connection c,String table,String column,String definition)throws SQLException{if(!columnExists(c,table,column))try(Statement s=c.createStatement()){s.execute("ALTER TABLE "+table+" ADD COLUMN "+column+" "+definition);}}
@@ -103,4 +171,5 @@ public final class Database {
         }
     }
     public static Path getDataDirectory(){return DATA_DIR;}
+    public static Path getDatabaseFile(){return DATABASE_FILE;}
 }
