@@ -19,7 +19,8 @@
     <Label text="Sign in to continue" maxWidth="Infinity" alignment="CENTER" textAlignment="CENTER" style="-fx-font-size:15px;-fx-text-fill:#526174;"/>
     <TextField fx:id="usernameField" promptText="Username" maxWidth="320"/>
     <PasswordField fx:id="passwordField" promptText="Password" maxWidth="320"/>
-    <Button text="Login" maxWidth="320" onAction="#handleLogin"
+    <Button fx:id="loginButton" text="Login" maxWidth="320" minHeight="40" prefHeight="40"
+            onAction="#handleLogin"
             style="-fx-background-color:#145da0;-fx-text-fill:white;-fx-font-weight:bold;"/>
     <Button text="Exit" maxWidth="320" onAction="#handleExit"/>
     <Label fx:id="statusLabel" textFill="#c62828" wrapText="true"/>
