@@ -73,14 +73,14 @@ public final class PatientDAO {
 
     public static List<String> dispensingHistory(long patientId) throws SQLException {
         List<String> rows = new ArrayList<>();
-        String sql = "SELECT d.dispensed_at,m.name,d.quantity,d.total,d.dispensed_by FROM dispensing d "
+        String sql = "SELECT d.dispensed_at,m.name,d.quantity,d.total_cents,d.dispensed_by FROM dispensing d "
                 + "JOIN medicines m ON m.id=d.medicine_id WHERE d.patient_id=? ORDER BY d.dispensed_at DESC,d.id DESC";
         try (Connection connection = Database.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setLong(1, patientId);
             try (ResultSet result = statement.executeQuery()) {
                 while (result.next()) rows.add(result.getString(1) + " | " + result.getString(2) + " | Qty "
-                        + result.getInt(3) + " | " + String.format(Locale.ROOT, "%.2f", result.getDouble(4))
+                        + result.getInt(3) + " | " + String.format(Locale.ROOT, "%.2f", medipharm.util.Money.fromMinorUnits(result.getLong(4)))
                         + " | " + result.getString(5));
             }
         }
