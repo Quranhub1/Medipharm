@@ -12,8 +12,8 @@ import javafx.application.Platform;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
-import javafx.scene.Node;
 import javafx.scene.chart.*;
+import javafx.scene.effect.DropShadow;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
 import javafx.scene.layout.HBox;
@@ -88,7 +88,12 @@ public class OverviewController implements UserAwareController {
     }
 
     private void addCardHoverTransition(VBox card){
+        DropShadow restingShadow=card.getEffect() instanceof DropShadow
+            ? (DropShadow)card.getEffect()
+            : new DropShadow(12,Color.rgb(24,49,83,0.08));
+
         card.setOnMouseEntered(event->{
+            card.setEffect(new DropShadow(22,Color.rgb(23,59,112,0.18)));
             ScaleTransition scale=new ScaleTransition(Duration.millis(150),card);
             scale.setToX(1.015);
             scale.setToY(1.015);
@@ -110,6 +115,7 @@ public class OverviewController implements UserAwareController {
             settle.setToY(0);
             settle.setInterpolator(Interpolator.EASE_BOTH);
             new ParallelTransition(scale,settle).play();
+            card.setEffect(restingShadow);
         });
     }
 
