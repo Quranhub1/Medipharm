@@ -157,7 +157,7 @@ public class LoginController {
             User user = UserDAO.authenticate(usernameField.getText().trim(), password);
             if (user == null) {
                 statusLabel.setText("Invalid credentials or sign-in temporarily locked. Try again later.");
-                NotificationDialog.error("The username or password is incorrect, or sign-in is temporarily locked. Wait 15 minutes before trying again.", "Sign-in failed");
+                NotificationDialog.error("The username or password is incorrect, or sign-in is temporarily locked. If the account is locked, wait 15 minutes before trying again.", "Sign-in failed");
                 return;
             }
 
