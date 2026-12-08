@@ -55,13 +55,13 @@ public class AlertsController implements UserAwareController {
             refreshAlerts();
             restartAutoRefresh();
         } catch (Exception e) { AppLogger.error("AlertsController operation", e);
-            statusLabel.setText("Could not initialise alerts: " + e.getMessage());
+            statusLabel.setText("An alert operation failed. Please refresh and try again.");
         }
     }
 
     @FXML private void handleRefresh() {
         try { refreshAlerts(); statusLabel.setText("Alerts refreshed from the live inventory database."); }
-        catch (Exception e) { AppLogger.error("AlertsController operation", e); statusLabel.setText("Refresh failed: " + e.getMessage()); }
+        catch (Exception e) { AppLogger.error("AlertsController operation", e); statusLabel.setText("An alert operation failed. Please refresh and try again."); }
     }
 
     @FXML private void handleAcknowledge() {
@@ -73,7 +73,7 @@ public class AlertsController implements UserAwareController {
             refreshAlerts();
             statusLabel.setText("Alert acknowledged. The inventory condition remains monitored until resolved.");
             NotificationDialog.success("The alert has been acknowledged. The inventory condition remains monitored until resolved.", "Alert acknowledged");
-        } catch (Exception e) { AppLogger.error("AlertsController operation", e); statusLabel.setText("Could not acknowledge alert: " + e.getMessage()); NotificationDialog.error("Could not acknowledge alert: " + e.getMessage(), "Alert acknowledgement failed"); }
+        } catch (Exception e) { AppLogger.error("AlertsController operation", e); statusLabel.setText("An alert operation failed. Please refresh and try again."); NotificationDialog.error("An alert operation failed. Please refresh and try again.", "Operation failed"); }
     }
 
     @FXML private void handleSaveSettings() {
@@ -93,7 +93,7 @@ public class AlertsController implements UserAwareController {
             restartAutoRefresh();
             statusLabel.setText("Alert settings saved successfully.");
             NotificationDialog.success("Alert settings saved successfully.", "Alert settings saved");
-        } catch (Exception e) { AppLogger.error("AlertsController operation", e); statusLabel.setText("Settings were not saved: " + e.getMessage()); NotificationDialog.error("Settings were not saved: " + e.getMessage(), "Alert settings failed"); }
+        } catch (Exception e) { AppLogger.error("AlertsController operation", e); statusLabel.setText("An alert operation failed. Please refresh and try again."); NotificationDialog.error("An alert operation failed. Please refresh and try again.", "Operation failed"); }
     }
 
     private int parse(TextField field, String label) {
@@ -131,7 +131,7 @@ public class AlertsController implements UserAwareController {
         int seconds = AlertService.getSettings().refreshSeconds();
         refreshTimeline = new Timeline(new KeyFrame(Duration.seconds(seconds), e -> {
             try { refreshAlerts(); }
-            catch (Exception ex) { AppLogger.error("AlertsController operation", ex); statusLabel.setText("Automatic alert refresh failed: " + ex.getMessage()); }
+            catch (Exception ex) { AppLogger.error("AlertsController operation", ex); statusLabel.setText("An alert operation failed. Please refresh and try again."); }
         }));
         refreshTimeline.setCycleCount(Timeline.INDEFINITE);
         refreshTimeline.play();
