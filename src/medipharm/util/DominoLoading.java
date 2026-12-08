@@ -12,6 +12,7 @@ import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Label;
+import javafx.scene.control.TableView;
 import javafx.scene.effect.DropShadow;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.Pane;
@@ -42,11 +43,15 @@ public final class DominoLoading {
     });
     private static final Map<StackPane, StackPane> OVERLAYS = new WeakHashMap<>();
     private static final Map<StackPane, Integer> ACTIVE_COUNTS = new WeakHashMap<>();
+    private static final Map<TableView<?>, Node> ORIGINAL_PLACEHOLDERS = new WeakHashMap<>();
+    private static final Map<TableView<?>, Node> TABLE_SKELETONS = new WeakHashMap<>();
+    private static final Map<TableView<?>, Integer> TABLE_LOADING_COUNTS = new WeakHashMap<>();
 
     private DominoLoading() { }
 
     public static <T> Task<T> run(Node anchor, String message, Callable<T> work,
                                   Consumer<T> onSuccess, Consumer<Throwable> onFailure) {
+        beginTableSkeleton(anchor);
         Task<T> task = new Task<>() {
             @Override protected T call() throws Exception {
                 return work.call();
@@ -72,20 +77,49 @@ public final class DominoLoading {
 
         task.setOnSucceeded(event -> {
             revealDelay.stop();
+            endTableSkeleton(anchor);
             if (host[0] != null) hide(host[0]);
             if (onSuccess != null) onSuccess.accept(task.getValue());
         });
         task.setOnFailed(event -> {
             revealDelay.stop();
+            endTableSkeleton(anchor);
             if (host[0] != null) hide(host[0]);
             if (onFailure != null) onFailure.accept(task.getException());
         });
         task.setOnCancelled(event -> {
             revealDelay.stop();
+            endTableSkeleton(anchor);
             if (host[0] != null) hide(host[0]);
         });
         EXECUTOR.execute(task);
         return task;
+    }
+
+    private static void beginTableSkeleton(Node anchor) {
+        if (!(anchor instanceof TableView<?> table)) return;
+        int active = TABLE_LOADING_COUNTS.getOrDefault(table, 0);
+        TABLE_LOADING_COUNTS.put(table, active + 1);
+        if (active > 0) return;
+
+        ORIGINAL_PLACEHOLDERS.put(table, table.getPlaceholder());
+        Node skeleton = TableSkeleton.create();
+        TABLE_SKELETONS.put(table, skeleton);
+        table.setPlaceholder(skeleton);
+        TableSkeleton.start(skeleton);
+    }
+
+    private static void endTableSkeleton(Node anchor) {
+        if (!(anchor instanceof TableView<?> table)) return;
+        int remaining = TABLE_LOADING_COUNTS.getOrDefault(table, 1) - 1;
+        if (remaining > 0) {
+            TABLE_LOADING_COUNTS.put(table, remaining);
+            return;
+        }
+        TABLE_LOADING_COUNTS.remove(table);
+        Node skeleton = TABLE_SKELETONS.remove(table);
+        if (skeleton != null) TableSkeleton.stop(skeleton);
+        table.setPlaceholder(ORIGINAL_PLACEHOLDERS.remove(table));
     }
 
     private static StackPane findDashboardHost(Node anchor) {
