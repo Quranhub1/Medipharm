@@ -15,7 +15,7 @@ import medipharm.util.AppLogger;
 
 public class DashboardController {
     @FXML private StackPane centerPane;
-    @FXML private Label welcomeLabel, totalDrugsLabel, pharmacyNameLabel;
+    @FXML private Label welcomeLabel, totalDrugsLabel, pharmacyNameLabel, pharmacyMottoLabel, pharmacyFooterNameLabel;
     @FXML private ImageView brandIcon;
     private User currentUser;
 
@@ -27,10 +27,15 @@ public class DashboardController {
                 var iconUrl = getClass().getResource("/assets/medipharm-icon.png");
                 if (iconUrl != null) brandIcon.setImage(new Image(iconUrl.toExternalForm(), true));
             }
-            pharmacyNameLabel.setText(PharmacyBrandingService.getBranding().pharmacyName());
+            var branding = PharmacyBrandingService.getBranding();
+            pharmacyNameLabel.setText(branding.pharmacyName());
+            pharmacyMottoLabel.setText(branding.motto());
+            pharmacyFooterNameLabel.setText(branding.pharmacyName());
         } catch (Exception e) {
             AppLogger.error("Load pharmacy branding on dashboard", e);
             pharmacyNameLabel.setText("MEDIPHARM");
+            pharmacyMottoLabel.setText("PHARMACY MANAGEMENT SYSTEM");
+            pharmacyFooterNameLabel.setText("MEDIPHARM");
         }
         refreshTotals();
         loadScreen("Overview.fxml");
@@ -49,7 +54,7 @@ public class DashboardController {
     @FXML private void handlePharmacySettings(){if(!hasRole("ADMIN")){deny();return;}loadScreen("PharmacySettings.fxml");}
     private boolean hasRole(String... roles){if(currentUser==null)return false;for(String role:roles)if(role.equalsIgnoreCase(currentUser.role))return true;return false;}
     private void deny(){NotificationDialog.warning("Your account does not have permission to open this module.", "Access restricted");}
-    @FXML private void handleLogout(){try{FXMLLoader loader=new FXMLLoader(getClass().getResource("/views/Login.fxml"));Parent root=loader.load();javafx.stage.Stage stage=(javafx.stage.Stage)centerPane.getScene().getWindow();stage.setScene(new javafx.scene.Scene(root,900,600));stage.setTitle("Medipharm - Pharmacy Management System");currentUser=null;}catch(Exception e){AppLogger.error("Logout / return to login screen",e);NotificationDialog.error("Could not return to login: "+e.getMessage(), "Logout failed");}}
+    @FXML private void handleLogout(){try{FXMLLoader loader=new FXMLLoader(getClass().getResource("/views/Login.fxml"));Parent root=loader.load();javafx.stage.Stage stage=(javafx.stage.Stage)centerPane.getScene().getWindow();stage.setScene(new javafx.scene.Scene(root,900,600));stage.setTitle(PharmacyBrandingService.getBranding().pharmacyName());currentUser=null;}catch(Exception e){AppLogger.error("Logout / return to login screen",e);NotificationDialog.error("Could not return to login: "+e.getMessage(), "Logout failed");}}
     public void refreshTotals(){try{totalDrugsLabel.setText(String.valueOf(InventoryService.totalUnits()));}catch(Exception e){AppLogger.error("Refresh dashboard inventory totals",e);totalDrugsLabel.setText("0");}}
     private void loadChangePasswordScreen(){if(currentUser==null)return;try{FXMLLoader loader=new FXMLLoader(getClass().getResource("/views/ChangePassword.fxml"));Parent root=loader.load();ChangePasswordController controller=loader.getController();controller.setUser(currentUser,()->{currentUser.mustChangePassword=false;loadScreen("Overview.fxml");});centerPane.getChildren().setAll(root);}catch(Exception e){AppLogger.error("Dashboard navigation or page operation",e);NotificationDialog.error("Failed to open Change Password page.\n"+e.getMessage(), "Page could not be opened");}}
     private void loadScreen(String file){try{FXMLLoader loader=new FXMLLoader(getClass().getResource("/views/"+file));Parent root=loader.load();Object controller=loader.getController();if(controller instanceof UserAwareController aware)aware.setUser(currentUser);centerPane.getChildren().setAll(root);refreshTotals();}catch(Exception e){AppLogger.error("Dashboard page loading",e);NotificationDialog.error("Failed to load "+file+"\n"+e.getMessage(), "Page could not be loaded");}}
