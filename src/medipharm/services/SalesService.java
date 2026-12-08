@@ -46,10 +46,33 @@ public final class SalesService {
         SaleLine requested = new SaleLine(medicine.getId(), medicine.getName(), medicine.getStrength(),
                 medicine.getBatch(), combined, medicine.getPrice());
         List<SaleLine> previewAllocation = allocateCartFEFO(List.of(requested));
-        double firstFefoPrice = previewAllocation.isEmpty() ? medicine.getPrice()
-                : previewAllocation.get(0).getUnitPrice();
+        long lineTotalCents = 0L;
+        for (SaleLine allocation : previewAllocation) {
+            lineTotalCents = Math.addExact(lineTotalCents, Math.multiplyExact(
+                    medipharm.util.Money.toMinorUnits(allocation.getUnitPrice()),
+                    (long) allocation.getQuantity()));
+        }
+        double weightedUnitPrice = medipharm.util.Money.fromMinorUnits(
+                Math.round((double) lineTotalCents / combined));
         return new SaleLine(medicine.getId(), medicine.getName(), medicine.getStrength(),
-                medicine.getBatch(), combined, firstFefoPrice);
+                medicine.getBatch(), combined, weightedUnitPrice, lineTotalCents);
+    }
+
+    /** Returns whether two inventory batch rows represent the same medicine product. */
+    public static boolean sameFefoProduct(int firstMedicineId, int secondMedicineId) throws SQLException {
+        if (firstMedicineId == secondMedicineId) return true;
+        String sql = "SELECT name,strength,dosage_form FROM medicines WHERE id IN (?,?) ORDER BY id";
+        List<String> keys = new ArrayList<>();
+        try (Connection c = Database.getConnection(); PreparedStatement p = c.prepareStatement(sql)) {
+            p.setInt(1, firstMedicineId);
+            p.setInt(2, secondMedicineId);
+            try (ResultSet r = p.executeQuery()) {
+                while (r.next()) keys.add(Objects.toString(r.getString(1), "").trim().toLowerCase(Locale.ROOT)
+                        + "\u001f" + Objects.toString(r.getString(2), "").trim().toLowerCase(Locale.ROOT)
+                        + "\u001f" + Objects.toString(r.getString(3), "").trim().toLowerCase(Locale.ROOT));
+            }
+        }
+        return keys.size() == 2 && keys.get(0).equals(keys.get(1));
     }
 
     /**
