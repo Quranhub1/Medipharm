@@ -87,6 +87,24 @@ public class InventoryController implements UserAwareController {
         categoryColumn.setCellValueFactory(c->new javafx.beans.property.SimpleStringProperty(c.getValue().getCategory()));
         dosageFormColumn.setCellValueFactory(c->new javafx.beans.property.SimpleStringProperty(c.getValue().getDosageForm()));
         stockColumn.setCellValueFactory(c->new javafx.beans.property.SimpleObjectProperty<>(c.getValue().getStock()));
+        medicineTable.setRowFactory(table -> new TableRow<>() {
+            @Override protected void updateItem(Medicine medicine, boolean empty) {
+                super.updateItem(medicine, empty);
+                if (empty || medicine == null) {
+                    setStyle("");
+                    setTooltip(null);
+                } else if (medicine.getStock() <= 0) {
+                    setStyle("-fx-background-color: #fee2e2;");
+                    setTooltip(new Tooltip("Out of stock"));
+                } else if (medicine.getStock() <= medicine.getLowStockLevel()) {
+                    setStyle("-fx-background-color: #fff7ed;");
+                    setTooltip(new Tooltip("Low stock · threshold " + medicine.getLowStockLevel()));
+                } else {
+                    setStyle("");
+                    setTooltip(null);
+                }
+            }
+        });
         loadMedicines();
     }
 
