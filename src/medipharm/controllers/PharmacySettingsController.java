@@ -62,6 +62,10 @@ public class PharmacySettingsController {
             PharmacyBrandingService.saveBranding(pharmacyNameField.getText(), mottoField.getText(), selectedLogoBytes);
             selectedLogoBytes = null;
             loadCurrent();
+            var stage = (javafx.stage.Stage) pharmacyNameField.getScene().getWindow();
+            stage.setTitle(PharmacyBrandingService.getBranding().pharmacyName());
+            Image savedLogo = PharmacyBrandingService.loadLogoImage();
+            if (savedLogo != null) stage.getIcons().setAll(savedLogo);
             statusLabel.setText("Pharmacy identity saved. New screens and receipts will use these details.");
             NotificationDialog.success("Pharmacy name, motto and logo have been saved.", "Settings saved");
         } catch (Exception e) {
