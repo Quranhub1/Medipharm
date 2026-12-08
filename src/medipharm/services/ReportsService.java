@@ -25,10 +25,10 @@ public final class ReportsService {
         long dispenseCount,unknownStock;
         try(Connection c=Database.getConnection()) {
             purchases=money(c,"SELECT COALESCE(SUM(quantity*unit_cost_cents)/100.0,0) FROM purchases WHERE date(purchased_at) BETWEEN date(?) AND date(?)",from,to);
-            dispensing=money(c,"SELECT COALESCE(SUM(total),0) FROM dispensing WHERE date(dispensed_at) BETWEEN date(?) AND date(?)",from,to);
+            dispensing=money(c,"SELECT COALESCE(SUM(total_cents)/100.0,0) FROM dispensing WHERE date(dispensed_at) BETWEEN date(?) AND date(?)",from,to);
             dispenseCount=count(c,"SELECT COUNT(*) FROM dispensing WHERE date(dispensed_at) BETWEEN date(?) AND date(?)",from,to);
-            stock=money(c,"SELECT COALESCE(SUM(stock*cost_price_cents)/100.0,0) FROM medicines WHERE deleted_at IS NULL AND cost_price>0",null,null);
-            unknownStock=count(c,"SELECT COALESCE(SUM(stock),0) FROM medicines WHERE deleted_at IS NULL AND stock>0 AND cost_price<=0",null,null);
+            stock=money(c,"SELECT COALESCE(SUM(stock*cost_price_cents)/100.0,0) FROM medicines WHERE deleted_at IS NULL AND cost_price_cents>0",null,null);
+            unknownStock=count(c,"SELECT COALESCE(SUM(stock),0) FROM medicines WHERE deleted_at IS NULL AND stock>0 AND cost_price_cents<=0",null,null);
         }
         return new Summary(sales,revenue,saleCount,purchases,dispensing,dispenseCount,stock,unknownStock,
                 SalesService.profitSummary(from,to));
