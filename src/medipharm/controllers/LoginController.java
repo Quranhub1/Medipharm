@@ -13,6 +13,7 @@ import javafx.stage.Stage;
 import medipharm.database.UserDAO;
 import medipharm.models.User;
 import medipharm.util.AppLogger;
+import medipharm.util.NotificationDialog;
 
 public class LoginController {
     @FXML private TextField usernameField;
@@ -39,6 +40,7 @@ public class LoginController {
             User user = UserDAO.authenticate(usernameField.getText().trim(), passwordField.getText());
             if (user == null) {
                 statusLabel.setText("Invalid username or password.");
+                NotificationDialog.error("The username or password is incorrect.", "Sign-in failed");
                 return;
             }
 
@@ -53,6 +55,7 @@ public class LoginController {
         } catch (Exception exception) {
             AppLogger.error("Login / opening the dashboard", exception);
             statusLabel.setText("Login error: " + exception.getMessage());
+            NotificationDialog.error("Login error: " + exception.getMessage(), "Sign-in failed");
         }
     }
 
