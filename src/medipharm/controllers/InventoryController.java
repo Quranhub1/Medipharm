@@ -9,8 +9,6 @@ import javafx.scene.control.*;
 import medipharm.services.InventoryService;
 import medipharm.models.Medicine;
 import medipharm.models.User;
-import medipharm.services.AlertService;
-import java.time.LocalDate;
 
 public class InventoryController implements UserAwareController {
     private static final String[] DOSAGE_FORMS = {
@@ -115,49 +113,22 @@ public class InventoryController implements UserAwareController {
 
     @FXML private void handleAdd() {
         try {
-            String dosageForm=dosageFormCombo.getValue();
-            String batch=blank(batchField.getText());
-            LocalDate expiry=expiryPicker.getValue();
-            if(dosageForm==null||dosageForm.isBlank())throw new IllegalArgumentException("Select a dosage form.");
-            if(batch==null)throw new IllegalArgumentException("Enter the batch number.");
-            if(expiry==null)throw new IllegalArgumentException("Select the expiry date.");
-            if(expiry.isBefore(LocalDate.now()))throw new IllegalArgumentException("Expiry date cannot be in the past.");
-            double sellingPrice=parsePositiveMoney(priceField.getText(),"Selling price");
-            double buyingPrice=parsePositiveMoney(costPriceField.getText(),"Buying price");
-            int stock=parsePositiveQuantity(stockField.getText());
-            Medicine m=new Medicine(0,blank(nameField.getText()),blank(strengthField.getText()),
-                sellingPrice,stock,"",batch,expiry.toString(),null,blank(barcodeField.getText()),
-                categoryCombo.getValue(),buyingPrice,dosageForm);
-            int lowStockThreshold=AlertService.getSettings().lowStockUnits();
-            InventoryService.add(m,lowStockThreshold);
+            InventoryService.addFromForm(nameField.getText(),strengthField.getText(),priceField.getText(),
+                    stockField.getText(),batchField.getText(),expiryPicker.getValue(),barcodeField.getText(),
+                    categoryCombo.getValue(),costPriceField.getText(),dosageFormCombo.getValue());
             clear();
             loadMedicines();
             statusLabel.setText("Medicine / batch added successfully.");
             NotificationDialog.success("Medicine / batch added successfully.", "Medicine added");
-        } catch(Exception e) { AppLogger.error("InventoryController operation", e); statusLabel.setText("The inventory operation failed. Please check the details and try again."); NotificationDialog.error("The inventory operation failed. Please check the details and try again.", "Operation failed"); }
-    }
-
-    private double parsePositiveMoney(String value,String field) {
-        try {
-            double amount=Double.parseDouble(value==null?"":value.trim());
-            if(!Double.isFinite(amount)||amount<=0)throw new NumberFormatException();
-            return amount;
-        } catch(NumberFormatException e) {
-            throw new IllegalArgumentException(field+" must be a number greater than zero.");
+        } catch (IllegalArgumentException e) {
+            statusLabel.setText(e.getMessage());
+            NotificationDialog.warning(e.getMessage(),"Check medicine details");
+        } catch (Exception e) {
+            AppLogger.error("Save medicine / batch",e);
+            statusLabel.setText("The inventory operation failed. Please check the details and try again.");
+            NotificationDialog.error("The inventory operation failed. Please try again.","Operation failed");
         }
     }
-
-    private int parsePositiveQuantity(String value) {
-        try {
-            int quantity=Integer.parseInt(value==null?"":value.trim());
-            if(quantity<=0)throw new NumberFormatException();
-            return quantity;
-        } catch(NumberFormatException e) {
-            throw new IllegalArgumentException("Stock amount must be a whole number greater than zero.");
-        }
-    }
-
-    private String blank(String value) { return value==null||value.isBlank()?null:value.trim(); }
 
     private void clear() {
         nameField.clear();strengthField.clear();priceField.clear();stockField.clear();
