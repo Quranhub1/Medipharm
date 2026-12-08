@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<AnchorPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="medipharm.controllers.BackupController">
+    <VBox spacing="16" AnchorPane.topAnchor="0" AnchorPane.rightAnchor="0"
+          AnchorPane.bottomAnchor="0" AnchorPane.leftAnchor="0" style="-fx-padding:24;">
+        <Label text="DATABASE BACKUP &amp; RESTORE" style="-fx-font-size:22px;-fx-font-weight:bold;"/>
+        <Label text="Protect the MEDIPHARM patient, inventory, dispensing, purchasing and sales records."
+               wrapText="true"/>
+        <Separator/>
+        <VBox spacing="8">
+            <Label text="Create a backup" style="-fx-font-size:16px;-fx-font-weight:bold;"/>
+            <Label text="Creates a consistent standalone SQLite database copy. Choose a secure location such as an encrypted external drive or approved backup folder."
+                   wrapText="true"/>
+            <Button fx:id="backupButton" text="CREATE DATABASE BACKUP" onAction="#handleBackup"/>
+        </VBox>
+        <Separator/>
+        <VBox spacing="8">
+            <Label text="Restore a backup" style="-fx-font-size:16px;-fx-font-weight:bold;"/>
+            <Label text="The selected file is checked for SQLite integrity and MEDIPHARM tables before restore. A safety copy of the current database is created automatically."
+                   wrapText="true"/>
+            <Button fx:id="restoreButton" text="RESTORE FROM BACKUP" onAction="#handleRestore"/>
+        </VBox>
+        <Label text="Important: close and restart the application after a successful restore."
+               wrapText="true" style="-fx-text-fill:#9a3412;-fx-font-weight:bold;"/>
+        <Label fx:id="statusLabel" wrapText="true"/>
+    </VBox>
+</AnchorPane>
