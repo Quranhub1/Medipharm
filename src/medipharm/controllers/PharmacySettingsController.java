@@ -7,6 +7,13 @@ import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.stage.FileChooser;
 import medipharm.services.PharmacyBrandingService;
+import medipharm.config.Database;
+import javafx.application.Platform;
+import javafx.scene.control.Alert;
+import javafx.scene.control.ButtonType;
+import java.nio.file.Path;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import medipharm.util.AppLogger;
 import medipharm.util.NotificationDialog;
 import java.io.File;
@@ -61,6 +68,55 @@ public class PharmacySettingsController {
         } catch (Exception e) {
             AppLogger.error("Select pharmacy logo", e);
             NotificationDialog.error("Pharmacy settings could not be saved. Please try again.", "Operation failed");
+        }
+    }
+
+    @FXML private void handleBackupDatabase() {
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Save MEDIPHARM database backup");
+        chooser.setInitialFileName("Medipharm-backup-" +
+                LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")) + ".db");
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("SQLite database", "*.db"));
+        File destination = chooser.showSaveDialog(pharmacyNameField.getScene().getWindow());
+        if (destination == null) return;
+        try {
+            Path backup = Database.backupTo(destination.toPath());
+            statusLabel.setText("Database backup created: " + backup);
+            NotificationDialog.success("A consistent SQLite backup was saved successfully.", "Backup completed");
+        } catch (Exception error) {
+            AppLogger.error("Create SQLite database backup", error);
+            statusLabel.setText("Database backup failed. Please choose another location and try again.");
+            NotificationDialog.error("The database backup could not be created.", "Backup failed");
+        }
+    }
+
+    @FXML private void handleRestoreDatabase() {
+        Alert confirm = new Alert(Alert.AlertType.WARNING,
+                "Restoring replaces the current MEDIPHARM database. A safety backup of the current database will be created automatically. The application will close after restoration; reopen it to use the restored data.",
+                ButtonType.CANCEL, ButtonType.OK);
+        confirm.setTitle("Restore database");
+        confirm.setHeaderText("Replace the current pharmacy database?");
+        if (confirm.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) return;
+
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Choose MEDIPHARM database backup");
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("SQLite database", "*.db", "*.sqlite", "*.sqlite3"));
+        File source = chooser.showOpenDialog(pharmacyNameField.getScene().getWindow());
+        if (source == null) return;
+        try {
+            Path safetyBackup = Database.restoreFrom(source.toPath());
+            Alert success = new Alert(Alert.AlertType.INFORMATION,
+                    "The database was restored successfully. A safety copy of the database that was replaced is stored at:\n"
+                            + safetyBackup + "\n\nMEDIPHARM will now close. Reopen the application to continue.",
+                    ButtonType.OK);
+            success.setTitle("Database restored");
+            success.setHeaderText("Restore completed");
+            success.showAndWait();
+            Platform.exit();
+        } catch (Exception error) {
+            AppLogger.error("Restore SQLite database backup", error);
+            statusLabel.setText("Database restore failed. The current database was not intentionally changed.");
+            NotificationDialog.error("The selected backup could not be restored. Please verify the backup file.", "Restore failed");
         }
     }
 
