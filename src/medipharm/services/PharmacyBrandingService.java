@@ -16,7 +16,18 @@ public final class PharmacyBrandingService {
     public record Branding(String pharmacyName, String motto, String logoBase64) {
         public String logoDataUri() {
             if (logoBase64 == null || logoBase64.isBlank()) return "";
-            return "data:image/png;base64," + logoBase64;
+            try {
+                byte[] bytes = Base64.getDecoder().decode(logoBase64);
+                String mime = bytes.length >= 3 && (bytes[0] & 0xff) == 0xff && (bytes[1] & 0xff) == 0xd8
+                        ? "image/jpeg"
+                        : bytes.length >= 6 && new String(bytes, 0, 3, java.nio.charset.StandardCharsets.US_ASCII).equals("GIF")
+                        ? "image/gif"
+                        : bytes.length >= 2 && bytes[0] == 'B' && bytes[1] == 'M'
+                        ? "image/bmp" : "image/png";
+                return "data:" + mime + ";base64," + logoBase64;
+            } catch (IllegalArgumentException e) {
+                return "";
+            }
         }
     }
 
