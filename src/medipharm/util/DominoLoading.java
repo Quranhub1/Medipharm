@@ -65,7 +65,7 @@ public final class DominoLoading {
         javafx.animation.PauseTransition revealDelay =
                 new javafx.animation.PauseTransition(Duration.millis(180));
         revealDelay.setOnFinished(event -> {
-            if (task.isRunning()) {
+            if (task.isRunning() && !(anchor instanceof TableView<?>)) {
                 host[0] = findDashboardHost(anchor);
                 if (host[0] != null) {
                     ACTIVE_COUNTS.merge(host[0], 1, Integer::sum);
