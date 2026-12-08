@@ -14,7 +14,7 @@ import medipharm.util.AppLogger;
 
 public class DashboardController {
     @FXML private StackPane centerPane;
-    @FXML private Label welcomeLabel, pharmacyNameLabel, pharmacyMottoLabel, pharmacyFooterNameLabel;
+    @FXML private Label pharmacyNameLabel, pharmacyMottoLabel, pharmacyFooterNameLabel;
     @FXML private ImageView brandIcon;
     private User currentUser;
 
@@ -38,7 +38,7 @@ public class DashboardController {
         }
         loadScreen("Overview.fxml");
     }
-    public void setUser(User user){currentUser=user;if(welcomeLabel!=null)welcomeLabel.setText("Welcome, "+user.username+" ("+user.role+")");if(user.mustChangePassword)loadChangePasswordScreen();else loadScreen("Overview.fxml");}
+    public void setUser(User user){currentUser=user;NotificationDialog.success("Welcome, "+user.username+" ("+user.role+").","Login successful");if(user.mustChangePassword)loadChangePasswordScreen();else loadScreen("Overview.fxml");}
     @FXML private void handleOverview(){loadScreen("Overview.fxml");}
     @FXML private void handlePOS(){loadScreen("POS.fxml");}
     @FXML private void handleInventory(){loadScreen("Inventory.fxml");}
