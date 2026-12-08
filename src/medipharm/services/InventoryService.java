@@ -43,6 +43,10 @@ public final class InventoryService {
                         medicine.getStrength(), medicine.getDosageForm(), medicine.getStock(), medicine.getExpiry()));
             } else {
                 stock.availableStock = Math.addExact(stock.availableStock, medicine.getStock());
+                if (LocalDate.parse(medicine.getExpiry()).isBefore(LocalDate.parse(stock.nextExpiry))) {
+                    stock.id = medicine.getId();
+                    stock.nextExpiry = medicine.getExpiry();
+                }
             }
         }
         return grouped.values().stream()
@@ -55,12 +59,12 @@ public final class InventoryService {
     }
 
     private static final class ProductStock {
-        private final int id;
+        private int id;
         private final String name;
         private final String strength;
         private final String dosageForm;
         private int availableStock;
-        private final String nextExpiry;
+        private String nextExpiry;
 
         private ProductStock(int id, String name, String strength, String dosageForm,
                              int availableStock, String nextExpiry) {
