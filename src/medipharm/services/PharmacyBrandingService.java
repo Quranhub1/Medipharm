@@ -3,6 +3,12 @@ package medipharm.services;
 import javafx.scene.image.Image;
 import medipharm.config.Database;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.awt.image.BufferedImage;
+import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
+import javax.imageio.stream.ImageInputStream;
+import java.util.Iterator;
 import java.sql.*;
 import java.util.Base64;
 import java.util.Objects;
@@ -83,6 +89,56 @@ public final class PharmacyBrandingService {
             }
         }
         return new Branding(clean(name, DEFAULT_NAME), clean(motto, DEFAULT_MOTTO), Objects.toString(logo, ""));
+    }
+
+    /**
+     * Decode an uploaded logo using installed ImageIO providers and normalize it to PNG.
+     * TIFF and WebP readers are supplied by the Maven dependencies; PNG/JPEG/GIF/BMP
+     * are supported by the JDK. The first frame/page is used for animated/multi-page files.
+     */
+    public static byte[] normalizeLogoImage(byte[] source) throws java.io.IOException {
+        if (source == null || source.length == 0) {
+            throw new IllegalArgumentException("Choose a non-empty image file.");
+        }
+        if (source.length > 5 * 1024 * 1024) {
+            throw new IllegalArgumentException("Logo image must not exceed 5 MB.");
+        }
+        try (ImageInputStream input = ImageIO.createImageInputStream(new ByteArrayInputStream(source))) {
+            if (input == null) throw new IllegalArgumentException("The selected file is not a readable image.");
+            Iterator<ImageReader> readers = ImageIO.getImageReaders(input);
+            if (!readers.hasNext()) {
+                throw new IllegalArgumentException("Unsupported image format. Use PNG, JPG/JPEG, GIF, BMP, TIFF or WebP.");
+            }
+            ImageReader reader = readers.next();
+            try {
+                reader.setInput(input, true, true);
+                int width = reader.getWidth(0);
+                int height = reader.getHeight(0);
+                if (width < 1 || height < 1 || width > 4096 || height > 4096
+                        || (long) width * height > 20_000_000L) {
+                    throw new IllegalArgumentException("Logo dimensions are too large. Maximum is 4096 × 4096 pixels and 20 megapixels.");
+                }
+                BufferedImage decoded = reader.read(0);
+                if (decoded == null) throw new IllegalArgumentException("The selected file could not be decoded as an image.");
+                BufferedImage normalized = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+                java.awt.Graphics2D graphics = normalized.createGraphics();
+                try {
+                    graphics.drawImage(decoded, 0, 0, null);
+                } finally {
+                    graphics.dispose();
+                    decoded.flush();
+                }
+                try (ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+                    if (!ImageIO.write(normalized, "png", output)) {
+                        throw new java.io.IOException("PNG encoder is unavailable.");
+                    }
+                    normalized.flush();
+                    return output.toByteArray();
+                }
+            } finally {
+                reader.dispose();
+            }
+        }
     }
 
     public static void saveBranding(String name, String motto, byte[] logoBytes) throws SQLException {

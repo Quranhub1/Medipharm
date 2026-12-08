@@ -39,16 +39,23 @@ public class PharmacySettingsController {
     @FXML private void handleChooseLogo() {
         FileChooser chooser = new FileChooser();
         chooser.setTitle("Choose pharmacy logo");
-        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Image files", "*.png", "*.jpg", "*.jpeg", "*.gif", "*.bmp"));
+        chooser.getExtensionFilters().addAll(
+                new FileChooser.ExtensionFilter("Supported logo images", "*.png", "*.jpg", "*.jpeg", "*.gif", "*.bmp", "*.tif", "*.tiff", "*.webp"),
+                new FileChooser.ExtensionFilter("PNG images", "*.png"),
+                new FileChooser.ExtensionFilter("JPEG images", "*.jpg", "*.jpeg"),
+                new FileChooser.ExtensionFilter("GIF images", "*.gif"),
+                new FileChooser.ExtensionFilter("BMP images", "*.bmp"),
+                new FileChooser.ExtensionFilter("TIFF images", "*.tif", "*.tiff"),
+                new FileChooser.ExtensionFilter("WebP images", "*.webp"),
+                new FileChooser.ExtensionFilter("All files", "*.*"));
         File file = chooser.showOpenDialog(pharmacyNameField.getScene().getWindow());
         if (file == null) return;
         try {
-            byte[] bytes = Files.readAllBytes(file.toPath());
-            if (bytes.length == 0 || bytes.length > 5 * 1024 * 1024)
-                throw new IllegalArgumentException("Logo must be a valid image smaller than 5 MB.");
-            Image preview = new Image(new java.io.ByteArrayInputStream(bytes));
-            if (preview.isError()) throw new IllegalArgumentException("The selected file is not a supported image.");
-            selectedLogoBytes = bytes;
+            byte[] sourceBytes = Files.readAllBytes(file.toPath());
+            byte[] normalizedPng = PharmacyBrandingService.normalizeLogoImage(sourceBytes);
+            Image preview = new Image(new java.io.ByteArrayInputStream(normalizedPng));
+            if (preview.isError()) throw new IllegalArgumentException("The selected image could not be prepared for display.");
+            selectedLogoBytes = normalizedPng;
             logoPreview.setImage(preview);
             logoPathLabel.setText(file.getName() + " (ready to save)");
         } catch (Exception e) {

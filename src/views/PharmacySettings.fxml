@@ -20,7 +20,7 @@
     <ImageView fx:id="logoPreview" fitWidth="220" fitHeight="150" preserveRatio="true" smooth="true"/>
     <Button text="CHOOSE LOGO IMAGE" onAction="#handleChooseLogo" maxWidth="220"/>
     <Label fx:id="logoPathLabel" text="No custom logo selected" wrapText="true"/>
-    <Label text="PNG, JPG, GIF or BMP. Maximum file size: 5 MB. The image itself is stored in the database." wrapText="true"/>
+    <Label text="PNG, JPG/JPEG, GIF, BMP, TIFF and WebP. Maximum upload size: 5 MB; maximum dimensions: 4096 × 4096 pixels (20 megapixels). All selected images are converted to PNG and stored in the database." wrapText="true"/>
    </VBox>
    <Button text="SAVE PHARMACY IDENTITY" onAction="#handleSave" maxWidth="260" style="-fx-background-color:#145da0;-fx-text-fill:white;-fx-font-weight:bold;"/>
    <Label fx:id="statusLabel" wrapText="true"/>
