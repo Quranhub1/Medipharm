@@ -135,6 +135,28 @@ public final class UserDAO {
         }
     }
 
+
+    /** Returns the remaining lockout time for the supplied username, or zero when it is not locked. */
+    public static long getLockoutRemainingSeconds(String username) throws SQLException {
+        String key = username == null ? "" : username.trim().toLowerCase(Locale.ROOT);
+        try (Connection c = Database.getConnection();
+             PreparedStatement p = c.prepareStatement(
+                     "SELECT locked_until FROM login_attempts WHERE username_key=?")) {
+            p.setString(1, key);
+            try (ResultSet r = p.executeQuery()) {
+                if (!r.next()) return 0L;
+                String lockedUntil = r.getString(1);
+                if (lockedUntil == null || lockedUntil.isBlank()) return 0L;
+                try {
+                    long remaining = java.time.Duration.between(Instant.now(), Instant.parse(lockedUntil)).getSeconds();
+                    return remaining < 0 ? 0L : remaining + 1L;
+                } catch (RuntimeException invalidTimestamp) {
+                    return 0L;
+                }
+            }
+        }
+    }
+
     public static List<User> listUsers() throws SQLException {
         List<User> out = new ArrayList<>();
         try (Connection c = Database.getConnection();
