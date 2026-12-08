@@ -88,10 +88,17 @@ The application follows a layered structure:
 - Provide an administrator-only audit log viewer and database backup/restore tools. Restore validates SQLite integrity and retains an automatic pre-restore safety backup.
 - Accept PNG, JPG/JPEG, GIF, BMP, TIFF, and WebP logo uploads; selected images are normalized to PNG for storage.
 
+## Loading and progress feedback
+
+- Database-backed screen loads and table searches use a delayed, reusable loading overlay so quick operations do not flash a spinner.
+- Empty tables show animated YouTube-style skeleton rows while their data is loading. Existing table contents remain visible during refreshes rather than being replaced with fake records.
+- The login action runs authentication on a background task. While sign-in is in progress, the Login button changes to a six-bar animated loader, the credential fields are disabled, and the password buffer is cleared after authentication.
+- The dashboard domino loader and login loader are native JavaFX components; no embedded browser or external CSS runtime is required.
+
 ## Screen guide
 
 ### 1. Login
-Authenticates the user and displays the configured pharmacy logo, name, and motto. It includes the live clock and branded background watermark treatment. Users who must replace a temporary password are directed to the password-change flow.
+Authenticates the user and displays the configured pharmacy logo, name, and motto. It includes the live clock and branded background watermark treatment. The Login button changes into a six-bar animated progress indicator while authentication runs asynchronously. Users who must replace a temporary password are directed to the password-change flow.
 
 ### 2. Dashboard shell
 Provides the main application workspace, pharmacy branding, navigation, and account context. The navigation opens the operational screens; access to restricted modules is checked against the signed-in user's role. The header displays the pharmacy identity and welcome information without a stock-total strip. The footer displays the installed application version.
