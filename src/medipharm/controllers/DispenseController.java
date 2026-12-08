@@ -39,7 +39,7 @@ public class DispenseController implements UserAwareController {
                     .filter(m->m.getStock()>0&&isDispensableExpiry(m.getExpiry()))
                     .collect(Collectors.toList())
             ));
-        }catch(Exception e){ AppLogger.error("DispenseController operation", e);statusLabel.setText("Medicine lookup failed: "+e.getMessage());}
+        }catch(Exception e){ AppLogger.error("DispenseController operation", e);statusLabel.setText("The dispensing operation failed. Please check the details and try again.");}
     }
 
     private boolean isDispensableExpiry(String value){
@@ -50,7 +50,7 @@ public class DispenseController implements UserAwareController {
 
     private void loadPatients(){
         try{patientBox.setItems(FXCollections.observableArrayList(PatientDAO.search("")));}
-        catch(Exception e){ AppLogger.error("DispenseController operation", e);statusLabel.setText("Patient lookup failed: "+e.getMessage());}
+        catch(Exception e){ AppLogger.error("DispenseController operation", e);statusLabel.setText("The dispensing operation failed. Please check the details and try again.");}
     }
 
     @FXML private void handleDispense(){
@@ -68,7 +68,7 @@ public class DispenseController implements UserAwareController {
             loadMedicines();
         }catch(NumberFormatException e){AppLogger.error("Validate dispensing quantity",e);statusLabel.setText("Dispensing failed: enter a whole-number quantity.");
             NotificationDialog.warning("Enter a whole-number quantity.", "Check dispensing quantity");}
-        catch(Exception e){ AppLogger.error("DispenseController operation", e);statusLabel.setText("Dispensing failed: "+e.getMessage());
-            NotificationDialog.error("Dispensing failed: "+e.getMessage(), "Dispensing failed");}
+        catch(Exception e){ AppLogger.error("DispenseController operation", e);statusLabel.setText("The dispensing operation failed. Please check the details and try again.");
+            NotificationDialog.error("The dispensing operation failed. Please check the details and try again.", "Operation failed");}
     }
 }
