@@ -4,7 +4,7 @@ import javafx.application.Platform;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
-import medipharm.database.PatientDAO;
+import medipharm.services.PatientService;
 import medipharm.models.Patient;
 import medipharm.util.AppLogger;
 import medipharm.util.NotificationDialog;
@@ -34,8 +34,8 @@ public class PatientsController {
 
     private void load() {
         try {
-            patientsTable.setItems(FXCollections.observableArrayList(PatientDAO.search(searchField.getText())));
-            statusLabel.setText(patientsTable.getItems().size() + " patient(s)");
+            patientsTable.setItems(FXCollections.observableArrayList(PatientService.search(searchField.getText())));
+            statusLabel.setText(PatientService.patientCount() + " registered patient(s) · no record limit");
         } catch (Exception e) {
             AppLogger.error("Load patient registry", e);
             statusLabel.setText("The patient operation failed. Please check the details and try again.");
@@ -63,7 +63,7 @@ public class PatientsController {
             Patient patient = new Patient(0, blank(numberField.getText()), fullName,
                     blank(phoneField.getText()), age, sexBox.getValue(),
                     blank(allergiesArea.getText()), blank(notesArea.getText()));
-            PatientDAO.add(patient);
+            PatientService.register(patient);
 
             // The insert has completed. Refresh failures must never be reported as a
             // failed save because that can lead users to submit the same patient again.
@@ -95,7 +95,7 @@ public class PatientsController {
         if (historyArea == null) return;
         if (patient == null) { historyArea.clear(); return; }
         try {
-            historyArea.setText(String.join("\n", PatientDAO.dispensingHistory(patient.getId())));
+            historyArea.setText(String.join("\n", PatientService.dispensingHistory(patient.getId())));
         } catch (Exception e) {
             AppLogger.error("Load patient dispensing history", e);
             historyArea.setText("Patient history is temporarily unavailable.");
