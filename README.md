@@ -111,15 +111,15 @@ Back up the database before deploying an application update. Existing historical
 
 Build the application:
 
-\`\`\`bash
+```bash
 mvn clean package
-\`\`\`
+```
 
 Run the JavaFX application:
 
-\`\`\`bash
+```bash
 mvn javafx:run
-\`\`\`
+```
 
 ## Current limitations
 
