@@ -2,6 +2,7 @@ package medipharm.config;
 
 import medipharm.security.PasswordHasher;
 import java.io.IOException;
+import java.io.FileNotFoundException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.nio.file.attribute.PosixFilePermission;
