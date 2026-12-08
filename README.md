@@ -22,6 +22,17 @@ The dashboard footer displays the version embedded in the built application. The
 - SQLite
 - PBKDF2 password hashing
 
+## Application architecture
+
+The application follows a layered structure:
+
+- **Presentation:** JavaFX FXML views and controllers handle UI events and display state. Controllers call application services only; they do not issue SQL or call DAOs directly.
+- **Application services:** `medipharm.services` owns use cases, validation, business rules and transaction boundaries.
+- **Data access:** `medipharm.database` contains SQLite DAOs and parameterized SQL.
+- **Persistence:** `medipharm.config.Database` owns connection configuration, additive migrations, indexes, triggers, backup/restore and WAL lifecycle.
+
+`TransactionManager` provides a shared unit-of-work boundary for operations that must commit or roll back together. SQLite money values are stored canonically as integer cents; existing decimal columns are retained during the compatibility migration.
+
 ## System features
 
 ### Inventory and medicine records
@@ -123,7 +134,7 @@ Administrators can review the latest account, inventory, dispensing, purchasing 
 
 ## Data storage and safety
 
-The runtime SQLite database is stored at ~/.medipharm/Medipharm.db. Startup applies additive schema migrations using CREATE TABLE IF NOT EXISTS and ALTER TABLE ADD COLUMN; existing medicines, patients, dispensing records, suppliers, purchases, and users are retained. Financial amounts are migrated to integer-cent columns with legacy decimal columns retained for compatibility. Sales checkout, dispensing, patient registration and purchase receiving use explicit transactions. WAL is configured once at startup and checkpointed at shutdown. The schema migration source of truth is `src/medipharm/config/Database.java`; a duplicate standalone schema snapshot is intentionally not maintained. The database directory can be relocated with the `medipharm.dataDir` Java system property or `MEDIPHARM_DATA_DIR` environment variable.
+The runtime SQLite database is stored at ~/.medipharm/Medipharm.db. Startup applies additive schema migrations using CREATE TABLE IF NOT EXISTS and ALTER TABLE ADD COLUMN; existing medicines, patients, dispensing records, suppliers, purchases, and users are retained. Financial amounts are migrated to integer-cent columns with legacy decimal columns retained for compatibility. Sales checkout, dispensing, patient registration and purchase receiving use explicit transactions. WAL is configured once at startup and checkpointed at shutdown. The schema migration source of truth is `src/medipharm/config/Database.java`; a duplicate standalone schema snapshot is intentionally not maintained. The database directory can be relocated with the `medipharm.dataDir` Java system property or `MEDIPHARM_DATA_DIR` environment variable. Rotating local diagnostic logs are stored under `~/.medipharm/logs/` (or the configured data directory's `logs` subfolder).
 
 Back up the database before deploying an application update. Existing historical transactions without stored unit-cost snapshots remain unknown-cost in profit reporting. Cash, card, and bank-transfer tenders are recorded locally; no external payment gateway is connected. Refund processing and mobile-money payment integration are not currently included.
 
