@@ -13,8 +13,8 @@
                 <ColumnConstraints minWidth="110"/>
                 <ColumnConstraints hgrow="ALWAYS"/>
             </columnConstraints>
-            <Label text="Medicine batch" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
-            <ComboBox fx:id="medicineBox" promptText="Select an in-stock, unexpired medicine batch"
+            <Label text="Medicine" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+            <ComboBox fx:id="medicineBox" promptText="Select medicine (eligible batches allocated automatically)"
                       maxWidth="Infinity" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
             <Label text="Patient (optional)" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
             <VBox spacing="6" GridPane.rowIndex="1" GridPane.columnIndex="1">
