@@ -8,6 +8,11 @@ import javafx.concurrent.Worker;
 import javafx.scene.Node;
 import javafx.scene.web.WebView;
 import javafx.stage.Screen;
+import javafx.stage.FileChooser;
+import javafx.application.Platform;
+import java.io.File;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import javafx.print.PrinterJob;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.SimpleObjectProperty;
@@ -17,10 +22,11 @@ import medipharm.services.SalesService;
 import medipharm.services.PharmacyBrandingService;
 import medipharm.util.AppLogger;
 import medipharm.util.NotificationDialog;
+import medipharm.util.BarcodeImageDecoder;
 import java.util.*;
 
 public class POSController implements UserAwareController {
-    @FXML private TextField searchField,quantityField,discountField,paidField;
+    @FXML private TextField searchField,barcodeField,quantityField,discountField,paidField;
     @FXML private TableView<Medicine> medicineTable;
     @FXML private TableColumn<Medicine,String> medicineNameColumn,medicineStrengthColumn,medicineBatchColumn;
     @FXML private TableColumn<Medicine,Integer> medicineStockColumn;
@@ -43,16 +49,82 @@ public class POSController implements UserAwareController {
         paymentMethodBox.getSelectionModel().select("CASH");
         quantityField.setText("1");discountField.setText("0");paidField.setText("0");
         discountField.textProperty().addListener((o,a,b)->updateTotals());paidField.textProperty().addListener((o,a,b)->updateTotals());
+        barcodeField.setOnAction(event -> handleBarcodeScan());
         loadMedicines();updateTotals();
+        Platform.runLater(() -> barcodeField.requestFocus());
     }
     @FXML private void handleSearch(){loadMedicines();}
+    /** USB and infrared barcode scanners commonly emulate a keyboard and append Enter. */
+    @FXML private void handleBarcodeScan() {
+        String code = barcodeField.getText() == null ? "" : barcodeField.getText().trim();
+        if (code.isEmpty()) return;
+        try {
+            List<Medicine> matches = InventoryService.findByBarcode(code);
+            List<Medicine> eligible = matches.stream().filter(this::isEligibleBatch).toList();
+            if (eligible.isEmpty()) {
+                statusLabel.setText("No unexpired stock batch is registered for barcode " + code + ".");
+                NotificationDialog.warning("No unexpired stock batch is registered for barcode " + code
+                        + ". Check the barcode in Inventory.", "Barcode not found");
+                return;
+            }
+            long distinctProducts = eligible.stream().map(m -> Objects.toString(m.getName(),"").trim().toLowerCase(Locale.ROOT)
+                    + "|" + Objects.toString(m.getStrength(),"").trim().toLowerCase(Locale.ROOT)
+                    + "|" + Objects.toString(m.getDosageForm(),"").trim().toLowerCase(Locale.ROOT)).distinct().count();
+            if (distinctProducts > 1) {
+                medicineTable.setItems(FXCollections.observableArrayList(eligible));
+                statusLabel.setText("This barcode is assigned to multiple products. Select the correct medicine.");
+                return;
+            }
+            medicineTable.setItems(FXCollections.observableArrayList(eligible));
+            medicineTable.getSelectionModel().select(eligible.get(0));
+            medicineTable.scrollTo(eligible.get(0));
+            quantityField.setText("1");
+            handleAdd();
+            barcodeField.clear();
+            barcodeField.requestFocus();
+        } catch (Exception error) {
+            AppLogger.error("Resolve POS barcode scan", error);
+            statusLabel.setText("Barcode lookup failed. Verify the barcode and try again.");
+        }
+    }
+
+    @FXML private void handleDecodeBarcodeImage() {
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Open medicine barcode image");
+        chooser.getExtensionFilters().addAll(
+                new FileChooser.ExtensionFilter("Barcode images", "*.png", "*.jpg", "*.jpeg", "*.bmp", "*.gif"),
+                new FileChooser.ExtensionFilter("All files", "*.*"));
+        File selected = chooser.showOpenDialog(barcodeField.getScene().getWindow());
+        if (selected == null) return;
+        try {
+            String decoded = BarcodeImageDecoder.decode(selected.toPath());
+            barcodeField.setText(decoded);
+            handleBarcodeScan();
+        } catch (com.google.zxing.NotFoundException error) {
+            NotificationDialog.warning("No supported barcode was detected in that image.", "Barcode not detected");
+        } catch (Exception error) {
+            AppLogger.error("Decode POS barcode image", error);
+            NotificationDialog.error("Could not decode the selected barcode image.", "Barcode decoding failed");
+        }
+    }
+
+    private boolean isEligibleBatch(Medicine medicine) {
+        if (medicine == null || medicine.getStock() <= 0
+                || medicine.getExpiry() == null || medicine.getExpiry().isBlank()) return false;
+        try {
+            return !LocalDate.parse(medicine.getExpiry().trim()).isBefore(LocalDate.now());
+        } catch (DateTimeParseException invalid) {
+            return false;
+        }
+    }
+
     private void loadMedicines(){try{medicineTable.setItems(FXCollections.observableArrayList(InventoryService.search(searchField.getText())));statusLabel.setText(medicineTable.getItems().size()+" medicine(s) found.");}catch(Exception e){AppLogger.error("POS medicine search",e);statusLabel.setText("The POS operation failed. Please check the details and try again.");}}
     @FXML private void handleAdd(){
         try{
             Medicine medicine=medicineTable.getSelectionModel().getSelectedItem();
             SaleLine old=cart.stream().filter(line->medicine!=null&&line.getMedicineId()==medicine.getId()).findFirst().orElse(null);
             int existing=old==null?0:old.getQuantity();
-            SaleLine updated=SalesService.addCartLine(medicine,quantityField.getText(),existing);
+            SaleLine updated=SalesService.addFefoCartLine(medicine,quantityField.getText(),existing);
             if(old!=null)cart.remove(old);
             cart.add(updated);
             updateTotals();
@@ -87,9 +159,11 @@ public class POSController implements UserAwareController {
             return;
         }
 
-        List<SaleLine> soldItems = new ArrayList<>(cart);
+        List<SaleLine> cartSnapshot = new ArrayList<>(cart);
+        final List<SaleLine> soldItems;
         final SalesService.CheckoutResult result;
         try {
+            soldItems = SalesService.allocateCartFEFO(cartSnapshot);
             result = SalesService.checkout(user, soldItems, discount, paid, paymentMethodBox.getValue());
         } catch (Exception e) {
             AppLogger.error("Commit POS checkout transaction", e);
@@ -323,7 +397,7 @@ public class POSController implements UserAwareController {
     }
     private void updateTotals(){
         try{
-            SalesService.CartTotals totals=SalesService.previewTotals(cart,discountField.getText(),paidField.getText());
+            SalesService.CartTotals totals=SalesService.previewFefoTotals(cart,discountField.getText(),paidField.getText());
             subtotalLabel.setText(String.format(Locale.ROOT,"%.2f",totals.subtotal()));
             totalLabel.setText(String.format(Locale.ROOT,"%.2f",totals.total()));
             changeLabel.setText(String.format(Locale.ROOT,"%.2f",totals.change()));
