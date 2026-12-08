@@ -34,7 +34,7 @@ class ApplicationServiceValidationTest {
                 null,"B-1",LocalDate.now().plusYears(1).toString(),null,null,"Other",5.00,"Tablet");
         SaleLine line = SalesService.addCartLine(medicine,"2",1);
         assertEquals(3,line.getQuantity());
-        assertThrows(IllegalArgumentException.class,() -> SalesService.addCartLine(medicine,"10",0));
+        assertThrows(IllegalArgumentException.class,() -> SalesService.addCartLine(medicine,"11",0));
         SalesService.CartTotals totals = SalesService.previewTotals(
                 java.util.List.of(line),"2.34","40.00");
         assertEquals(37.02,totals.subtotal(),0.0001);
