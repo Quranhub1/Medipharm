@@ -11,6 +11,161 @@ import java.util.List;
 public final class DispensingService {
     private DispensingService() {}
 
+
+    /** Result of one atomic FEFO dispense, which may span several stock batches. */
+    public record FefoDispenseResult(List<Long> transactionIds, List<String> allocations, long totalCents) {
+        public FefoDispenseResult {
+            transactionIds = List.copyOf(transactionIds);
+            allocations = List.copyOf(allocations);
+        }
+        public long primaryTransactionId() { return transactionIds.isEmpty() ? 0L : transactionIds.get(0); }
+    }
+
+    private record EligibleBatch(int id, String batch, int stock, long priceCents, Long costCents) {}
+
+    public static FefoDispenseResult dispenseFEFOFromForm(int selectedProductId, Long patientId,
+                                                           String quantityText, String user,
+                                                           String diagnosis, String prescriptionRef)
+            throws SQLException {
+        int quantity;
+        try {
+            quantity = Integer.parseInt(quantityText == null ? "" : quantityText.trim());
+        } catch (NumberFormatException error) {
+            throw new IllegalArgumentException("Quantity must be a whole number greater than zero.");
+        }
+        if (quantity <= 0) throw new IllegalArgumentException("Quantity must be greater than zero.");
+        return dispenseFEFO(selectedProductId, patientId, quantity, user, diagnosis, prescriptionRef);
+    }
+
+    /**
+     * Dispenses from the earliest-expiring eligible batches first. If more than
+     * one batch is needed, one dispensing row is written per batch, but all stock
+     * deductions, dispensing rows and audit entries commit or roll back together.
+     */
+    public static FefoDispenseResult dispenseFEFO(int selectedProductId, Long patientId, int quantity,
+                                                   String user, String diagnosis, String prescriptionRef)
+            throws SQLException {
+        if (quantity <= 0) throw new IllegalArgumentException("Quantity must be greater than zero.");
+        if (user == null || user.isBlank()) throw new IllegalArgumentException("An authenticated user is required.");
+
+        return TransactionManager.execute(c -> {
+            String name;
+            String strength;
+            String dosageForm;
+            try (PreparedStatement p = c.prepareStatement(
+                    "SELECT name,strength,dosage_form FROM medicines WHERE id=? AND deleted_at IS NULL")) {
+                p.setInt(1, selectedProductId);
+                try (ResultSet r = p.executeQuery()) {
+                    if (!r.next()) throw new SQLException("The selected medicine is no longer available. Refresh and retry.");
+                    name = r.getString("name");
+                    strength = r.getString("strength");
+                    dosageForm = r.getString("dosage_form");
+                }
+            }
+
+            List<EligibleBatch> batches = new ArrayList<>();
+            long available = 0L;
+            String sql = "SELECT id,batch,stock,price_cents,cost_price_cents FROM medicines "
+                    + "WHERE deleted_at IS NULL AND name=? COLLATE NOCASE "
+                    + "AND COALESCE(strength,'')=? COLLATE NOCASE "
+                    + "AND COALESCE(dosage_form,'')=? COLLATE NOCASE "
+                    + "AND stock>0 AND expiry IS NOT NULL AND date(expiry)>=date('now') "
+                    + "ORDER BY date(expiry) ASC,batch COLLATE NOCASE,id";
+            try (PreparedStatement p = c.prepareStatement(sql)) {
+                p.setString(1, name);
+                p.setString(2, strength == null ? "" : strength.trim());
+                p.setString(3, dosageForm == null ? "" : dosageForm.trim());
+                try (ResultSet r = p.executeQuery()) {
+                    while (r.next()) {
+                        long cost = r.getLong("cost_price_cents");
+                        Long costCents = r.wasNull() || cost <= 0 ? null : cost;
+                        EligibleBatch batch = new EligibleBatch(r.getInt("id"), r.getString("batch"),
+                                r.getInt("stock"), r.getLong("price_cents"), costCents);
+                        batches.add(batch);
+                        available = Math.addExact(available, batch.stock());
+                    }
+                }
+            }
+
+            if (available < quantity) {
+                throw new SQLException("Insufficient unexpired stock. Available: " + available
+                        + " unit(s); requested: " + quantity + ". Expired and undated batches are excluded.");
+            }
+
+            List<Long> transactionIds = new ArrayList<>();
+            List<String> allocations = new ArrayList<>();
+            long totalCents = 0L;
+            int remaining = quantity;
+            for (EligibleBatch batch : batches) {
+                if (remaining == 0) break;
+                int allocated = Math.min(remaining, batch.stock());
+
+                try (PreparedStatement p = c.prepareStatement(
+                        "UPDATE medicines SET stock=stock-? WHERE id=? AND stock>=? "
+                                + "AND deleted_at IS NULL AND date(expiry)>=date('now')")) {
+                    p.setInt(1, allocated);
+                    p.setInt(2, batch.id());
+                    p.setInt(3, allocated);
+                    if (p.executeUpdate() != 1)
+                        throw new SQLException("Stock changed during FEFO dispensing. Refresh and retry.");
+                }
+
+                long transactionTotal = Math.multiplyExact(batch.priceCents(), (long) allocated);
+                long transactionId = insertDispensingRecord(c, batch.id(), patientId, allocated, user,
+                        diagnosis, prescriptionRef, batch.priceCents(), batch.costCents());
+                transactionIds.add(transactionId);
+                totalCents = Math.addExact(totalCents, transactionTotal);
+                allocations.add("Batch " + (batch.batch() == null || batch.batch().isBlank()
+                        ? "—" : batch.batch()) + ": " + allocated + " unit(s)");
+
+                try (PreparedStatement p = c.prepareStatement(
+                        "INSERT INTO audit_log(username,action,details) VALUES(?,?,?)")) {
+                    p.setString(1, user);
+                    p.setString(2, "DISPENSE_FEFO");
+                    p.setString(3, "dispensing_id=" + transactionId + "; medicine_id=" + batch.id()
+                            + "; batch=" + Objects.toString(batch.batch(), "")
+                            + "; quantity=" + allocated + "; allocation=" + (allocations.size()));
+                    p.executeUpdate();
+                }
+                remaining -= allocated;
+            }
+
+            return new FefoDispenseResult(transactionIds, allocations, totalCents);
+        });
+    }
+
+    private static long insertDispensingRecord(Connection c, int medicineId, Long patientId, int quantity,
+                                                String user, String diagnosis, String prescriptionRef,
+                                                long priceCents, Long unitCostCents) throws SQLException {
+        long totalCents = Math.multiplyExact(priceCents, (long) quantity);
+        try (PreparedStatement p = c.prepareStatement(
+                "INSERT INTO dispensing(medicine_id,patient_id,quantity,unit_price,total,dispensed_by,diagnosis,prescription_ref,unit_cost,unit_price_cents,total_cents,unit_cost_cents) "
+                        + "VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", Statement.RETURN_GENERATED_KEYS)) {
+            p.setInt(1, medicineId);
+            if (patientId == null) p.setNull(2, Types.INTEGER); else p.setLong(2, patientId);
+            p.setInt(3, quantity);
+            p.setDouble(4, Money.fromMinorUnits(priceCents));
+            p.setDouble(5, Money.fromMinorUnits(totalCents));
+            p.setString(6, user);
+            p.setString(7, diagnosis);
+            p.setString(8, prescriptionRef);
+            if (unitCostCents == null) {
+                p.setNull(9, Types.REAL);
+                p.setNull(12, Types.INTEGER);
+            } else {
+                p.setDouble(9, Money.fromMinorUnits(unitCostCents));
+                p.setLong(12, unitCostCents);
+            }
+            p.setLong(10, priceCents);
+            p.setLong(11, totalCents);
+            p.executeUpdate();
+            try (ResultSet keys = p.getGeneratedKeys()) {
+                if (!keys.next()) throw new SQLException("Dispensing record was not created.");
+                return keys.getLong(1);
+            }
+        }
+    }
+
     public static long dispenseFromForm(int medicineId,Long patientId,String quantityText,String user,
                                          String diagnosis,String prescriptionRef)throws SQLException {
         int quantity;
