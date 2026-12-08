@@ -20,7 +20,10 @@ public class DispenseController implements UserAwareController {
 
     @FXML private ComboBox<DispensableMedicine> medicineBox;
     @FXML private ComboBox<Patient> patientBox;
-    @FXML private TextField quantityField, patientSearchField;
+    @FXML private TextField quantityField, patientSearchField, newPatientNameField, newPatientPhoneField, newPatientAgeField;
+    @FXML private ComboBox<String> newPatientSexBox;
+    @FXML private CheckBox registerNewPatientCheckBox;
+    @FXML private HBox newPatientFields;
     @FXML private Label statusLabel, historyStatusLabel;
     @FXML private TableView<DispensingHistoryEntry> dispensingTable;
     @FXML private TableColumn<DispensingHistoryEntry,String> transactionColumn, dateColumn,
@@ -33,6 +36,9 @@ public class DispenseController implements UserAwareController {
     @FXML public void initialize() {
         medicineBox.setVisibleRowCount(12);
         patientBox.setVisibleRowCount(12);
+        newPatientSexBox.setItems(FXCollections.observableArrayList("Female", "Male", "Other", "Prefer not to say"));
+        newPatientFields.setVisible(false);
+        newPatientFields.setManaged(false);
         configureHistoryTable();
         loadMedicines();
         loadPatients("");
@@ -82,6 +88,14 @@ public class DispenseController implements UserAwareController {
         }
     }
 
+    @FXML private void handleToggleNewPatient() {
+        boolean enabled = registerNewPatientCheckBox.isSelected();
+        newPatientFields.setVisible(enabled);
+        newPatientFields.setManaged(enabled);
+        patientBox.setDisable(enabled);
+        patientSearchField.setDisable(enabled);
+    }
+
     @FXML private void handlePatientSearch() {
         loadPatients(patientSearchField.getText());
     }
@@ -108,9 +122,26 @@ public class DispenseController implements UserAwareController {
             DispensableMedicine medicine = medicineBox.getValue();
             if (medicine == null) throw new IllegalArgumentException("Select an available medicine.");
             Patient patient = patientBox.getValue();
-            DispensingService.FefoDispenseResult result = DispensingService.dispenseFEFOFromForm(
-                    medicine.id(), patient == null ? null : patient.getId(),
-                    quantityField.getText(), user.username, null, null);
+            DispensingService.FefoDispenseResult result;
+            if (registerNewPatientCheckBox.isSelected()) {
+                String ageText = newPatientAgeField.getText();
+                Integer age = null;
+                if (ageText != null && !ageText.isBlank()) {
+                    try { age = Integer.valueOf(ageText.trim()); }
+                    catch (NumberFormatException invalid) { throw new IllegalArgumentException("Patient age must be a whole number."); }
+                }
+                Patient newPatient = new Patient(0L, null, newPatientNameField.getText(),
+                        newPatientPhoneField.getText(), age, newPatientSexBox.getValue(), null, null);
+                int quantity;
+                try { quantity = Integer.parseInt(quantityField.getText() == null ? "" : quantityField.getText().trim()); }
+                catch (NumberFormatException invalid) { throw new IllegalArgumentException("Quantity must be a whole number greater than zero."); }
+                result = DispensingService.registerAndDispenseFEFO(newPatient, medicine.id(),
+                        quantity, user.username, null, null);
+            } else {
+                result = DispensingService.dispenseFEFOFromForm(medicine.id(),
+                        patient == null ? null : patient.getId(), quantityField.getText(),
+                        user.username, null, null);
+            }
             String transactionList = result.transactionIds().stream()
                     .map(id -> "#" + id).collect(java.util.stream.Collectors.joining(", "));
             String allocationSummary = String.join("; ", result.allocations());
@@ -119,6 +150,13 @@ public class DispenseController implements UserAwareController {
             statusLabel.setText(message);
             NotificationDialog.success(message, "Dispensing completed");
             quantityField.clear();
+            if (registerNewPatientCheckBox.isSelected()) {
+                registerNewPatientCheckBox.setSelected(false);
+                handleToggleNewPatient();
+                newPatientNameField.clear(); newPatientPhoneField.clear(); newPatientAgeField.clear();
+                newPatientSexBox.getSelectionModel().clearSelection();
+                loadPatients("");
+            }
             loadMedicines();
             loadHistory();
         } catch (IllegalArgumentException error) {
