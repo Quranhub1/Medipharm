@@ -7,6 +7,7 @@ import javafx.scene.control.*;
 import medipharm.database.PatientDAO;
 import medipharm.models.Patient;
 import medipharm.util.AppLogger;
+import medipharm.util.NotificationDialog;
 
 public class PatientsController {
     @FXML private TableView<Patient> patientsTable;
@@ -69,13 +70,17 @@ public class PatientsController {
             clear();
             load();
             statusLabel.setText("Patient registered successfully.");
+            NotificationDialog.success("Patient registered successfully.", "Patient registered");
         } catch (NumberFormatException e) {
             statusLabel.setText("Age must be a whole number.");
+            NotificationDialog.warning("Age must be a whole number.", "Check patient details");
         } catch (IllegalArgumentException e) {
             statusLabel.setText(e.getMessage());
+            NotificationDialog.warning(e.getMessage(), "Check patient details");
         } catch (Exception e) {
             AppLogger.error("Save patient", e);
             statusLabel.setText("Patient could not be saved: " + e.getMessage());
+            NotificationDialog.error("Patient could not be saved: " + e.getMessage(), "Patient save failed");
         } finally {
             // Keep the button locked until the current JavaFX event has completed,
             // preventing rapid repeated clicks from submitting the now-cleared form.
