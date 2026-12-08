@@ -151,11 +151,13 @@ public class LoginController {
 
     @FXML
     private void handleLogin() {
+        char[] password = passwordField.getText().toCharArray();
+        passwordField.clear();
         try {
-            User user = UserDAO.authenticate(usernameField.getText().trim(), passwordField.getText());
+            User user = UserDAO.authenticate(usernameField.getText().trim(), password);
             if (user == null) {
-                statusLabel.setText("Invalid username or password.");
-                NotificationDialog.error("The username or password is incorrect.", "Sign-in failed");
+                statusLabel.setText("Invalid credentials or sign-in temporarily locked. Try again later.");
+                NotificationDialog.error("The username or password is incorrect, or sign-in is temporarily locked. Wait 15 minutes before trying again.", "Sign-in failed");
                 return;
             }
 
@@ -170,8 +172,11 @@ public class LoginController {
             controller.setUser(user);
         } catch (Exception exception) {
             AppLogger.error("Login / opening the dashboard", exception);
-            statusLabel.setText("Login error: " + exception.getMessage());
-            NotificationDialog.error("Login error: " + exception.getMessage(), "Sign-in failed");
+            statusLabel.setText("Sign-in is temporarily unavailable. Please try again.");
+            NotificationDialog.error("MEDIPHARM could not complete sign-in. Please try again.", "Sign-in unavailable");
+        } finally {
+            java.util.Arrays.fill(password, '\0');
+            passwordField.clear();
         }
     }
 
