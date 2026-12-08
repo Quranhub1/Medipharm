@@ -2,15 +2,25 @@ package medipharm.controllers;
 
 
 import medipharm.util.AppLogger;
+import javafx.animation.FadeTransition;
+import javafx.animation.Interpolator;
+import javafx.animation.ParallelTransition;
+import javafx.animation.PauseTransition;
+import javafx.animation.ScaleTransition;
+import javafx.animation.TranslateTransition;
+import javafx.application.Platform;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
+import javafx.scene.Node;
 import javafx.scene.chart.*;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
+import javafx.util.Duration;
 import medipharm.config.Database;
 import medipharm.models.User;
 import medipharm.services.SalesService;
@@ -27,6 +37,7 @@ public class OverviewController implements UserAwareController {
 
     @FXML private Label salesTodayLabel,transactionsLabel,medicineCountLabel,lowStockLabel,expiryLabel,patientsLabel,unitsLabel;
     @FXML private Label profitTodayLabel,uncostedTodayLabel;
+    @FXML private VBox salesCard,transactionsCard,medicinesCard,lowStockCard,expiryCard,patientsCard,unitsCard,profitCard,uncostedCard;
     @FXML private ListView<String> recentSalesList,topMedicinesList,expiryAlertsList;
     @FXML private BarChart<String,Number> salesTrendChart;
     @FXML private PieChart categoryChart;
@@ -34,8 +45,73 @@ public class OverviewController implements UserAwareController {
     private User user;
 
     @Override public void setUser(User user){this.user=user;refresh();}
-    @FXML public void initialize(){refresh();}
+    @FXML public void initialize(){
+        refresh();
+        Platform.runLater(this::animateMetricCards);
+    }
     @FXML private void handleRefresh(){refresh();}
+
+    /**
+     * Stagger the metric cards into view and provide a restrained lift on hover.
+     * The animations are presentation-only and do not alter the underlying metrics.
+     */
+    private void animateMetricCards(){
+        List<VBox> cards=Arrays.asList(
+            salesCard,transactionsCard,medicinesCard,
+            lowStockCard,expiryCard,patientsCard,
+            unitsCard,profitCard,uncostedCard
+        );
+        int index=0;
+        for(VBox card:cards){
+            if(card==null)continue;
+            card.setOpacity(0);
+            card.setTranslateY(14);
+
+            PauseTransition delay=new PauseTransition(Duration.millis(index*65));
+            delay.setOnFinished(event->{
+                FadeTransition fade=new FadeTransition(Duration.millis(420),card);
+                fade.setFromValue(0);
+                fade.setToValue(1);
+                fade.setInterpolator(Interpolator.EASE_OUT);
+
+                TranslateTransition slide=new TranslateTransition(Duration.millis(420),card);
+                slide.setFromY(14);
+                slide.setToY(0);
+                slide.setInterpolator(Interpolator.EASE_OUT);
+
+                new ParallelTransition(fade,slide).play();
+            });
+            delay.play();
+            addCardHoverTransition(card);
+            index++;
+        }
+    }
+
+    private void addCardHoverTransition(VBox card){
+        card.setOnMouseEntered(event->{
+            ScaleTransition scale=new ScaleTransition(Duration.millis(150),card);
+            scale.setToX(1.015);
+            scale.setToY(1.015);
+            scale.setInterpolator(Interpolator.EASE_OUT);
+
+            TranslateTransition lift=new TranslateTransition(Duration.millis(150),card);
+            lift.setToY(-3);
+            lift.setInterpolator(Interpolator.EASE_OUT);
+            new ParallelTransition(scale,lift).play();
+        });
+
+        card.setOnMouseExited(event->{
+            ScaleTransition scale=new ScaleTransition(Duration.millis(180),card);
+            scale.setToX(1.0);
+            scale.setToY(1.0);
+            scale.setInterpolator(Interpolator.EASE_BOTH);
+
+            TranslateTransition settle=new TranslateTransition(Duration.millis(180),card);
+            settle.setToY(0);
+            settle.setInterpolator(Interpolator.EASE_BOTH);
+            new ParallelTransition(scale,settle).play();
+        });
+    }
 
     private void refresh(){
         try(Connection c=Database.getConnection()){
