@@ -42,6 +42,15 @@ public class Main extends Application {
         stage.show();
     }
 
+    @Override
+    public void stop() {
+        try {
+            Database.checkpoint();
+        } catch (Exception error) {
+            AppLogger.error("Checkpoint SQLite database during shutdown", error);
+        }
+    }
+
     public static void main(String[] args) {
         AppLogger.installUncaughtExceptionHandlers();
         try {
