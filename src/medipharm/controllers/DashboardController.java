@@ -56,7 +56,7 @@ public class DashboardController {
     @FXML private void handlePharmacySettings(){if(!hasRole("ADMIN")){deny();return;}loadScreen("PharmacySettings.fxml");}
     private boolean hasRole(String... roles){if(currentUser==null)return false;for(String role:roles)if(role.equalsIgnoreCase(currentUser.role))return true;return false;}
     private void deny(){NotificationDialog.warning("Your account does not have permission to open this module.", "Access restricted");}
-    @FXML private void handleLogout(){try{FXMLLoader loader=new FXMLLoader(getClass().getResource("/views/Login.fxml"));Parent root=loader.load();javafx.stage.Stage stage=(javafx.stage.Stage)centerPane.getScene().getWindow();stage.setScene(new javafx.scene.Scene(root,900,600));stage.setTitle(PharmacyBrandingService.getBranding().pharmacyName());currentUser=null;}catch(Exception e){AppLogger.error("Logout / return to login screen",e);NotificationDialog.error("The requested screen could not be opened. Please try again.", "Operation failed");}}
+    @FXML private void handleLogout(){try{FXMLLoader loader=new FXMLLoader(getClass().getResource("/views/Login.fxml"));Parent root=loader.load();javafx.stage.Stage stage=(javafx.stage.Stage)centerPane.getScene().getWindow();stage.setScene(new javafx.scene.Scene(root,1180,760));stage.setMaximized(true);stage.setTitle(PharmacyBrandingService.getBranding().pharmacyName());currentUser=null;}catch(Exception e){AppLogger.error("Logout / return to login screen",e);NotificationDialog.error("The requested screen could not be opened. Please try again.", "Operation failed");}}
     private void refreshBranding(){
         try {
             var branding = PharmacyBrandingService.getBranding();
