@@ -23,15 +23,11 @@
             style="-fx-background-color:#145da0;-fx-text-fill:white;-fx-font-weight:bold;"/>
     <Button text="Exit" maxWidth="320" onAction="#handleExit"/>
     <Label fx:id="statusLabel" textFill="#c62828" wrapText="true"/>
-   </VBox>
-  </center>
-  <bottom>
-   <VBox alignment="CENTER" spacing="5" style="-fx-padding:0 12 18 12;">
     <Label fx:id="clockLabel" text="00:00:00"
            style="-fx-font-size:19px;-fx-font-weight:900;-fx-text-fill:#d32f2f;"/>
     <Label text="DESIGNED BY JOES TECHNOLOGIES"
            style="-fx-font-size:12px;-fx-font-weight:bold;-fx-text-fill:#526174;"/>
    </VBox>
-  </bottom>
+  </center>
  </BorderPane>
 </StackPane>
