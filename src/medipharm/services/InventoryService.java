@@ -14,6 +14,10 @@ public final class InventoryService {
 
     public static List<Medicine> medicines() throws SQLException { return MedicineDAO.getAllMedicines(); }
     public static List<Medicine> search(String query) throws SQLException { return MedicineDAO.searchMedicine(query); }
+    public static List<Medicine> searchPage(String query,int pageSize,long offset)throws SQLException {
+        return MedicineDAO.searchPage(query,pageSize,offset);
+    }
+    public static long countMatching(String query)throws SQLException { return MedicineDAO.countMatching(query); }
     public static List<Medicine> lowStock() throws SQLException { return MedicineDAO.lowStock(); }
     public static List<Medicine> dispensableMedicines() throws SQLException {
         LocalDate today=LocalDate.now();
