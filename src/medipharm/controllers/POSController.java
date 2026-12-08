@@ -252,7 +252,7 @@ public class POSController implements UserAwareController {
 
     private void showPlainReceipt(SalesService.CheckoutResult result, List<SaleLine> soldItems) {
         StringBuilder text = new StringBuilder();
-        text.append(pharmacyName() + " - SALES RECEIPT\n")
+        text.append(pharmacyName() + " - SALES RECEIPT\n" + pharmacyMotto() + "\n")
                 .append("Receipt: ").append(result.receiptNo()).append('\n')
                 .append("Cashier: ").append(user == null ? "" : user.username).append('\n')
                 .append("Date: ").append(java.time.LocalDateTime.now()).append("\n\n")
