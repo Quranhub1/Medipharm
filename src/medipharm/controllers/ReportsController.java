@@ -24,7 +24,7 @@ import java.util.*;
 public class ReportsController implements UserAwareController {
     @FXML private DatePicker fromDate,toDate;
     @FXML private Label revenueLabel,countLabel,purchasesLabel,dispensingLabel,dispenseCountLabel,stockValueLabel,statusLabel;
-    @FXML private Label salesCostLabel,salesProfitLabel,dispensingCostLabel,dispensingProfitLabel,grossProfitLabel,uncostedTransactionsLabel,uncostedRevenueLabel;
+    @FXML private Label salesCostLabel,salesProfitLabel,dispensingCostLabel,dispensingProfitLabel,grossProfitLabel,uncostedTransactionsLabel,uncostedRevenueLabel,unknownStockUnitsLabel;
     @FXML private TableView<SalesService.SaleRecord> salesTable;
     @FXML private TableColumn<SalesService.SaleRecord,String> receiptColumn,cashierColumn,paymentColumn,statusColumn,dateColumn;
     @FXML private TableColumn<SalesService.SaleRecord,Number> totalColumn;
@@ -152,7 +152,8 @@ public class ReportsController implements UserAwareController {
                 purchasesLabel.setText(money(c,"SELECT COALESCE(SUM(quantity*unit_cost),0) FROM purchases WHERE date(purchased_at) BETWEEN date(?) AND date(?)",from,to));
                 dispensingLabel.setText(money(c,"SELECT COALESCE(SUM(total),0) FROM dispensing WHERE date(dispensed_at) BETWEEN date(?) AND date(?)",from,to));
                 dispenseCountLabel.setText(count(c,"SELECT COUNT(*) FROM dispensing WHERE date(dispensed_at) BETWEEN date(?) AND date(?)",from,to));
-                stockValueLabel.setText(money(c,"SELECT COALESCE(SUM(stock*cost_price),0) FROM medicines",null,null));
+                stockValueLabel.setText(money(c,"SELECT COALESCE(SUM(stock*cost_price),0) FROM medicines WHERE cost_price>0",null,null));
+                unknownStockUnitsLabel.setText(count(c,"SELECT COALESCE(SUM(stock),0) FROM medicines WHERE stock>0 AND cost_price<=0",null,null));
             }
             SalesService.ProfitSummary profit=SalesService.profitSummary(from,to);
             salesCostLabel.setText(String.format(Locale.ROOT,"%.2f",profit.salesCostOfGoods()));salesProfitLabel.setText(String.format(Locale.ROOT,"%.2f",profit.salesGrossProfit()));
