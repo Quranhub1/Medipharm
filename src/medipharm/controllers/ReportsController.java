@@ -144,7 +144,7 @@ public class ReportsController implements UserAwareController {
         Throwable root=error;
         while(root.getCause()!=null&&root.getCause()!=root)root=root.getCause();
         String message=root.getMessage();
-        return root.getClass().getSimpleName()+(message==null||message.isBlank()?"":": "+message);
+        return "The receipt operation failed. Please try again.";
     }
 
     private void refresh(){
