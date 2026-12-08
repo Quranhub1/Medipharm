@@ -15,6 +15,7 @@ import medipharm.models.*;
 import medipharm.services.SalesService;
 import medipharm.services.PharmacyBrandingService;
 import medipharm.util.AppLogger;
+import medipharm.util.DominoLoading;
 import medipharm.util.NotificationDialog;
 import java.awt.Desktop;
 import java.nio.charset.StandardCharsets;
@@ -45,7 +46,6 @@ public class ReportsController implements UserAwareController {
         dateColumn.setCellValueFactory(c->new SimpleStringProperty(c.getValue().createdAt()));
         totalColumn.setCellValueFactory(c->new SimpleObjectProperty<>(c.getValue().total()));
         printReceiptButton.disableProperty().bind(salesTable.getSelectionModel().selectedItemProperty().isNull());
-        refresh();
     }
 
     @FXML private void handleRefresh(){refresh();}
@@ -148,33 +148,39 @@ public class ReportsController implements UserAwareController {
     }
 
     private void refresh(){
-        try{
-            LocalDate from=fromDate.getValue()==null?LocalDate.now().withDayOfMonth(1):fromDate.getValue();
-            LocalDate to=toDate.getValue()==null?LocalDate.now():toDate.getValue();
-            ReportsService.Summary summary=ReportsService.load(from,to);
-            salesTable.setItems(FXCollections.observableArrayList(summary.sales()));
-            revenueLabel.setText(String.format(Locale.ROOT,"%.2f",summary.revenue()));
-            countLabel.setText(Long.toString(summary.saleCount()));
-            purchasesLabel.setText(money(summary.purchaseValue()));
-            dispensingLabel.setText(money(summary.dispensingRevenue()));
-            dispenseCountLabel.setText(Long.toString(summary.dispensingCount()));
-            stockValueLabel.setText(money(summary.stockValue()));
-            unknownStockUnitsLabel.setText(Long.toString(summary.unknownStockUnits()));
-            SalesService.ProfitSummary profit=summary.profit();
-            salesCostLabel.setText(money(profit.salesCostOfGoods()));
-            salesProfitLabel.setText(money(profit.salesGrossProfit()));
-            dispensingCostLabel.setText(money(profit.dispensingCostOfGoods()));
-            dispensingProfitLabel.setText(money(profit.dispensingGrossProfit()));
-            grossProfitLabel.setText(money(profit.knownGrossProfit()));
-            uncostedTransactionsLabel.setText(Long.toString(profit.uncostedTransactions()));
-            uncostedRevenueLabel.setText(money(profit.uncostedRevenue()));
-            statusLabel.setText(summary.sales().size()+" POS sale(s). Gross profit includes fully costed POS sales and dispensing only. Uncosted transactions are excluded; purchases are not deducted again because COGS is recognized when stock is sold or dispensed.");
-        }catch(IllegalArgumentException e){
-            statusLabel.setText(e.getMessage());
-        }catch(Exception e){
-            AppLogger.error("Refresh sales and pharmacy reports",e);
-            statusLabel.setText("The report operation failed. Please refresh and try again.");
-        }
+        LocalDate from=fromDate.getValue()==null?LocalDate.now().withDayOfMonth(1):fromDate.getValue();
+        LocalDate to=toDate.getValue()==null?LocalDate.now():toDate.getValue();
+        DominoLoading.run(salesTable, "Preparing sales and pharmacy reports...",
+                () -> ReportsService.load(from,to),
+                this::applySummary,
+                error -> {
+                    if (error instanceof IllegalArgumentException) {
+                        statusLabel.setText(error.getMessage());
+                    } else {
+                        AppLogger.error("Refresh sales and pharmacy reports",error);
+                        statusLabel.setText("The report operation failed. Please refresh and try again.");
+                    }
+                });
+    }
+
+    private void applySummary(ReportsService.Summary summary){
+        salesTable.setItems(FXCollections.observableArrayList(summary.sales()));
+        revenueLabel.setText(String.format(Locale.ROOT,"%.2f",summary.revenue()));
+        countLabel.setText(Long.toString(summary.saleCount()));
+        purchasesLabel.setText(money(summary.purchaseValue()));
+        dispensingLabel.setText(money(summary.dispensingRevenue()));
+        dispenseCountLabel.setText(Long.toString(summary.dispensingCount()));
+        stockValueLabel.setText(money(summary.stockValue()));
+        unknownStockUnitsLabel.setText(Long.toString(summary.unknownStockUnits()));
+        SalesService.ProfitSummary profit=summary.profit();
+        salesCostLabel.setText(money(profit.salesCostOfGoods()));
+        salesProfitLabel.setText(money(profit.salesGrossProfit()));
+        dispensingCostLabel.setText(money(profit.dispensingCostOfGoods()));
+        dispensingProfitLabel.setText(money(profit.dispensingGrossProfit()));
+        grossProfitLabel.setText(money(profit.knownGrossProfit()));
+        uncostedTransactionsLabel.setText(Long.toString(profit.uncostedTransactions()));
+        uncostedRevenueLabel.setText(money(profit.uncostedRevenue()));
+        statusLabel.setText(summary.sales().size()+" POS sale(s). Gross profit includes fully costed POS sales and dispensing only. Uncosted transactions are excluded; purchases are not deducted again because COGS is recognized when stock is sold or dispensed.");
     }
 
     private String money(double value){return String.format(Locale.ROOT,"%.2f",value);}
