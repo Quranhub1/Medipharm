@@ -3,6 +3,8 @@ package medipharm.security;
 import medipharm.config.Database;
 import medipharm.database.UserDAO;
 import medipharm.database.PatientDAO;
+import medipharm.database.MedicineDAO;
+import medipharm.models.Medicine;
 import medipharm.models.Patient;
 import medipharm.services.TransactionManager;
 import medipharm.models.User;
@@ -102,6 +104,19 @@ class PasswordSecurityTest {
             p.executeUpdate();
         }
         assertNotNull(UserDAO.authenticate("rate_limited", "StrongPass1!".toCharArray()));
+    }
+
+    @Test
+    void medicinePricesPersistAsIntegerMinorUnits() throws Exception {
+        Medicine medicine = new Medicine(0, "Cents Test Medicine", "10 mg", 12.34, 25,
+                null, "CENTS-BATCH", java.time.LocalDate.now().plusYears(1).toString(),
+                null, null, "Other / unclassified", 7.89, "Tablet");
+        MedicineDAO.add(medicine, 5);
+        Medicine saved = MedicineDAO.searchMedicine("Cents Test Medicine").get(0);
+        assertEquals(1_234L, saved.getPriceCents());
+        assertEquals(789L, saved.getCostPriceCents());
+        assertEquals(12.34, saved.getPrice());
+        assertEquals(7.89, saved.getCostPrice());
     }
 
     @Test
