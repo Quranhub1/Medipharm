@@ -40,6 +40,8 @@ public class Main extends Application {
         stage.setMinWidth(900);
         stage.setMinHeight(600);
         stage.show();
+        // Start in a real maximized state; do not simulate maximization with fixed scene dimensions.
+        stage.setMaximized(true);
     }
 
     @Override
