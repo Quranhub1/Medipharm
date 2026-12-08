@@ -3,6 +3,7 @@ package medipharm.services;
 import medipharm.config.Database;
 import medipharm.models.SaleLine;
 import medipharm.models.User;
+import medipharm.services.PharmacyBrandingService;
 import java.sql.*;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -106,17 +107,18 @@ public final class SalesService {
             }
         }
 
-        String logo = getReceiptLogo();
+        PharmacyBrandingService.Branding branding = PharmacyBrandingService.getBranding();
+        String logo = branding.logoDataUri();
         String logoMarkup = logo.isBlank()
-                ? "<div class='brand-mark'>M</div>"
-                : "<img class='logo' src='" + logo + "' alt='MEDIPHARM logo'>";
+                ? "<div class='brand-mark'>P</div>"
+                : "<img class='logo' src='" + logo + "' alt='" + escapeHtml(branding.pharmacyName()) + " logo'>";
         return """
                 <!DOCTYPE html>
                 <html lang="en">
                 <head>
                   <meta charset="UTF-8">
                   <meta name="viewport" content="width=device-width, initial-scale=1">
-                  <title>MEDIPHARM Receipt @@RECEIPT_NO@@</title>
+                  <title>@@PHARMACY_NAME@@ Receipt @@RECEIPT_NO@@</title>
                   <style>
                     @page { size: A4; margin: 14mm; }
                     * { box-sizing: border-box; }
@@ -148,7 +150,7 @@ public final class SalesService {
                   <main class="receipt">
                     <header class="header">
                       @@LOGO_MARKUP@@
-                      <div><h1>MEDIPHARM</h1><div class="tagline">PHARMACY MANAGEMENT SYSTEM</div></div>
+                      <div><h1>@@PHARMACY_NAME@@</h1><div class="tagline">@@PHARMACY_MOTTO@@</div></div>
                     </header>
                     <div class="receipt-title">SALES RECEIPT</div>
                     <section class="meta">
@@ -170,12 +172,14 @@ public final class SalesService {
                       <div class="total-row"><span>Amount paid</span><strong>@@AMOUNT_PAID@@</strong></div>
                       <div class="total-row"><span>Change due</span><strong>@@CHANGE_DUE@@</strong></div>
                     </section>
-                    <footer class="footer"><strong>Thank you for choosing MEDIPHARM.</strong><br>Please keep this receipt for your records.<br>Medicines should be used as directed by a qualified healthcare professional.</footer>
+                    <footer class="footer"><strong>Thank you for choosing @@PHARMACY_NAME@@.</strong><br>Please keep this receipt for your records.<br>Medicines should be used as directed by a qualified healthcare professional.</footer>
                   </main>
                 </body>
                 </html>
                 """
                 .replace("@@RECEIPT_NO@@", escapeHtml(receiptNo))
+                .replace("@@PHARMACY_NAME@@", escapeHtml(branding.pharmacyName()))
+                .replace("@@PHARMACY_MOTTO@@", escapeHtml(branding.motto()))
                 .replace("@@LOGO_MARKUP@@", logoMarkup)
                 .replace("@@CREATED_AT@@", escapeHtml(createdAt))
                 .replace("@@CASHIER@@", escapeHtml(cashier))
@@ -186,15 +190,6 @@ public final class SalesService {
                 .replace("@@TOTAL@@", fmt(total))
                 .replace("@@AMOUNT_PAID@@", fmt(amountPaid))
                 .replace("@@CHANGE_DUE@@", fmt(changeDue));
-    }
-
-    private static String getReceiptLogo() {
-        try (var input = SalesService.class.getResourceAsStream("/assets/medipharm-logo.png")) {
-            if (input == null) return "";
-            return "data:image/png;base64," + Base64.getEncoder().encodeToString(input.readAllBytes());
-        } catch (Exception ignored) {
-            return "";
-        }
     }
 
     private static String fmt(double value) {

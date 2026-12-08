@@ -14,6 +14,7 @@ import javafx.beans.property.SimpleObjectProperty;
 import medipharm.database.MedicineDAO;
 import medipharm.models.*;
 import medipharm.services.SalesService;
+import medipharm.services.PharmacyBrandingService;
 import medipharm.util.AppLogger;
 import medipharm.util.NotificationDialog;
 import java.util.*;
@@ -133,16 +134,16 @@ public class POSController implements UserAwareController {
                     .append("</td><td class='number'>").append(money(line.getLineTotal()))
                     .append("</td></tr>");
         }
-        String logoMarkup = "";
-        try (var input = getClass().getResourceAsStream("/assets/medipharm-logo.png")) {
-            if (input != null) {
-                String encoded = java.util.Base64.getEncoder().encodeToString(input.readAllBytes());
-                logoMarkup = "<img class='logo' src='data:image/png;base64," + encoded
-                        + "' alt='MEDIPHARM logo'>";
-            }
-        } catch (Exception ignored) {
-            // The branded wordmark below remains visible if the optional image is unavailable.
+        PharmacyBrandingService.Branding branding;
+        try {
+            branding = PharmacyBrandingService.getBranding();
+        } catch (Exception e) {
+            throw new IllegalStateException("Could not load pharmacy identity for receipt.", e);
         }
+        String logoUri = branding.logoDataUri();
+        String logoMarkup = logoUri.isBlank()
+                ? "<div class='brand-mark'>P</div>"
+                : "<img class='logo' src='" + logoUri + "' alt='" + escapeReceiptHtml(branding.pharmacyName()) + " logo'>";
         String cashier = user == null ? "" : user.username;
         String date = java.time.LocalDateTime.now()
                 .format(java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm:ss"));
@@ -152,7 +153,7 @@ public class POSController implements UserAwareController {
         return """
                 <!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">
                 <meta name="viewport" content="width=device-width, initial-scale=1">
-                <title>MEDIPHARM Receipt @@RECEIPT_NO@@</title><style>
+                <title>@@PHARMACY_NAME@@ Receipt @@RECEIPT_NO@@</title><style>
                 @page{size:A4;margin:14mm}*{box-sizing:border-box}
                 body{margin:0;padding:24px;background:#eef2f7;color:#172b4d;font-family:Arial,Helvetica,sans-serif}
                 .receipt{max-width:760px;margin:0 auto;padding:38px 42px;background:#fff;border:1px solid #e1e7ef;border-radius:12px}
@@ -171,7 +172,7 @@ public class POSController implements UserAwareController {
                 .footer{margin-top:30px;padding-top:17px;border-top:1px solid #e8edf3;text-align:center;color:#64748b;font-size:11px;line-height:1.8}
                 @media print{body{padding:0;background:#fff}.receipt{max-width:none;padding:0;border:0;border-radius:0}}
                 </style></head><body><main class="receipt"><header class="header">
-                @@LOGO_MARKUP@@<div><h1>MEDIPHARM</h1><div class="tagline">PHARMACY MANAGEMENT SYSTEM</div></div>
+                @@LOGO_MARKUP@@<div><h1>@@PHARMACY_NAME@@</h1><div class="tagline">@@PHARMACY_MOTTO@@</div></div>
                 </header><div class="receipt-title">SALES RECEIPT</div><section class="meta">
                 <div><span>Receipt number</span><strong>@@RECEIPT_NO@@</strong></div><div><span>Date and time</span><strong>@@CREATED_AT@@</strong></div>
                 <div><span>Cashier</span><strong>@@CASHIER@@</strong></div><div><span>Payment method</span><strong>@@PAYMENT_METHOD@@</strong></div>
@@ -182,13 +183,15 @@ public class POSController implements UserAwareController {
                 <div class="total-row grand-total"><span>TOTAL</span><strong>@@TOTAL@@</strong></div></section>
                 <section class="payment"><div class="total-row"><span>Amount paid</span><strong>@@AMOUNT_PAID@@</strong></div>
                 <div class="total-row"><span>Change due</span><strong>@@CHANGE_DUE@@</strong></div></section>
-                <footer class="footer"><strong>Thank you for choosing MEDIPHARM.</strong><br>
+                <footer class="footer"><strong>Thank you for choosing @@PHARMACY_NAME@@.</strong><br>
                 Please keep this receipt for your records.<br>Medicines should be used as directed by a qualified healthcare professional.</footer>
                 </main></body></html>
                 """
                 .replace("@@RECEIPT_NO@@", escapeReceiptHtml(result.receiptNo()))
+                .replace("@@PHARMACY_NAME@@", escapeReceiptHtml(branding.pharmacyName()))
+                .replace("@@PHARMACY_MOTTO@@", escapeReceiptHtml(branding.motto()))
                 .replace("@@LOGO_MARKUP@@", logoMarkup.isBlank()
-                        ? "<div class='brand-mark'>M</div>" : logoMarkup)
+                        ? "<div class='brand-mark'>P</div>" : logoMarkup)
                 .replace("@@CREATED_AT@@", escapeReceiptHtml(date))
                 .replace("@@CASHIER@@", escapeReceiptHtml(cashier))
                 .replace("@@PAYMENT_METHOD@@", escapeReceiptHtml(Objects.toString(paymentMethodBox.getValue(), "")))
@@ -198,6 +201,24 @@ public class POSController implements UserAwareController {
                 .replace("@@TOTAL@@", money(result.total()))
                 .replace("@@AMOUNT_PAID@@", money(result.paid()))
                 .replace("@@CHANGE_DUE@@", money(result.change()));
+    }
+
+    private String pharmacyName() {
+        try {
+            return PharmacyBrandingService.getBranding().pharmacyName();
+        } catch (Exception e) {
+            AppLogger.error("Load pharmacy name for receipt fallback", e);
+            return "MEDIPHARM";
+        }
+    }
+
+    private String pharmacyMotto() {
+        try {
+            return PharmacyBrandingService.getBranding().motto();
+        } catch (Exception e) {
+            AppLogger.error("Load pharmacy motto for receipt fallback", e);
+            return "PHARMACY MANAGEMENT SYSTEM";
+        }
     }
 
     private String money(double value) {
@@ -240,7 +261,7 @@ public class POSController implements UserAwareController {
 
     private void showPlainReceipt(SalesService.CheckoutResult result, List<SaleLine> soldItems) {
         StringBuilder text = new StringBuilder();
-        text.append("MEDIPHARM - SALES RECEIPT\n")
+        text.append(pharmacyName() + " - SALES RECEIPT\n" + pharmacyMotto() + "\n")
                 .append("Receipt: ").append(result.receiptNo()).append('\n')
                 .append("Cashier: ").append(user == null ? "" : user.username).append('\n')
                 .append("Date: ").append(java.time.LocalDateTime.now()).append("\n\n")
@@ -258,7 +279,7 @@ public class POSController implements UserAwareController {
                 .append("\nPaid: ").append(String.format(Locale.ROOT, "%.2f", result.paid()))
                 .append("\nChange: ").append(String.format(Locale.ROOT, "%.2f", result.change()))
                 .append("\nPayment: ").append(paymentMethodBox.getValue())
-                .append("\n\nThank you for choosing MEDIPHARM.");
+                .append("\n\nThank you for choosing ").append(pharmacyName()).append(".");
 
         TextArea area = new TextArea(text.toString());
         area.setEditable(false);
@@ -268,7 +289,7 @@ public class POSController implements UserAwareController {
         ButtonType print = new ButtonType("PRINT", ButtonBar.ButtonData.OTHER);
         ButtonType close = new ButtonType("CLOSE", ButtonBar.ButtonData.CANCEL_CLOSE);
         Dialog<ButtonType> dialog = new Dialog<>();
-        dialog.setTitle("MEDIPHARM - Receipt fallback");
+        dialog.setTitle(pharmacyName() + " - Receipt fallback");
         dialog.getDialogPane().getButtonTypes().addAll(print, close);
         dialog.getDialogPane().setContent(area);
         dialog.showAndWait().ifPresent(choice -> {
@@ -304,7 +325,7 @@ public class POSController implements UserAwareController {
         ButtonType close = new ButtonType("CLOSE", ButtonBar.ButtonData.CANCEL_CLOSE);
 
         Dialog<ButtonType> dialog = new Dialog<>();
-        dialog.setTitle("MEDIPHARM - Pharmacy Sales Receipt");
+        dialog.setTitle(pharmacyName() + " - Pharmacy Sales Receipt");
         dialog.getDialogPane().getButtonTypes().addAll(print, close);
         dialog.getDialogPane().setContent(webView);
         fitReceiptPreview(dialog, webView);

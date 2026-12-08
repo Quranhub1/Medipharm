@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.image.ImageView?>
+<?import javafx.scene.layout.*?>
+<ScrollPane fitToWidth="true" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="medipharm.controllers.PharmacySettingsController">
+ <content>
+  <VBox spacing="16" maxWidth="760" style="-fx-padding:24;">
+   <Label text="PHARMACY IDENTITY SETTINGS" style="-fx-font-size:23px;-fx-font-weight:bold;"/>
+   <Label text="These details are stored in the Medipharm database and reused throughout the application, including login branding and receipts." wrapText="true"/>
+   <VBox spacing="7">
+    <Label text="PHARMACY NAME"/>
+    <TextField fx:id="pharmacyNameField" promptText="Enter registered pharmacy name"/>
+   </VBox>
+   <VBox spacing="7">
+    <Label text="PHARMACY MOTTO"/>
+    <TextField fx:id="mottoField" promptText="Enter pharmacy motto or tagline"/>
+   </VBox>
+   <VBox spacing="10">
+    <Label text="PHARMACY LOGO"/>
+    <ImageView fx:id="logoPreview" fitWidth="220" fitHeight="150" preserveRatio="true" smooth="true"/>
+    <Button text="CHOOSE LOGO IMAGE" onAction="#handleChooseLogo" maxWidth="220"/>
+    <Label fx:id="logoPathLabel" text="No custom logo selected" wrapText="true"/>
+    <Label text="PNG, JPG, GIF or BMP. Maximum file size: 5 MB. The image itself is stored in the database." wrapText="true"/>
+   </VBox>
+   <Button text="SAVE PHARMACY IDENTITY" onAction="#handleSave" maxWidth="260" style="-fx-background-color:#145da0;-fx-text-fill:white;-fx-font-weight:bold;"/>
+   <Label fx:id="statusLabel" wrapText="true"/>
+  </VBox>
+ </content>
+</ScrollPane>

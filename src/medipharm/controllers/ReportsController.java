@@ -13,6 +13,7 @@ import javafx.beans.property.SimpleObjectProperty;
 import medipharm.config.Database;
 import medipharm.models.*;
 import medipharm.services.SalesService;
+import medipharm.services.PharmacyBrandingService;
 import medipharm.util.AppLogger;
 import medipharm.util.NotificationDialog;
 import java.awt.Desktop;
@@ -68,7 +69,7 @@ public class ReportsController implements UserAwareController {
         ButtonType print=new ButtonType("PRINT",ButtonBar.ButtonData.OTHER);
         ButtonType close=new ButtonType("CLOSE",ButtonBar.ButtonData.CANCEL_CLOSE);
         Dialog<ButtonType> dialog=new Dialog<>();
-        dialog.setTitle("MEDIPHARM - Reprint Receipt "+sale.receiptNo());
+        dialog.setTitle(pharmacyName()+" - Reprint Receipt "+sale.receiptNo());
         dialog.getDialogPane().getButtonTypes().addAll(print,close);
         dialog.getDialogPane().setContent(webView);
         fitReceiptPreview(dialog, webView);
@@ -132,6 +133,11 @@ public class ReportsController implements UserAwareController {
             statusLabel.setText("Receipt preview and browser opening failed: "+describeError(e));
             NotificationDialog.error("Could not open the historical receipt for printing.\n"+describeError(e), "Receipt preview failed");
         }
+    }
+
+    private String pharmacyName(){
+        try{return PharmacyBrandingService.getBranding().pharmacyName();}
+        catch(Exception e){AppLogger.error("Load pharmacy name for receipt preview",e);return "MEDIPHARM";}
     }
 
     private String describeError(Throwable error){
