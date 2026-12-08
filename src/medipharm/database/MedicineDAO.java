@@ -13,6 +13,54 @@ public final class MedicineDAO {
     private static final String FEFO = " ORDER BY name,CASE WHEN expiry IS NULL OR expiry='' THEN 1 ELSE 0 END,date(expiry),batch";
 
     public static List<Medicine> getAllMedicines() throws SQLException { return query(SELECT + FEFO, null); }
+
+    /** Loads one zero-based page of active medicine batches. */
+    public static List<Medicine> getMedicinesPage(int page, int pageSize) throws SQLException {
+        validatePage(page, pageSize);
+        long offset = Math.multiplyExact((long) page, pageSize);
+        return query(SELECT + FEFO + " LIMIT ? OFFSET ?", p -> {
+            p.setInt(1, pageSize);
+            p.setLong(2, offset);
+        });
+    }
+
+    /** Searches active batches and returns only the requested page. */
+    public static List<Medicine> searchMedicinePage(String term, int page, int pageSize) throws SQLException {
+        validatePage(page, pageSize);
+        String q = "%" + (term == null ? "" : term.trim()) + "%";
+        long offset = Math.multiplyExact((long) page, pageSize);
+        return query(SELECT + " AND (name LIKE ? OR strength LIKE ? OR batch LIKE ? OR barcode LIKE ?)"
+                        + FEFO + " LIMIT ? OFFSET ?",
+                p -> {
+                    for (int i = 1; i <= 4; i++) p.setString(i, q);
+                    p.setInt(5, pageSize);
+                    p.setLong(6, offset);
+                });
+    }
+
+    /** Counts active batches, optionally applying the same inventory search filter. */
+    public static long countMedicines(String term) throws SQLException {
+        boolean searching = term != null && !term.isBlank();
+        String sql = "SELECT COUNT(*) FROM medicines WHERE deleted_at IS NULL"
+                + (searching ? " AND (name LIKE ? OR strength LIKE ? OR batch LIKE ? OR barcode LIKE ?)" : "");
+        try (Connection c = Database.getConnection();
+             PreparedStatement p = c.prepareStatement(sql)) {
+            if (searching) {
+                String q = "%" + term.trim() + "%";
+                for (int i = 1; i <= 4; i++) p.setString(i, q);
+            }
+            try (ResultSet r = p.executeQuery()) {
+                return r.next() ? r.getLong(1) : 0L;
+            }
+        }
+    }
+
+    private static void validatePage(int page, int pageSize) {
+        if (page < 0) throw new IllegalArgumentException("Page index cannot be negative.");
+        if (pageSize < 1 || pageSize > 500)
+            throw new IllegalArgumentException("Page size must be between 1 and 500.");
+    }
+
     public static List<Medicine> searchMedicine(String term) throws SQLException {
         String q = "%" + (term == null ? "" : term.trim()) + "%";
         return query(SELECT + " AND (name LIKE ? OR strength LIKE ? OR batch LIKE ? OR barcode LIKE ?)" + FEFO,
