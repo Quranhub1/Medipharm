@@ -10,6 +10,7 @@ import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.input.KeyCode;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
@@ -128,7 +129,7 @@ public final class NotificationDialog {
 
         StackPane card = new StackPane();
         card.setMaxWidth(440);
-        card.setMaxHeight(Double.MAX_VALUE);
+        card.setMaxHeight(Region.USE_PREF_SIZE);
         card.setStyle(
                 "-fx-background-color: #ffffff;" +
                 "-fx-background-radius: 12;" +
