@@ -2,11 +2,14 @@ package medipharm.security;
 
 import medipharm.config.Database;
 import medipharm.database.UserDAO;
+import medipharm.database.MedicineDAO;
+import medipharm.models.Medicine;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.sql.SQLException;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -42,4 +45,20 @@ class LoginLockoutTest {
         assertArrayEquals(new char[blockedPassword.length], blockedPassword);
         assertTrue(UserDAO.getLockoutRemainingSeconds(username) > 0);
     }
+    @Test
+    void inventoryPaginationReturnsStablePagesAndFilteredCounts() throws SQLException {
+        String searchTerm = "Pagination Integration Medicine";
+        String expiry = LocalDate.now().plusYears(1).toString();
+        for (int i = 0; i < 3; i++) {
+            MedicineDAO.add(new Medicine(0, searchTerm + " " + i, "10 mg", 2.50, 5,
+                    null, "PAGE-" + i, expiry, null, null, "Analgesics", 1.00, "Tablet"));
+        }
+
+        assertEquals(3L, MedicineDAO.countMedicines(searchTerm));
+        assertEquals(2, MedicineDAO.searchMedicinePage(searchTerm, 0, 2).size());
+        assertEquals(1, MedicineDAO.searchMedicinePage(searchTerm, 1, 2).size());
+        assertThrows(IllegalArgumentException.class,
+                () -> MedicineDAO.getMedicinesPage(0, 0));
+    }
+
 }
