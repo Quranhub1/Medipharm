@@ -23,7 +23,7 @@ public class AlertsController implements UserAwareController {
     @FXML private TitledPane settingsPane;
     @FXML private CheckBox expiredEnabled,expiryEnabled,lowStockEnabled,outOfStockEnabled;
     @FXML private Button saveSettingsButton,acknowledgeButton;
-    @FXML private Label totalAlertsLabel,criticalAlertsLabel,warningAlertsLabel,statusLabel;
+    @FXML private Label totalAlertsLabel,criticalAlertsLabel,warningAlertsLabel,acknowledgedAlertsLabel,statusLabel;
 
     private User user;
     private Timeline refreshTimeline;
@@ -119,9 +119,11 @@ public class AlertsController implements UserAwareController {
         alertsTable.setItems(FXCollections.observableArrayList(alerts));
         long critical = alerts.stream().filter(a -> "CRITICAL".equals(a.severity())).count();
         long warning = alerts.stream().filter(a -> "WARNING".equals(a.severity())).count();
+        long acknowledged = alerts.stream().filter(AlertItem::isAcknowledged).count();
         totalAlertsLabel.setText(String.valueOf(alerts.size()));
         criticalAlertsLabel.setText(String.valueOf(critical));
         warningAlertsLabel.setText(String.valueOf(warning));
+        acknowledgedAlertsLabel.setText(String.valueOf(acknowledged));
     }
 
     private void restartAutoRefresh() throws Exception {
