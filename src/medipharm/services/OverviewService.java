@@ -78,7 +78,7 @@ public final class OverviewService {
 
     private static Map<LocalDate, Double> salesTrend(Connection c) throws SQLException {
         Map<LocalDate, Double> totals = new HashMap<>();
-        String sql = "SELECT date(created_at) day,SUM(total) total FROM sales WHERE status='COMPLETED' "
+        String sql = "SELECT date(created_at) day,SUM(total_cents)/100.0 total FROM sales WHERE status='COMPLETED' "
                 + "AND date(created_at)>=date('now','-6 days') GROUP BY date(created_at)";
         try (PreparedStatement p = c.prepareStatement(sql); ResultSet r = p.executeQuery()) {
             while (r.next()) totals.put(LocalDate.parse(r.getString(1)), r.getDouble(2));
