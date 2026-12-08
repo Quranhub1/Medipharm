@@ -5,11 +5,10 @@
  <top>
   <VBox spacing="10" style="-fx-padding:18 20 12 20;">
    <HBox alignment="CENTER_LEFT" spacing="12">
-    <VBox spacing="3">
-     <Label text="ALERTS &amp; NOTIFICATIONS" style="-fx-font-size:23px;-fx-font-weight:bold;"/>
-     <Label text="Live stock and batch-expiry monitoring" style="-fx-text-fill:#64748b;"/>
+    <VBox spacing="3" alignment="CENTER" maxWidth="Infinity" HBox.hgrow="ALWAYS">
+     <Label text="ALERTS &amp; NOTIFICATIONS" maxWidth="Infinity" alignment="CENTER" textAlignment="CENTER" style="-fx-font-size:23px;-fx-font-weight:bold;"/>
+     <Label text="Live stock and batch-expiry monitoring" maxWidth="Infinity" alignment="CENTER" textAlignment="CENTER" style="-fx-text-fill:#64748b;"/>
     </VBox>
-    <Region HBox.hgrow="ALWAYS"/>
     <Button text="REFRESH NOW" onAction="#handleRefresh"/>
     <Button fx:id="acknowledgeButton" text="ACKNOWLEDGE SELECTED" onAction="#handleAcknowledge"/>
    </HBox>
