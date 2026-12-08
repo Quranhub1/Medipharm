@@ -44,7 +44,6 @@
     <VBox spacing="6" HBox.hgrow="ALWAYS" style="-fx-background-color:#eefaf2;-fx-padding:16;"><Label text="Gross profit today" style="-fx-font-weight:bold;"/><Label fx:id="profitTodayLabel" text="0.00" style="-fx-font-size:24px;-fx-font-weight:bold;"/></VBox>
     <VBox spacing="6" HBox.hgrow="ALWAYS" style="-fx-background-color:#fff4e5;-fx-padding:16;"><Label text="Unknown-cost transactions" style="-fx-font-weight:bold;"/><Label fx:id="uncostedTodayLabel" text="0 transaction(s)" style="-fx-font-size:18px;-fx-font-weight:bold;"/></VBox>
    </HBox>
-   <Label text="Gross profit excludes transactions with unknown costs and does not deduct overheads." wrapText="true"/>
   </VBox>
  </content>
 </ScrollPane>
