@@ -40,7 +40,7 @@
                    HBox.hgrow="ALWAYS"/>
             <Button text="REFRESH" onAction="#handleRefreshHistory"/>
         </HBox>
-        <Label text="Each successful dispense is recorded below with its patient, medicine batch, quantity, value and dispensing user."
+        <Label text="The system allocates stock from the earliest-expiring eligible batch first. If needed, one dispense is split across multiple batches; all batch deductions are recorded below."
                wrapText="true"/>
         <TableView fx:id="dispensingTable" prefHeight="330" minHeight="180"
                    VBox.vgrow="ALWAYS" columnResizePolicy="CONSTRAINED_RESIZE_POLICY">
