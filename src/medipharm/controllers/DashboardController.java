@@ -67,5 +67,6 @@ public class DashboardController {
             AppLogger.error("Refresh pharmacy branding", e);
         }
     }
+    private void loadChangePasswordScreen(){if(currentUser==null)return;try{FXMLLoader loader=new FXMLLoader(getClass().getResource("/views/ChangePassword.fxml"));Parent root=loader.load();ChangePasswordController controller=loader.getController();controller.setUser(currentUser,()->{currentUser.mustChangePassword=false;loadScreen("Overview.fxml");});centerPane.getChildren().setAll(root);}catch(Exception e){AppLogger.error("Dashboard navigation or page operation",e);NotificationDialog.error("Failed to open Change Password page.\\n"+e.getMessage(), "Page could not be opened");}}
     private void loadScreen(String file){refreshBranding();try{FXMLLoader loader=new FXMLLoader(getClass().getResource("/views/"+file));Parent root=loader.load();Object controller=loader.getController();if(controller instanceof UserAwareController aware)aware.setUser(currentUser);centerPane.getChildren().setAll(root);}catch(Exception e){AppLogger.error("Dashboard page loading",e);NotificationDialog.error("Failed to load "+file+"\n"+e.getMessage(), "Page could not be loaded");}}
 }
