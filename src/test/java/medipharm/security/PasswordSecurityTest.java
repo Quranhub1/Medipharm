@@ -2,6 +2,9 @@ package medipharm.security;
 
 import medipharm.config.Database;
 import medipharm.database.UserDAO;
+import medipharm.database.PatientDAO;
+import medipharm.models.Patient;
+import medipharm.services.TransactionManager;
 import medipharm.models.User;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -99,6 +102,24 @@ class PasswordSecurityTest {
             p.executeUpdate();
         }
         assertNotNull(UserDAO.authenticate("rate_limited", "StrongPass1!".toCharArray()));
+    }
+
+    @Test
+    void patientRegistryHasNoConfiguredRecordLimitAndUsesPagedReads() throws Exception {
+        final int records = 1_050;
+        TransactionManager.run(connection -> {
+            for (int i = 0; i < records; i++) {
+                PatientDAO.add(connection, new Patient(0L, "LOAD-" + i,
+                        "Uncapped Patient " + i, null, null, null, null, null));
+            }
+            return null;
+        });
+
+        assertTrue(PatientDAO.count() >= records);
+        assertEquals(100, PatientDAO.searchPage("Uncapped Patient", 100, 0).size());
+        assertEquals(100, PatientDAO.searchPage("Uncapped Patient", 100, 100).size());
+        assertEquals(50, PatientDAO.searchPage("Uncapped Patient", 100, 1_000).size());
+        assertEquals(1_050L, PatientDAO.countMatching("Uncapped Patient"));
     }
 
     @Test
