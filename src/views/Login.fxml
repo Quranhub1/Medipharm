@@ -25,9 +25,13 @@
     <Label fx:id="statusLabel" textFill="#c62828" wrapText="true"/>
     <Label fx:id="clockLabel" text="00:00:00"
            style="-fx-font-size:19px;-fx-font-weight:900;-fx-text-fill:#145da0;"/>
-    <Label text="DESIGNED BY JOES TECHNOLOGIES"
-           style="-fx-font-size:12px;-fx-font-weight:bold;-fx-text-fill:#526174;"/>
    </VBox>
   </center>
+  <bottom>
+   <HBox alignment="CENTER" style="-fx-padding:0 0 14 0;">
+    <Label text="DESIGNED BY JOES TECHNOLOGIES"
+           style="-fx-font-size:12px;-fx-font-weight:bold;-fx-text-fill:#526174;"/>
+   </HBox>
+  </bottom>
  </BorderPane>
 </StackPane>
