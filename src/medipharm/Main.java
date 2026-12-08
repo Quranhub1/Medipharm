@@ -18,7 +18,12 @@ public class Main extends Application {
         Database.initialize();
         FXMLLoader loader = new FXMLLoader(getClass().getResource("/views/Login.fxml"));
         Scene scene = new Scene(loader.load(), 900, 600);
-        stage.setTitle("Medipharm - Pharmacy Management System");
+        try {
+            stage.setTitle(PharmacyBrandingService.getBranding().pharmacyName());
+        } catch (Exception brandingError) {
+            AppLogger.error("Load pharmacy name for application title", brandingError);
+            stage.setTitle("MEDIPHARM");
+        }
 
         // Keep the MEDIPHARM identity on the window and Windows taskbar.
         try {
