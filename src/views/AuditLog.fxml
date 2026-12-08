@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="medipharm.controllers.AuditLogController">
+    <top>
+        <VBox spacing="8" style="-fx-padding:14;">
+            <Label text="AUDIT LOG" maxWidth="Infinity" alignment="CENTER" textAlignment="CENTER" style="-fx-font-size:22px;-fx-font-weight:bold;"/>
+            <HBox alignment="CENTER_LEFT" spacing="10">
+                <Label text="Recent account, inventory, dispensing, purchasing and sales events"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Button text="REFRESH" onAction="#handleRefresh"/>
+            </HBox>
+            <Label fx:id="statusLabel" wrapText="true"/>
+        </VBox>
+    </top>
+    <center>
+        <TableView fx:id="auditTable">
+            <columns>
+                <TableColumn fx:id="dateColumn" text="DATE / TIME" prefWidth="170"/>
+                <TableColumn fx:id="userColumn" text="USER" prefWidth="130"/>
+                <TableColumn fx:id="actionColumn" text="ACTION" prefWidth="180"/>
+                <TableColumn fx:id="detailsColumn" text="DETAILS" prefWidth="560"/>
+            </columns>
+        </TableView>
+    </center>
+</BorderPane>
