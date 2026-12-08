@@ -2,11 +2,15 @@ package medipharm.services;
 
 import medipharm.database.MedicineDAO;
 import medipharm.models.Medicine;
+import medipharm.models.DispensableMedicine;
 import medipharm.util.Money;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.Map;
 
 /** Application boundary for inventory use cases and form validation. */
 public final class InventoryService {
@@ -19,6 +23,60 @@ public final class InventoryService {
         LocalDate today=LocalDate.now();
         return medicines().stream().filter(m->m.getStock()>0&&isUnexpired(m.getExpiry(),today)).toList();
     }
+    /**
+     * Groups batch rows into one medicine choice for the dispensing screen.
+     * The first row in each group is the earliest-expiring eligible batch;
+     * the service rechecks and allocates stock transactionally at dispense time.
+     */
+    public static List<DispensableMedicine> dispensableProducts() throws SQLException {
+        LocalDate today = LocalDate.now();
+        Map<String, ProductStock> grouped = new LinkedHashMap<>();
+        for (Medicine medicine : medicines()) {
+            if (medicine.getStock() <= 0 || !isUnexpired(medicine.getExpiry(), today)) continue;
+            String name = keyPart(medicine.getName());
+            String strength = keyPart(medicine.getStrength());
+            String dosageForm = keyPart(medicine.getDosageForm());
+            String key = name + "\u001f" + strength + "\u001f" + dosageForm;
+            ProductStock stock = grouped.get(key);
+            if (stock == null) {
+                grouped.put(key, new ProductStock(medicine.getId(), medicine.getName(),
+                        medicine.getStrength(), medicine.getDosageForm(), medicine.getStock(), medicine.getExpiry()));
+            } else {
+                stock.availableStock = Math.addExact(stock.availableStock, medicine.getStock());
+            }
+        }
+        return grouped.values().stream()
+                .map(ProductStock::toDispensableMedicine)
+                .toList();
+    }
+
+    private static String keyPart(String value) {
+        return value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private static final class ProductStock {
+        private final int id;
+        private final String name;
+        private final String strength;
+        private final String dosageForm;
+        private int availableStock;
+        private final String nextExpiry;
+
+        private ProductStock(int id, String name, String strength, String dosageForm,
+                             int availableStock, String nextExpiry) {
+            this.id = id;
+            this.name = name;
+            this.strength = strength;
+            this.dosageForm = dosageForm;
+            this.availableStock = availableStock;
+            this.nextExpiry = nextExpiry;
+        }
+
+        private DispensableMedicine toDispensableMedicine() {
+            return new DispensableMedicine(id, name, strength, dosageForm, availableStock, nextExpiry);
+        }
+    }
+
     private static boolean isUnexpired(String expiry,LocalDate today){
         if(expiry==null||expiry.isBlank())return false;
         try{return !LocalDate.parse(expiry.trim()).isBefore(today);}
