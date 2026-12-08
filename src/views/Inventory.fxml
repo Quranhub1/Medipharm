@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.control.*?><?import javafx.scene.layout.*?>
 <BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="medipharm.controllers.InventoryController">
- <top><Label text="INVENTORY &amp; BATCH MANAGEMENT" style="-fx-font-size:22px;-fx-font-weight:bold;-fx-padding:15;"/></top>
+ <top><Label text="INVENTORY &amp; BATCH MANAGEMENT" maxWidth="Infinity" alignment="CENTER" textAlignment="CENTER" style="-fx-font-size:22px;-fx-font-weight:bold;-fx-padding:15;"/></top>
  <center><TableView fx:id="medicineTable"><columns><TableColumn fx:id="nameColumn" text="Medicine" prefWidth="170"/><TableColumn fx:id="categoryColumn" text="Category" prefWidth="125"/><TableColumn fx:id="dosageFormColumn" text="Dosage Form" prefWidth="145"/><TableColumn fx:id="batchColumn" text="Batch" prefWidth="110"/><TableColumn fx:id="expiryColumn" text="Expiry" prefWidth="110"/><TableColumn fx:id="stockColumn" text="Stock" prefWidth="75"/></columns></TableView></center>
  <bottom><VBox spacing="7" style="-fx-padding:12;">
   <Label text="ADD MEDICINE / STOCK BATCH — Required: dosage form, batch, expiry, selling price, buying price and stock amount" wrapText="true" style="-fx-font-weight:bold;"/>
