@@ -24,6 +24,7 @@ import java.util.*;
 public class ReportsController implements UserAwareController {
     @FXML private DatePicker fromDate,toDate;
     @FXML private Label revenueLabel,countLabel,purchasesLabel,dispensingLabel,dispenseCountLabel,stockValueLabel,statusLabel;
+    @FXML private Label salesCostLabel,salesProfitLabel,dispensingCostLabel,dispensingProfitLabel,grossProfitLabel,uncostedTransactionsLabel,uncostedRevenueLabel;
     @FXML private TableView<SalesService.SaleRecord> salesTable;
     @FXML private TableColumn<SalesService.SaleRecord,String> receiptColumn,cashierColumn,paymentColumn,statusColumn,dateColumn;
     @FXML private TableColumn<SalesService.SaleRecord,Number> totalColumn;
@@ -150,13 +151,21 @@ public class ReportsController implements UserAwareController {
             try(Connection c=Database.getConnection()){
                 purchasesLabel.setText(money(c,"SELECT COALESCE(SUM(quantity*unit_cost),0) FROM purchases WHERE date(purchased_at) BETWEEN date(?) AND date(?)",from,to));
                 dispensingLabel.setText(money(c,"SELECT COALESCE(SUM(total),0) FROM dispensing WHERE date(dispensed_at) BETWEEN date(?) AND date(?)",from,to));
-                dispenseCountLabel.setText(money(c,"SELECT COUNT(*) FROM dispensing WHERE date(dispensed_at) BETWEEN date(?) AND date(?)",from,to));
+                dispenseCountLabel.setText(count(c,"SELECT COUNT(*) FROM dispensing WHERE date(dispensed_at) BETWEEN date(?) AND date(?)",from,to));
                 stockValueLabel.setText(money(c,"SELECT COALESCE(SUM(stock*cost_price),0) FROM medicines",null,null));
             }
-            statusLabel.setText(rows.size()+" sales transaction(s); select a sale and choose PRINT RECEIPT to reprint it. Figures cover the selected date range except current stock value.");
+            SalesService.ProfitSummary profit=SalesService.profitSummary(from,to);
+            salesCostLabel.setText(String.format(Locale.ROOT,"%.2f",profit.salesCostOfGoods()));salesProfitLabel.setText(String.format(Locale.ROOT,"%.2f",profit.salesGrossProfit()));
+            dispensingCostLabel.setText(String.format(Locale.ROOT,"%.2f",profit.dispensingCostOfGoods()));dispensingProfitLabel.setText(String.format(Locale.ROOT,"%.2f",profit.dispensingGrossProfit()));
+            grossProfitLabel.setText(String.format(Locale.ROOT,"%.2f",profit.knownGrossProfit()));uncostedTransactionsLabel.setText(String.valueOf(profit.uncostedTransactions()));
+            uncostedRevenueLabel.setText(String.format(Locale.ROOT,"%.2f",profit.uncostedRevenue()));
+            statusLabel.setText(rows.size()+" POS sale(s). Gross profit includes fully costed POS sales and dispensing only. Uncosted transactions are excluded; purchases are not deducted again because COGS is recognized when stock is sold or dispensed.");
         }catch(Exception e){AppLogger.error("Refresh sales and pharmacy reports",e);statusLabel.setText("Report failed: "+e.getMessage());}
     }
 
+    private String count(Connection c,String sql,LocalDate from,LocalDate to)throws SQLException{
+        try(PreparedStatement p=c.prepareStatement(sql)){if(from!=null){p.setString(1,from.toString());p.setString(2,to.toString());}try(ResultSet r=p.executeQuery()){return r.next()?String.valueOf(r.getLong(1)):"0";}}
+    }
     private String money(Connection c,String sql,LocalDate from,LocalDate to)throws SQLException{
         try(PreparedStatement p=c.prepareStatement(sql)){
             if(from!=null){p.setString(1,from.toString());p.setString(2,to.toString());}
