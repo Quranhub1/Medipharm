@@ -12,6 +12,10 @@ import javafx.scene.image.ImageView;
 import javafx.stage.Stage;
 import javafx.animation.Interpolator;
 import javafx.animation.RotateTransition;
+import javafx.animation.Timeline;
+import javafx.animation.KeyFrame;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import javafx.geometry.Pos;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.VBox;
@@ -31,6 +35,8 @@ public class LoginController {
     @FXML private Label statusLabel;
     @FXML private ImageView logoImage;
     @FXML private Label pharmacyNameLabel, mottoLabel;
+    @FXML private Label clockLabel;
+    private Timeline clockTimeline;
     @FXML private Pane watermarkPane;
     private final List<VBox> watermarkMarks = new ArrayList<>();
 
@@ -40,6 +46,7 @@ public class LoginController {
         usernameField.setOnAction(event -> passwordField.requestFocus());
         // Enter in the password field submits the login form exactly like clicking Login.
         passwordField.setOnAction(event -> handleLogin());
+        startLoginClock();
 
         try {
             var branding = PharmacyBrandingService.getBranding();
@@ -59,6 +66,15 @@ public class LoginController {
             pharmacyNameLabel.setText("MEDIPHARM");
             mottoLabel.setText("PHARMACY MANAGEMENT SYSTEM");
         }
+    }
+
+    private void startLoginClock() {
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("HH:mm:ss  |  EEE, dd MMM yyyy");
+        Runnable updateClock = () -> clockLabel.setText(LocalDateTime.now().format(formatter));
+        updateClock.run();
+        clockTimeline = new Timeline(new KeyFrame(Duration.seconds(1), event -> updateClock.run()));
+        clockTimeline.setCycleCount(Timeline.INDEFINITE);
+        clockTimeline.play();
     }
 
     private void createRotatingWatermarks(String pharmacyName, String motto) {
@@ -128,6 +144,7 @@ public class LoginController {
             Parent root = loader.load();
             DashboardController controller = loader.getController();
 
+            if (clockTimeline != null) clockTimeline.stop();
             Stage stage = (Stage) usernameField.getScene().getWindow();
             stage.setScene(new Scene(root, 1100, 700));
             stage.setTitle(PharmacyBrandingService.getBranding().pharmacyName());
