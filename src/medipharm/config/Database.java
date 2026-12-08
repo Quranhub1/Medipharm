@@ -217,8 +217,26 @@ public final class Database {
     }
 
     private static boolean tableExists(Connection c,String name)throws SQLException{try(PreparedStatement p=c.prepareStatement("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?")){p.setString(1,name);try(ResultSet r=p.executeQuery()){return r.next();}}}
-    private static boolean columnExists(Connection c,String table,String column)throws SQLException{try(Statement s=c.createStatement();ResultSet r=s.executeQuery("PRAGMA table_info("+table+")")){while(r.next())if(column.equalsIgnoreCase(r.getString("name")))return true;}return false;}
-    private static void addColumnIfMissing(Connection c,String table,String column,String definition)throws SQLException{if(!columnExists(c,table,column))try(Statement s=c.createStatement()){s.execute("ALTER TABLE "+table+" ADD COLUMN "+column+" "+definition);}}
+    private static String requireIdentifier(String value)throws SQLException{
+        if(value==null||!value.matches("[A-Za-z_][A-Za-z0-9_]*"))
+            throw new SQLException("Unsafe SQLite schema identifier rejected.");
+        return value;
+    }
+    private static boolean columnExists(Connection c,String table,String column)throws SQLException{
+        String safeTable=requireIdentifier(table),safeColumn=requireIdentifier(column);
+        try(Statement s=c.createStatement();ResultSet r=s.executeQuery("PRAGMA table_info(\""+safeTable+"\")")){
+            while(r.next())if(safeColumn.equalsIgnoreCase(r.getString("name")))return true;
+        }
+        return false;
+    }
+    private static void addColumnIfMissing(Connection c,String table,String column,String definition)throws SQLException{
+        String safeTable=requireIdentifier(table),safeColumn=requireIdentifier(column);
+        if(definition==null||!definition.matches("[A-Za-z0-9_(), ]+"))
+            throw new SQLException("Unsafe SQLite column definition rejected.");
+        if(!columnExists(c,safeTable,safeColumn))try(Statement s=c.createStatement()){
+            s.execute("ALTER TABLE \""+safeTable+"\" ADD COLUMN \""+safeColumn+"\" "+definition);
+        }
+    }
     private static void migrateLegacyMedicineTable(Connection c)throws SQLException{if(!tableExists(c,"medicine"))return;try(Statement s=c.createStatement()){s.executeUpdate("INSERT OR IGNORE INTO medicines(id,name,price,stock,expiry) SELECT id,name,COALESCE(price,0),COALESCE(quantity,0),expiry_date FROM medicine");}}
     private static void migrateLegacyUsers(Connection c)throws SQLException{
         if(!columnExists(c,"users","password"))return;
