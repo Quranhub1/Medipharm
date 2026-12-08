@@ -70,7 +70,26 @@ public class LoginController {
 
     private void startLoginClock() {
         DateTimeFormatter formatter = DateTimeFormatter.ofPattern("HH:mm:ss");
-        Runnable updateClock = () -> clockLabel.setText(LocalDateTime.now().format(formatter));
+        String[] hourlyColours = {
+                "#145da0", "#087f8c", "#5b5f97", "#287a55",
+                "#8064a2", "#397c9d", "#687b35", "#536878"
+        };
+        int[] lastAppliedHour = {-1};
+
+        Runnable updateClock = () -> {
+            LocalDateTime now = LocalDateTime.now();
+            clockLabel.setText(now.format(formatter));
+
+            // Change the clock colour only when the system hour changes.
+            if (now.getHour() != lastAppliedHour[0]) {
+                String colour = hourlyColours[now.getHour() % hourlyColours.length];
+                clockLabel.setStyle("-fx-font-family:'Segoe UI';-fx-font-size:26px;"
+                        + "-fx-font-weight:bold;-fx-text-fill:" + colour + ";"
+                        + "-fx-padding:4 0 4 0;");
+                lastAppliedHour[0] = now.getHour();
+            }
+        };
+
         updateClock.run();
         clockTimeline = new Timeline(new KeyFrame(Duration.seconds(1), event -> updateClock.run()));
         clockTimeline.setCycleCount(Timeline.INDEFINITE);
