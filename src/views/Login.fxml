@@ -5,7 +5,9 @@
 <BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="medipharm.controllers.LoginController" prefWidth="900" prefHeight="600" style="-fx-background-color:#f5f8fc;">
  <center>
   <VBox alignment="CENTER" spacing="12" maxWidth="360" style="-fx-padding:24;">
-   <ImageView fx:id="logoImage" fitWidth="390" fitHeight="250" preserveRatio="true" smooth="true"/>
+   <ImageView fx:id="logoImage" fitWidth="210" fitHeight="145" preserveRatio="true" smooth="true"/>
+   <Label fx:id="pharmacyNameLabel" text="MEDIPHARM" style="-fx-font-size:30px;-fx-font-weight:900;-fx-text-fill:#145da0;"/>
+   <Label fx:id="mottoLabel" text="PHARMACY MANAGEMENT SYSTEM" style="-fx-font-size:13px;-fx-font-weight:bold;-fx-text-fill:#526174;"/>
    <Label text="Sign in to continue" style="-fx-font-size:15px;-fx-text-fill:#526174;"/>
    <TextField fx:id="usernameField" promptText="Username" maxWidth="320"/>
    <PasswordField fx:id="passwordField" promptText="Password" maxWidth="320"/>
