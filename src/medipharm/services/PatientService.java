@@ -18,6 +18,14 @@ public final class PatientService {
         return PatientDAO.all();
     }
 
+    public static List<Patient> searchPage(String query, int pageSize, long offset) throws SQLException {
+        return PatientDAO.searchPage(query, pageSize, offset);
+    }
+
+    public static long countMatching(String query) throws SQLException {
+        return PatientDAO.countMatching(query);
+    }
+
     public static long patientCount() throws SQLException {
         return PatientDAO.count();
     }
