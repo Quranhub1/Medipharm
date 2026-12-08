@@ -11,6 +11,43 @@ import java.util.*;
 
 public final class SalesService {
     private SalesService(){}
+    public record CartTotals(double subtotal,double total,double change) {}
+
+    public static SaleLine addCartLine(medipharm.models.Medicine medicine,String quantityText,int existingQuantity) {
+        if(medicine==null)throw new IllegalArgumentException("Select a medicine from the search results.");
+        int quantity;
+        try{quantity=Integer.parseInt(quantityText==null?"":quantityText.trim());}
+        catch(NumberFormatException error){throw new IllegalArgumentException("Quantity must be a whole number greater than zero.");}
+        if(quantity<=0)throw new IllegalArgumentException("Quantity must be positive.");
+        int combined;
+        try{combined=Math.addExact(existingQuantity,quantity);}
+        catch(ArithmeticException error){throw new IllegalArgumentException("Requested quantity is too large.");}
+        if(combined>medicine.getStock())
+            throw new IllegalArgumentException("Requested quantity exceeds available stock ("+medicine.getStock()+").");
+        return new SaleLine(medicine.getId(),medicine.getName(),medicine.getStrength(),medicine.getBatch(),combined,medicine.getPrice());
+    }
+
+    public static double parseAmount(String value,String field) {
+        if(value==null||value.isBlank())return 0.0;
+        long cents=medipharm.util.Money.toMinorUnits(value);
+        if(cents<0)throw new IllegalArgumentException(field+" must be a non-negative amount.");
+        return medipharm.util.Money.fromMinorUnits(cents);
+    }
+
+    public static CartTotals previewTotals(List<SaleLine> cart,String discountText,String paidText) {
+        long subtotalCents=0;
+        if(cart!=null)for(SaleLine line:cart){
+            long unit=medipharm.util.Money.toMinorUnits(line.getUnitPrice());
+            subtotalCents=Math.addExact(subtotalCents,Math.multiplyExact(unit,(long)line.getQuantity()));
+        }
+        long discountCents=medipharm.util.Money.toMinorUnits(parseAmount(discountText,"Discount"));
+        long paidCents=medipharm.util.Money.toMinorUnits(parseAmount(paidText,"Amount paid"));
+        long totalCents=Math.max(0,subtotalCents-discountCents);
+        long changeCents=Math.max(0,paidCents-totalCents);
+        return new CartTotals(medipharm.util.Money.fromMinorUnits(subtotalCents),
+                medipharm.util.Money.fromMinorUnits(totalCents),medipharm.util.Money.fromMinorUnits(changeCents));
+    }
+
     public record CheckoutResult(long saleId,String receiptNo,double subtotal,double discount,double total,double paid,double change){}
     public record SaleRecord(long id,String receiptNo,String cashier,double total,String paymentMethod,String status,String createdAt){}
     /** Gross-profit figures include only transactions whose every line has a captured unit cost. */

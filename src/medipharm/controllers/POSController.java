@@ -47,7 +47,24 @@ public class POSController implements UserAwareController {
     }
     @FXML private void handleSearch(){loadMedicines();}
     private void loadMedicines(){try{medicineTable.setItems(FXCollections.observableArrayList(InventoryService.search(searchField.getText())));statusLabel.setText(medicineTable.getItems().size()+" medicine(s) found.");}catch(Exception e){AppLogger.error("POS medicine search",e);statusLabel.setText("The POS operation failed. Please check the details and try again.");}}
-    @FXML private void handleAdd(){try{Medicine m=medicineTable.getSelectionModel().getSelectedItem();if(m==null)throw new IllegalArgumentException("Select a medicine from the search results.");int q=Integer.parseInt(quantityField.getText().trim());if(q<=0)throw new IllegalArgumentException("Quantity must be positive.");int existing=cart.stream().filter(x->x.getMedicineId()==m.getId()).mapToInt(SaleLine::getQuantity).sum();if(existing+q>m.getStock())throw new IllegalArgumentException("Requested quantity exceeds available stock ("+m.getStock()+").");SaleLine old=cart.stream().filter(x->x.getMedicineId()==m.getId()).findFirst().orElse(null);if(old!=null){cart.remove(old);q+=old.getQuantity();}cart.add(new SaleLine(m.getId(),m.getName(),m.getStrength(),m.getBatch(),q,m.getPrice()));updateTotals();statusLabel.setText("Added "+m.getName()+" to cart.");}catch(Exception e){AppLogger.error("Add medicine to POS cart",e);statusLabel.setText("The POS operation failed. Please check the details and try again.");}}
+    @FXML private void handleAdd(){
+        try{
+            Medicine medicine=medicineTable.getSelectionModel().getSelectedItem();
+            SaleLine old=cart.stream().filter(line->medicine!=null&&line.getMedicineId()==medicine.getId()).findFirst().orElse(null);
+            int existing=old==null?0:old.getQuantity();
+            SaleLine updated=SalesService.addCartLine(medicine,quantityField.getText(),existing);
+            if(old!=null)cart.remove(old);
+            cart.add(updated);
+            updateTotals();
+            statusLabel.setText("Added "+medicine.getName()+" to cart.");
+        }catch(IllegalArgumentException error){
+            statusLabel.setText(error.getMessage());
+            NotificationDialog.warning(error.getMessage(),"Check cart item");
+        }catch(Exception error){
+            AppLogger.error("Add medicine to POS cart",error);
+            statusLabel.setText("The POS operation failed. Please try again.");
+        }
+    }
     @FXML private void handleRemove(){SaleLine line=cartTable.getSelectionModel().getSelectedItem();if(line!=null){cart.remove(line);updateTotals();}}
     @FXML private void handleClear(){cart.clear();discountField.setText("0");paidField.setText("0");updateTotals();statusLabel.setText("Cart cleared.");}
     @FXML private void handlePaymentMethod(){updateTotals();}
@@ -61,8 +78,8 @@ public class POSController implements UserAwareController {
         final double discount;
         final double paid;
         try {
-            discount = parseMoney(discountField.getText(), "Discount");
-            paid = parseMoney(paidField.getText(), "Amount paid");
+            discount = SalesService.parseAmount(discountField.getText(), "Discount");
+            paid = SalesService.parseAmount(paidField.getText(), "Amount paid");
         } catch (Exception e) {
             AppLogger.error("Validate POS checkout amounts", e);
             statusLabel.setText("Checkout failed: " + describeError(e));
@@ -304,8 +321,17 @@ public class POSController implements UserAwareController {
             }
         });
     }
-    private void updateTotals(){double subtotal=cart.stream().mapToDouble(SaleLine::getLineTotal).sum(),discount=0,paid=0;try{discount=discountField.getText().isBlank()?0:Double.parseDouble(discountField.getText());}catch(Exception ignored){}try{paid=paidField.getText().isBlank()?0:Double.parseDouble(paidField.getText());}catch(Exception ignored){}double total=Math.max(0,subtotal-discount);subtotalLabel.setText(String.format(Locale.ROOT,"%.2f",subtotal));totalLabel.setText(String.format(Locale.ROOT,"%.2f",total));changeLabel.setText(String.format(Locale.ROOT,"%.2f",Math.max(0,paid-total)));}
-    private double parseMoney(String value,String field){try{double n=Double.parseDouble(value.trim());if(!Double.isFinite(n)||n<0)throw new NumberFormatException();return n;}catch(Exception e){throw new IllegalArgumentException(field+" must be a valid non-negative amount.");}}
+    private void updateTotals(){
+        try{
+            SalesService.CartTotals totals=SalesService.previewTotals(cart,discountField.getText(),paidField.getText());
+            subtotalLabel.setText(String.format(Locale.ROOT,"%.2f",totals.subtotal()));
+            totalLabel.setText(String.format(Locale.ROOT,"%.2f",totals.total()));
+            changeLabel.setText(String.format(Locale.ROOT,"%.2f",totals.change()));
+        }catch(Exception invalidInput){
+            subtotalLabel.setText("—");totalLabel.setText("—");changeLabel.setText("—");
+        }
+    }
+
     /** Keep the preview dialog inside the usable desktop area; WebView scrolls long receipts. */
     private void fitReceiptPreview(Dialog<ButtonType> dialog, WebView webView) {
         javafx.geometry.Rectangle2D bounds = Screen.getPrimary().getVisualBounds();

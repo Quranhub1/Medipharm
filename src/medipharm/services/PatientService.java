@@ -32,16 +32,27 @@ public final class PatientService {
 
     public static void register(Patient patient) throws SQLException {
         validate(patient);
-        TransactionManager.run(connection -> {
-            PatientDAO.add(connection, patient);
-            return null;
-        });
+        TransactionManager.run(connection -> { PatientDAO.add(connection, patient); return null; });
+    }
+
+    public static void registerFromForm(String patientNumber,String fullName,String phone,String ageText,
+                                        String sex,String allergies,String notes) throws SQLException {
+        Integer age=null;
+        if(ageText!=null&&!ageText.isBlank()){
+            try{age=Integer.valueOf(ageText.trim());}
+            catch(NumberFormatException error){throw new IllegalArgumentException("Age must be a whole number.");}
+        }
+        Patient patient=new Patient(0L,blank(patientNumber),fullName==null?null:fullName.trim(),
+                blank(phone),age,blank(sex),blank(allergies),blank(notes));
+        register(patient);
     }
 
     public static List<String> dispensingHistory(long patientId) throws SQLException {
         if (patientId <= 0) throw new IllegalArgumentException("A valid patient must be selected.");
         return PatientDAO.dispensingHistory(patientId);
     }
+
+    private static String blank(String value){return value==null||value.isBlank()?null:value.trim();}
 
     private static void validate(Patient patient) {
         if (patient == null || patient.getFullName() == null || patient.getFullName().isBlank())

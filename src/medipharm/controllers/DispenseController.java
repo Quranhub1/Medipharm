@@ -13,8 +13,6 @@ import medipharm.models.Patient;
 import medipharm.models.User;
 import medipharm.services.DispensingService;
 
-import java.time.LocalDate;
-import java.util.stream.Collectors;
 
 public class DispenseController implements UserAwareController {
     @FXML private ComboBox<Medicine> medicineBox;
@@ -33,19 +31,11 @@ public class DispenseController implements UserAwareController {
     }
 
     private void loadMedicines(){
-        try{
-            medicineBox.setItems(FXCollections.observableArrayList(
-                InventoryService.medicines().stream()
-                    .filter(m->m.getStock()>0&&isDispensableExpiry(m.getExpiry()))
-                    .collect(Collectors.toList())
-            ));
-        }catch(Exception e){ AppLogger.error("DispenseController operation", e);statusLabel.setText("The dispensing operation failed. Please check the details and try again.");}
-    }
-
-    private boolean isDispensableExpiry(String value){
-        if(value==null||value.isBlank())return false;
-        try{return !LocalDate.parse(value.trim()).isBefore(LocalDate.now());}
-        catch(Exception ignored){return false;}
+        try{medicineBox.setItems(FXCollections.observableArrayList(InventoryService.dispensableMedicines()));}
+        catch(Exception error){
+            AppLogger.error("Load dispensable medicine batches",error);
+            statusLabel.setText("The medicine list is temporarily unavailable.");
+        }
     }
 
     private void loadPatients(String query){
@@ -64,17 +54,20 @@ public class DispenseController implements UserAwareController {
             if(user==null)throw new IllegalStateException("No authenticated user.");
             Medicine medicine=medicineBox.getValue();
             if(medicine==null)throw new IllegalArgumentException("Select an available medicine batch.");
-            if(quantityField.getText()==null||quantityField.getText().isBlank())throw new IllegalArgumentException("Enter the quantity to dispense.");
-            int quantity=Integer.parseInt(quantityField.getText().trim());
             Patient patient=patientBox.getValue();
-            long id=DispensingService.dispense(medicine.getId(),patient==null?null:patient.getId(),quantity,user.username,null,null);
+            long id=DispensingService.dispenseFromForm(medicine.getId(),patient==null?null:patient.getId(),
+                    quantityField.getText(),user.username,null,null);
             statusLabel.setText("Dispensing recorded. Transaction #"+id);
-            NotificationDialog.success("Dispensing recorded. Transaction #"+id, "Dispensing completed");
+            NotificationDialog.success("Dispensing recorded. Transaction #"+id,"Dispensing completed");
             quantityField.clear();
             loadMedicines();
-        }catch(NumberFormatException e){AppLogger.error("Validate dispensing quantity",e);statusLabel.setText("Dispensing failed: enter a whole-number quantity.");
-            NotificationDialog.warning("Enter a whole-number quantity.", "Check dispensing quantity");}
-        catch(Exception e){ AppLogger.error("DispenseController operation", e);statusLabel.setText("The dispensing operation failed. Please check the details and try again.");
-            NotificationDialog.error("The dispensing operation failed. Please check the details and try again.", "Operation failed");}
+        }catch(IllegalArgumentException error){
+            statusLabel.setText(error.getMessage());
+            NotificationDialog.warning(error.getMessage(),"Check dispensing details");
+        }catch(Exception error){
+            AppLogger.error("Dispense medicine",error);
+            statusLabel.setText("The dispensing operation failed. Please try again.");
+            NotificationDialog.error("The dispensing operation failed. Please try again.","Operation failed");
+        }
     }
 }

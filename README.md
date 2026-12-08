@@ -4,7 +4,7 @@ Medipharm is a desktop pharmacy management system for day-to-day community pharm
 
 ## Current application version
 
-**Version: 1.2.2**
+**Version: 1.2.3**
 
 Every distributable application update must increment the version in `pom.xml` and include a matching Git tag in the format `vMAJOR.MINOR.PATCH`. Use semantic versioning:
 
@@ -12,7 +12,7 @@ Every distributable application update must increment the version in `pom.xml` a
 - **MINOR**: backward-compatible features and substantial enhancements.
 - **PATCH**: backward-compatible fixes and small improvements.
 
-The dashboard footer displays the version embedded in the built application. The Windows installer uses the same Maven version. Push a matching version tag (for example, `v1.2.2`) to publish a GitHub Release containing the installer and generated release notes. A tag is rejected by the release workflow if it does not match the version in `pom.xml`.
+The dashboard footer displays the version embedded in the built application. The Windows installer uses the same Maven version. Push a matching version tag (for example, `v1.2.3`) to publish a GitHub Release containing the installer and generated release notes. A tag is rejected by the release workflow if it does not match the version in `pom.xml`.
 
 ## Technology
 

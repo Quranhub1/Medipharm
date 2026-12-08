@@ -32,6 +32,17 @@ public final class PurchasingService {
         }
     }
 
+    public static long receiveFromForm(int supplierId,String invoice,int medicineId,String quantityText,
+                                       String unitCostText,String username) throws SQLException {
+        int quantity;
+        try{quantity=Integer.parseInt(quantityText==null?"":quantityText.trim());}
+        catch(NumberFormatException error){throw new IllegalArgumentException("Quantity must be a whole number greater than zero.");}
+        long unitCostCents=Money.toMinorUnits(unitCostText);
+        if(quantity<=0)throw new IllegalArgumentException("Quantity must be greater than zero.");
+        if(unitCostCents<=0)throw new IllegalArgumentException("Unit cost must be greater than zero.");
+        return receive(supplierId,invoice,medicineId,quantity,Money.fromMinorUnits(unitCostCents),username);
+    }
+
     public static long receive(int supplierId,String invoice,int medicineId,int quantity,double unitCost,String username) throws SQLException {
         if (supplierId <= 0 || medicineId <= 0) throw new IllegalArgumentException("Select a supplier and medicine.");
         if (quantity <= 0) throw new IllegalArgumentException("Quantity must be greater than zero.");

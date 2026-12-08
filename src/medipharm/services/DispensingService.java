@@ -1,12 +1,20 @@
 package medipharm.services;
 
-import medipharm.config.Database;
 import medipharm.util.Money;
 import java.sql.*;
 import java.time.LocalDate;
 
 public final class DispensingService {
     private DispensingService() {}
+
+    public static long dispenseFromForm(int medicineId,Long patientId,String quantityText,String user,
+                                         String diagnosis,String prescriptionRef)throws SQLException {
+        int quantity;
+        try{quantity=Integer.parseInt(quantityText==null?"":quantityText.trim());}
+        catch(NumberFormatException error){throw new IllegalArgumentException("Quantity must be a whole number greater than zero.");}
+        if(quantity<=0)throw new IllegalArgumentException("Quantity must be greater than zero.");
+        return dispense(medicineId,patientId,quantity,user,diagnosis,prescriptionRef);
+    }
 
     public static long dispense(int medicineId, Long patientId, int quantity, String user,
                                 String diagnosis, String prescriptionRef) throws SQLException {

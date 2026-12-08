@@ -72,41 +72,27 @@ public class PatientsController {
     @FXML private void handleNextPage() { if (currentPage + 1 < pageCount) { currentPage++; loadPage(); } }
 
     @FXML private void handleAdd() {
-        if (saveInProgress) return;
-        String fullName = nameField.getText() == null ? "" : nameField.getText().trim();
-        if (fullName.isEmpty()) {
-            statusLabel.setText("Enter the patient's full name before saving.");
-            nameField.requestFocus();
-            return;
-        }
-
-        saveInProgress = true;
-        if (savePatientButton != null) savePatientButton.setDisable(true);
-        try {
-            Integer age = ageField.getText() == null || ageField.getText().isBlank()
-                    ? null : Integer.valueOf(ageField.getText().trim());
-            Patient patient = new Patient(0L, blank(numberField.getText()), fullName,
-                    blank(phoneField.getText()), age, sexBox.getValue(),
-                    blank(allergiesArea.getText()), blank(notesArea.getText()));
-            PatientService.register(patient);
+        if(saveInProgress)return;
+        saveInProgress=true;
+        if(savePatientButton!=null)savePatientButton.setDisable(true);
+        try{
+            PatientService.registerFromForm(numberField.getText(),nameField.getText(),phoneField.getText(),
+                    ageField.getText(),sexBox.getValue(),allergiesArea.getText(),notesArea.getText());
             clear();
             load();
             statusLabel.setText("Patient registered successfully. The registry has no patient-count limit.");
-            NotificationDialog.success("Patient registered successfully.", "Patient registered");
-        } catch (NumberFormatException e) {
-            statusLabel.setText("Age must be a whole number.");
-            NotificationDialog.warning("Age must be a whole number.", "Check patient details");
-        } catch (IllegalArgumentException e) {
-            statusLabel.setText(e.getMessage());
-            NotificationDialog.warning(e.getMessage(), "Check patient details");
-        } catch (Exception e) {
-            AppLogger.error("Save patient", e);
+            NotificationDialog.success("Patient registered successfully.","Patient registered");
+        }catch(IllegalArgumentException error){
+            statusLabel.setText(error.getMessage());
+            NotificationDialog.warning(error.getMessage(),"Check patient details");
+        }catch(Exception error){
+            AppLogger.error("Save patient",error);
             statusLabel.setText("The patient operation failed. Please check the details and try again.");
-            NotificationDialog.error("The patient operation failed. Please try again.", "Operation failed");
-        } finally {
-            Platform.runLater(() -> {
-                saveInProgress = false;
-                if (savePatientButton != null) savePatientButton.setDisable(false);
+            NotificationDialog.error("The patient operation failed. Please try again.","Operation failed");
+        }finally{
+            Platform.runLater(()->{
+                saveInProgress=false;
+                if(savePatientButton!=null)savePatientButton.setDisable(false);
             });
         }
     }
@@ -129,5 +115,5 @@ public class PatientsController {
         sexBox.getSelectionModel().clearSelection();allergiesArea.clear();notesArea.clear();
     }
 
-    private String blank(String value) { return value == null || value.isBlank() ? null : value.trim(); }
+
 }
