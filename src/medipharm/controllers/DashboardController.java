@@ -49,6 +49,7 @@ public class DashboardController {
     @FXML private void handlePurchases(){if(!hasRole("ADMIN","PHARMACIST")){deny();return;}loadScreen("Purchases.fxml");}
     @FXML private void handlePatients(){loadScreen("Patients.fxml");}
     @FXML private void handleReports(){loadScreen("Reports.fxml");}
+    @FXML private void handleAuditLog(){if(!hasRole("ADMIN")){deny();return;}loadScreen("AuditLog.fxml");}
     @FXML private void handleUsers(){if(!hasRole("ADMIN")){deny();return;}loadScreen("Users.fxml");}
     @FXML private void handleChangePassword(){loadChangePasswordScreen();}
     @FXML private void handlePharmacySettings(){if(!hasRole("ADMIN")){deny();return;}loadScreen("PharmacySettings.fxml");}

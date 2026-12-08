@@ -6,7 +6,7 @@ import medipharm.util.NotificationDialog;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
-import medipharm.database.MedicineDAO;
+import medipharm.services.InventoryService;
 import medipharm.models.Medicine;
 import medipharm.models.User;
 import medipharm.services.AlertService;
@@ -87,11 +87,29 @@ public class InventoryController implements UserAwareController {
         categoryColumn.setCellValueFactory(c->new javafx.beans.property.SimpleStringProperty(c.getValue().getCategory()));
         dosageFormColumn.setCellValueFactory(c->new javafx.beans.property.SimpleStringProperty(c.getValue().getDosageForm()));
         stockColumn.setCellValueFactory(c->new javafx.beans.property.SimpleObjectProperty<>(c.getValue().getStock()));
+        medicineTable.setRowFactory(table -> new TableRow<>() {
+            @Override protected void updateItem(Medicine medicine, boolean empty) {
+                super.updateItem(medicine, empty);
+                if (empty || medicine == null) {
+                    setStyle("");
+                    setTooltip(null);
+                } else if (medicine.getStock() <= 0) {
+                    setStyle("-fx-background-color: #fee2e2;");
+                    setTooltip(new Tooltip("Out of stock"));
+                } else if (medicine.getStock() <= medicine.getLowStockLevel()) {
+                    setStyle("-fx-background-color: #fff7ed;");
+                    setTooltip(new Tooltip("Low stock · threshold " + medicine.getLowStockLevel()));
+                } else {
+                    setStyle("");
+                    setTooltip(null);
+                }
+            }
+        });
         loadMedicines();
     }
 
     private void loadMedicines() {
-        try { medicineTable.setItems(FXCollections.observableArrayList(MedicineDAO.getAllMedicines())); }
+        try { medicineTable.setItems(FXCollections.observableArrayList(InventoryService.medicines())); }
         catch(Exception e) { AppLogger.error("InventoryController operation", e); statusLabel.setText("The inventory operation failed. Please check the details and try again."); }
     }
 
@@ -111,7 +129,7 @@ public class InventoryController implements UserAwareController {
                 sellingPrice,stock,"",batch,expiry.toString(),null,blank(barcodeField.getText()),
                 categoryCombo.getValue(),buyingPrice,dosageForm);
             int lowStockThreshold=AlertService.getSettings().lowStockUnits();
-            MedicineDAO.add(m,lowStockThreshold);
+            InventoryService.add(m,lowStockThreshold);
             clear();
             loadMedicines();
             statusLabel.setText("Medicine / batch added successfully.");

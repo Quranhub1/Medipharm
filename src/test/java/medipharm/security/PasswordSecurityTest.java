@@ -2,6 +2,11 @@ package medipharm.security;
 
 import medipharm.config.Database;
 import medipharm.database.UserDAO;
+import medipharm.database.PatientDAO;
+import medipharm.database.MedicineDAO;
+import medipharm.models.Medicine;
+import medipharm.models.Patient;
+import medipharm.services.TransactionManager;
 import medipharm.models.User;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -99,6 +104,50 @@ class PasswordSecurityTest {
             p.executeUpdate();
         }
         assertNotNull(UserDAO.authenticate("rate_limited", "StrongPass1!".toCharArray()));
+    }
+
+    @Test
+    void medicinePricesPersistAsIntegerMinorUnits() throws Exception {
+        Medicine medicine = new Medicine(0, "Cents Test Medicine", "10 mg", 12.34, 25,
+                null, "CENTS-BATCH", java.time.LocalDate.now().plusYears(1).toString(),
+                null, null, "Other / unclassified", 7.89, "Tablet");
+        MedicineDAO.add(medicine, 5);
+        Medicine saved = MedicineDAO.searchMedicine("Cents Test Medicine").get(0);
+        assertEquals(1_234L, saved.getPriceCents());
+        assertEquals(789L, saved.getCostPriceCents());
+        assertEquals(12.34, saved.getPrice());
+        assertEquals(7.89, saved.getCostPrice());
+    }
+
+    @Test
+    void databaseBackupAndRestorePreservesTheSelectedSnapshot() throws Exception {
+        PatientDAO.add(new Patient(0L, "BACKUP-BEFORE", "Backup Snapshot Patient", null, null, null, null, null));
+        Path backup = testHome.resolve("medipharm-test-backup.db");
+        Database.backupTo(backup);
+        PatientDAO.add(new Patient(0L, "BACKUP-AFTER", "Post Backup Patient", null, null, null, null, null));
+
+        Path safetyCopy = Database.restoreFrom(backup);
+        assertTrue(Files.isRegularFile(safetyCopy));
+        assertEquals(1, PatientDAO.search("Backup Snapshot Patient").size());
+        assertEquals(0, PatientDAO.search("Post Backup Patient").size());
+    }
+
+    @Test
+    void patientRegistryHasNoConfiguredRecordLimitAndUsesPagedReads() throws Exception {
+        final int records = 1_050;
+        TransactionManager.run(connection -> {
+            for (int i = 0; i < records; i++) {
+                PatientDAO.add(connection, new Patient(0L, "LOAD-" + i,
+                        "Uncapped Patient " + i, null, null, null, null, null));
+            }
+            return null;
+        });
+
+        assertTrue(PatientDAO.count() >= records);
+        assertEquals(100, PatientDAO.searchPage("Uncapped Patient", 100, 0).size());
+        assertEquals(100, PatientDAO.searchPage("Uncapped Patient", 100, 100).size());
+        assertEquals(50, PatientDAO.searchPage("Uncapped Patient", 100, 1_000).size());
+        assertEquals(1_050L, PatientDAO.countMatching("Uncapped Patient"));
     }
 
     @Test

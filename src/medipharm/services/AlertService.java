@@ -113,7 +113,7 @@ public final class AlertService {
                 // The low-stock threshold is a global policy: keep every existing
                 // medicine/batch row aligned with the value shown in Alert Settings.
                 try (PreparedStatement update = c.prepareStatement(
-                    "UPDATE medicines SET low_stock_level=?")) {
+                    "UPDATE medicines SET low_stock_level=? WHERE deleted_at IS NULL")) {
                     update.setInt(1, settings.lowStockUnits());
                     update.executeUpdate();
                 }
@@ -139,7 +139,7 @@ public final class AlertService {
         LocalDate warningDate = today.plusDays(settings.expiryWarningDays());
         LocalDate criticalDate = today.plusDays(settings.criticalExpiryDays());
 
-        String sql = "SELECT id,name,strength,batch,expiry,stock,low_stock_level FROM medicines ORDER BY name COLLATE NOCASE,batch";
+        String sql = "SELECT id,name,strength,batch,expiry,stock,low_stock_level FROM medicines WHERE deleted_at IS NULL ORDER BY name COLLATE NOCASE,batch";
         try (Connection c = Database.getConnection();
              PreparedStatement p = c.prepareStatement(sql);
              ResultSet r = p.executeQuery()) {

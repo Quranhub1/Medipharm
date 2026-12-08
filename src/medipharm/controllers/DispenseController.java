@@ -6,8 +6,8 @@ import medipharm.util.NotificationDialog;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
-import medipharm.database.MedicineDAO;
-import medipharm.database.PatientDAO;
+import medipharm.services.InventoryService;
+import medipharm.services.PatientService;
 import medipharm.models.Medicine;
 import medipharm.models.Patient;
 import medipharm.models.User;
@@ -19,7 +19,7 @@ import java.util.stream.Collectors;
 public class DispenseController implements UserAwareController {
     @FXML private ComboBox<Medicine> medicineBox;
     @FXML private ComboBox<Patient> patientBox;
-    @FXML private TextField quantityField;
+    @FXML private TextField quantityField,patientSearchField;
     @FXML private Label statusLabel;
     private User user;
 
@@ -29,13 +29,13 @@ public class DispenseController implements UserAwareController {
         medicineBox.setVisibleRowCount(12);
         patientBox.setVisibleRowCount(12);
         loadMedicines();
-        loadPatients();
+        loadPatients("");
     }
 
     private void loadMedicines(){
         try{
             medicineBox.setItems(FXCollections.observableArrayList(
-                MedicineDAO.getAllMedicines().stream()
+                InventoryService.medicines().stream()
                     .filter(m->m.getStock()>0&&isDispensableExpiry(m.getExpiry()))
                     .collect(Collectors.toList())
             ));
@@ -48,10 +48,16 @@ public class DispenseController implements UserAwareController {
         catch(Exception ignored){return false;}
     }
 
-    private void loadPatients(){
-        try{patientBox.setItems(FXCollections.observableArrayList(PatientDAO.search("")));}
-        catch(Exception e){ AppLogger.error("DispenseController operation", e);statusLabel.setText("The dispensing operation failed. Please check the details and try again.");}
+    private void loadPatients(String query){
+        try{
+            patientBox.setItems(FXCollections.observableArrayList(PatientService.searchPage(query,100,0)));
+            long matches=PatientService.countMatching(query);
+            if(matches>100)statusLabel.setText("Showing 100 of "+matches+" matching patients. Refine the patient search.");
+            else statusLabel.setText(matches+" matching patient(s).");
+        }catch(Exception e){AppLogger.error("Load patient choices for dispensing",e);statusLabel.setText("Patient search is temporarily unavailable.");}
     }
+
+    @FXML private void handlePatientSearch(){loadPatients(patientSearchField.getText());}
 
     @FXML private void handleDispense(){
         try{

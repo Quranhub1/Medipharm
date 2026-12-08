@@ -4,7 +4,7 @@ Medipharm is a desktop pharmacy management system for day-to-day community pharm
 
 ## Current application version
 
-**Version: 1.2.1**
+**Version: 1.2.2**
 
 Every distributable application update must increment the version in `pom.xml` and include a matching Git tag in the format `vMAJOR.MINOR.PATCH`. Use semantic versioning:
 
@@ -12,7 +12,7 @@ Every distributable application update must increment the version in `pom.xml` a
 - **MINOR**: backward-compatible features and substantial enhancements.
 - **PATCH**: backward-compatible fixes and small improvements.
 
-The dashboard footer displays the version embedded in the built application. The Windows installer uses the same Maven version. Push a matching version tag (for example, `v1.2.1`) to publish a GitHub Release containing the installer and generated release notes. A tag is rejected by the release workflow if it does not match the version in `pom.xml`.
+The dashboard footer displays the version embedded in the built application. The Windows installer uses the same Maven version. Push a matching version tag (for example, `v1.2.2`) to publish a GitHub Release containing the installer and generated release notes. A tag is rejected by the release workflow if it does not match the version in `pom.xml`.
 
 ## Technology
 
@@ -22,11 +22,22 @@ The dashboard footer displays the version embedded in the built application. The
 - SQLite
 - PBKDF2 password hashing
 
+## Application architecture
+
+The application follows a layered structure:
+
+- **Presentation:** JavaFX FXML views and controllers handle UI events and display state. Controllers call application services only; they do not issue SQL or call DAOs directly.
+- **Application services:** `medipharm.services` owns use cases, validation, business rules and transaction boundaries.
+- **Data access:** `medipharm.database` contains SQLite DAOs and parameterized SQL.
+- **Persistence:** `medipharm.config.Database` owns connection configuration, additive migrations, indexes, triggers, backup/restore and WAL lifecycle.
+
+`TransactionManager` provides a shared unit-of-work boundary for operations that must commit or roll back together. SQLite money values are stored canonically as integer cents; existing decimal columns are retained during the compatibility migration.
+
 ## System features
 
 ### Inventory and medicine records
-- Maintain medicine and stock-batch records, including medicine name, strength, therapeutic category, dosage form, barcode, batch number, expiry date, quantity, selling price, and unit cost.
-- Keep batches as separate stock records so expiry and stock levels can be monitored independently.
+- Maintain medicine and stock-batch records, including medicine name, strength, therapeutic category, dosage form, barcode, batch number, expiry date, quantity, selling price, and unit cost. Financial values are stored as integer minor units (cents) to avoid floating-point rounding drift.
+- Keep batches as separate stock records so expiry and stock levels can be monitored independently. Medicine removal is a soft archive, preserving historical sale and dispensing references.
 - Support medicine categories and a broad set of dosage forms.
 - Update stock through purchase receiving and reduce stock through completed sales and dispensing.
 - Prevent expired batches from being sold at POS checkout or selected for dispensing.
@@ -39,7 +50,7 @@ The dashboard footer displays the version embedded in the built application. The
 - Reprint saved receipts from the Reports screen. If the embedded receipt preview is unavailable, the application can open the saved receipt in the system browser.
 
 ### Patients and dispensing
-- Register patients with patient number, name, phone, age, sex, allergies, and clinical notes.
+- Register an unlimited number of patients with patient number, name, phone, age, sex, allergies, and clinical notes. Patient IDs use SQLite's 64-bit integer keys; the registry is paginated for performance, not capped.
 - View patient dispensing history.
 - Dispense available, unexpired medicine batches, optionally linking each dispensing record to a registered patient.
 - Keep prescription dispensing records separate from retail POS transactions.
@@ -74,6 +85,7 @@ The dashboard footer displays the version embedded in the built application. The
 - Allow administrators to create, activate or deactivate, and reset user accounts.
 - Require users to change temporary passwords when prompted and provide a Change Password screen.
 - Store the pharmacy name, motto, and logo in the application database and reuse the identity on the login screen, application window, dashboard, and receipts.
+- Provide an administrator-only audit log viewer and database backup/restore tools. Restore validates SQLite integrity and retains an automatic pre-restore safety backup.
 - Accept PNG, JPG/JPEG, GIF, BMP, TIFF, and WebP logo uploads; selected images are normalized to PNG for storage.
 
 ## Screen guide
@@ -115,11 +127,14 @@ Allows administrators to create accounts, assign roles, activate or deactivate u
 Allows administrators to update the pharmacy name and motto and choose a logo image. Saved branding is reused across the application and generated receipts.
 
 ### 13. Change Password
-Allows a signed-in user to verify the current password, enter and confirm a new password, or clear the form. Passwords must meet the application's minimum length requirement.
+Allows a signed-in user to verify the current password, enter and confirm a new password, or clear the form. Passwords must be at least 10 characters and include an uppercase letter, a digit and a symbol; current and previous five passwords cannot be reused.
+
+### 14. Audit Log
+Administrators can review the latest account, inventory, dispensing, purchasing and sales audit events, including timestamps, acting users, actions and event details.
 
 ## Data storage and safety
 
-The runtime SQLite database is stored at ~/.medipharm/Medipharm.db. Startup applies additive schema migrations using CREATE TABLE IF NOT EXISTS and ALTER TABLE ADD COLUMN; existing medicines, patients, dispensing records, suppliers, purchases, and users are retained. Sales checkout, dispensing, and purchase receiving use database transactions.
+The runtime SQLite database is stored at ~/.medipharm/Medipharm.db. Startup applies additive schema migrations using CREATE TABLE IF NOT EXISTS and ALTER TABLE ADD COLUMN; existing medicines, patients, dispensing records, suppliers, purchases, and users are retained. Financial amounts are migrated to integer-cent columns with legacy decimal columns retained for compatibility. Sales checkout, dispensing, patient registration and purchase receiving use explicit transactions. WAL is configured once at startup and checkpointed at shutdown. The schema migration source of truth is `src/medipharm/config/Database.java`; a duplicate standalone schema snapshot is intentionally not maintained. The database directory can be relocated with the `medipharm.dataDir` Java system property or `MEDIPHARM_DATA_DIR` environment variable. Rotating local diagnostic logs are stored under `~/.medipharm/logs/` (or the configured data directory's `logs` subfolder).
 
 Back up the database before deploying an application update. Existing historical transactions without stored unit-cost snapshots remain unknown-cost in profit reporting. Cash, card, and bank-transfer tenders are recorded locally; no external payment gateway is connected. Refund processing and mobile-money payment integration are not currently included.
 

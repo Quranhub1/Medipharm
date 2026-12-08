@@ -6,6 +6,7 @@
   <Label text="Medicine batch"/>
   <ComboBox fx:id="medicineBox" promptText="Select an in-stock, unexpired medicine batch" maxWidth="Infinity"/>
   <Label text="Patient (optional)"/>
+  <HBox spacing="8"><TextField fx:id="patientSearchField" promptText="Search patient name, number or phone" HBox.hgrow="ALWAYS"/><Button text="FIND" onAction="#handlePatientSearch"/></HBox>
   <ComboBox fx:id="patientBox" promptText="Select a registered patient (optional)" maxWidth="Infinity"/>
   <TextField fx:id="quantityField" promptText="Quantity to dispense"/>
   <Button text="Dispense" onAction="#handleDispense"/>

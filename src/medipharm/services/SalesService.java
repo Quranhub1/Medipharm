@@ -24,47 +24,88 @@ public final class SalesService {
         if(cashier==null||!cashier.active)throw new IllegalArgumentException("An active cashier session is required.");
         if(cart==null||cart.isEmpty())throw new IllegalArgumentException("The cart is empty.");
         if(paymentMethod==null||paymentMethod.isBlank())throw new IllegalArgumentException("Select a payment method.");
-        if(discount<0||amountPaid<0)throw new IllegalArgumentException("Discount and amount paid cannot be negative.");
+        long discountCents=medipharm.util.Money.toMinorUnits(discount);
+        long paidCents=medipharm.util.Money.toMinorUnits(amountPaid);
+        if(discountCents<0||paidCents<0)throw new IllegalArgumentException("Discount and amount paid cannot be negative.");
         try(Connection c=Database.getConnection()){
             c.setAutoCommit(false);
             try{
-                double subtotal=0;
-                Map<Integer,Double> unitCosts=new HashMap<>();
+                long subtotalCents=0;
+                Map<Integer,Long> unitCosts=new HashMap<>();
                 for(SaleLine line:cart){
                     if(line.getQuantity()<=0)throw new IllegalArgumentException("Item quantity must be positive.");
-                    try(PreparedStatement p=c.prepareStatement("SELECT name,strength,batch,price,stock,expiry,cost_price FROM medicines WHERE id=?")){
+                    try(PreparedStatement p=c.prepareStatement("SELECT name,strength,batch,price_cents,stock,expiry,cost_price_cents FROM medicines WHERE id=? AND deleted_at IS NULL")){
                         p.setInt(1,line.getMedicineId());try(ResultSet r=p.executeQuery()){
                             if(!r.next())throw new SQLException("A cart medicine no longer exists.");
                             if(r.getInt("stock")<line.getQuantity())throw new SQLException("Insufficient stock for "+r.getString("name")+". Available: "+r.getInt("stock"));
-                            String expiry=r.getString("expiry");if(expiry!=null&&!expiry.isBlank()&&LocalDate.parse(expiry.length()>=10?expiry.substring(0,10):expiry).isBefore(LocalDate.now()))throw new SQLException("Expired stock cannot be sold: "+r.getString("name")+" (batch "+r.getString("batch")+")");
-                            subtotal+=line.getQuantity()*r.getDouble("price");
-                            double unitCost=r.getDouble("cost_price");
+                            String expiry=r.getString("expiry");
+                            if(expiry!=null&&!expiry.isBlank()&&LocalDate.parse(expiry.length()>=10?expiry.substring(0,10):expiry).isBefore(LocalDate.now()))
+                                throw new SQLException("Expired stock cannot be sold: "+r.getString("name")+" (batch "+r.getString("batch")+")");
+                            long lineTotal=Math.multiplyExact(r.getLong("price_cents"),(long)line.getQuantity());
+                            subtotalCents=Math.addExact(subtotalCents,lineTotal);
+                            long unitCost=r.getLong("cost_price_cents");
                             unitCosts.put(line.getMedicineId(),unitCost>0?unitCost:null);
                         }
                     }
                 }
-                if(discount>subtotal)throw new IllegalArgumentException("Discount cannot exceed the subtotal.");
-                double total=round(subtotal-discount);if(amountPaid+0.000001<total)throw new IllegalArgumentException("Amount paid is less than the total.");
-                double change=round(amountPaid-total);String receipt="MP-"+LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE)+"-"+UUID.randomUUID().toString().substring(0,8).toUpperCase(Locale.ROOT);
+                if(discountCents>subtotalCents)throw new IllegalArgumentException("Discount cannot exceed the subtotal.");
+                long totalCents=subtotalCents-discountCents;
+                if(paidCents<totalCents)throw new IllegalArgumentException("Amount paid is less than the total.");
+                long changeCents=paidCents-totalCents;
+                String receipt="MP-"+LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE)+"-"+UUID.randomUUID().toString().substring(0,8).toUpperCase(Locale.ROOT);
                 long id;
-                try(PreparedStatement p=c.prepareStatement("INSERT INTO sales(receipt_no,cashier_user_id,cashier_username,subtotal,discount,total,amount_paid,change_due,payment_method,status) VALUES(?,?,?,?,?,?,?,?,?,'COMPLETED')",Statement.RETURN_GENERATED_KEYS)){
-                    p.setString(1,receipt);p.setInt(2,cashier.id);p.setString(3,cashier.username);p.setDouble(4,round(subtotal));p.setDouble(5,round(discount));p.setDouble(6,total);p.setDouble(7,round(amountPaid));p.setDouble(8,change);p.setString(9,paymentMethod);p.executeUpdate();try(ResultSet k=p.getGeneratedKeys()){if(!k.next())throw new SQLException("Could not create sale record.");id=k.getLong(1);}
+                try(PreparedStatement p=c.prepareStatement("INSERT INTO sales(receipt_no,cashier_user_id,cashier_username,subtotal,discount,total,amount_paid,change_due,payment_method,status,subtotal_cents,discount_cents,total_cents,amount_paid_cents,change_due_cents) VALUES(?,?,?,?,?,?,?,?,?,'COMPLETED',?,?,?,?,?)",Statement.RETURN_GENERATED_KEYS)){
+                    p.setString(1,receipt);p.setInt(2,cashier.id);p.setString(3,cashier.username);
+                    p.setDouble(4,medipharm.util.Money.fromMinorUnits(subtotalCents));
+                    p.setDouble(5,medipharm.util.Money.fromMinorUnits(discountCents));
+                    p.setDouble(6,medipharm.util.Money.fromMinorUnits(totalCents));
+                    p.setDouble(7,medipharm.util.Money.fromMinorUnits(paidCents));
+                    p.setDouble(8,medipharm.util.Money.fromMinorUnits(changeCents));p.setString(9,paymentMethod);
+                    p.setLong(10,subtotalCents);p.setLong(11,discountCents);p.setLong(12,totalCents);p.setLong(13,paidCents);p.setLong(14,changeCents);
+                    p.executeUpdate();try(ResultSet k=p.getGeneratedKeys()){if(!k.next())throw new SQLException("Could not create sale record.");id=k.getLong(1);}
                 }
                 for(SaleLine line:cart){
-                    String name,strength,batch;double price;
-                    try(PreparedStatement p=c.prepareStatement("SELECT name,strength,batch,price FROM medicines WHERE id=?")){p.setInt(1,line.getMedicineId());try(ResultSet r=p.executeQuery()){if(!r.next())throw new SQLException("Medicine not found.");name=r.getString(1);strength=r.getString(2);batch=r.getString(3);price=r.getDouble(4);}}
-                    try(PreparedStatement p=c.prepareStatement("UPDATE medicines SET stock=stock-? WHERE id=? AND stock>=?")){p.setInt(1,line.getQuantity());p.setInt(2,line.getMedicineId());p.setInt(3,line.getQuantity());if(p.executeUpdate()!=1)throw new SQLException("Stock changed during checkout. Refresh and retry.");}
-                    try(PreparedStatement p=c.prepareStatement("INSERT INTO sale_items(sale_id,medicine_id,medicine_name,strength,batch,quantity,unit_price,line_total,unit_cost) VALUES(?,?,?,?,?,?,?,?,?)")){p.setLong(1,id);p.setInt(2,line.getMedicineId());p.setString(3,name);p.setString(4,strength);p.setString(5,batch);p.setInt(6,line.getQuantity());p.setDouble(7,price);p.setDouble(8,round(price*line.getQuantity()));Double unitCost=unitCosts.get(line.getMedicineId());if(unitCost==null)p.setNull(9,Types.REAL);else p.setDouble(9,unitCost);p.executeUpdate();}
+                    String name,strength,batch;long priceCents;
+                    try(PreparedStatement p=c.prepareStatement("SELECT name,strength,batch,price_cents FROM medicines WHERE id=? AND deleted_at IS NULL")){
+                        p.setInt(1,line.getMedicineId());try(ResultSet r=p.executeQuery()){
+                            if(!r.next())throw new SQLException("Medicine not found.");
+                            name=r.getString(1);strength=r.getString(2);batch=r.getString(3);priceCents=r.getLong(4);
+                        }
+                    }
+                    try(PreparedStatement p=c.prepareStatement("UPDATE medicines SET stock=stock-? WHERE id=? AND stock>=? AND deleted_at IS NULL")){
+                        p.setInt(1,line.getQuantity());p.setInt(2,line.getMedicineId());p.setInt(3,line.getQuantity());
+                        if(p.executeUpdate()!=1)throw new SQLException("Stock changed during checkout. Refresh and retry.");
+                    }
+                    long lineTotalCents=Math.multiplyExact(priceCents,(long)line.getQuantity());
+                    try(PreparedStatement p=c.prepareStatement("INSERT INTO sale_items(sale_id,medicine_id,medicine_name,strength,batch,quantity,unit_price,line_total,unit_cost,unit_price_cents,line_total_cents,unit_cost_cents) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)")){
+                        p.setLong(1,id);p.setInt(2,line.getMedicineId());p.setString(3,name);p.setString(4,strength);p.setString(5,batch);p.setInt(6,line.getQuantity());
+                        p.setDouble(7,medipharm.util.Money.fromMinorUnits(priceCents));
+                        p.setDouble(8,medipharm.util.Money.fromMinorUnits(lineTotalCents));
+                        Long unitCost=unitCosts.get(line.getMedicineId());
+                        if(unitCost==null){p.setNull(9,Types.REAL);p.setNull(12,Types.INTEGER);}
+                        else{p.setDouble(9,medipharm.util.Money.fromMinorUnits(unitCost));p.setLong(12,unitCost);}
+                        p.setLong(10,priceCents);p.setLong(11,lineTotalCents);p.executeUpdate();
+                    }
                 }
-                try(PreparedStatement p=c.prepareStatement("INSERT INTO sale_payments(sale_id,payment_method,amount) VALUES(?,?,?)")){p.setLong(1,id);p.setString(2,paymentMethod);p.setDouble(3,total);p.executeUpdate();}
-                audit(c,cashier.username,"POS_SALE","sale_id="+id+"; receipt="+receipt+"; total="+total);
-                c.commit();return new CheckoutResult(id,receipt,round(subtotal),round(discount),total,round(amountPaid),change);
-            }catch(Exception e){c.rollback();if(e instanceof SQLException se)throw se;if(e instanceof RuntimeException re)throw re;throw new SQLException("Checkout failed.",e);}
+                try(PreparedStatement p=c.prepareStatement("INSERT INTO sale_payments(sale_id,payment_method,amount,amount_cents) VALUES(?,?,?,?)")){
+                    p.setLong(1,id);p.setString(2,paymentMethod);p.setDouble(3,medipharm.util.Money.fromMinorUnits(totalCents));p.setLong(4,totalCents);p.executeUpdate();
+                }
+                audit(c,cashier.username,"POS_SALE","sale_id="+id+"; receipt="+receipt+"; total_cents="+totalCents);
+                c.commit();
+                return new CheckoutResult(id,receipt,medipharm.util.Money.fromMinorUnits(subtotalCents),
+                        medipharm.util.Money.fromMinorUnits(discountCents),medipharm.util.Money.fromMinorUnits(totalCents),
+                        medipharm.util.Money.fromMinorUnits(paidCents),medipharm.util.Money.fromMinorUnits(changeCents));
+            }catch(Exception e){
+                try{c.rollback();}catch(SQLException rollback){e.addSuppressed(rollback);}
+                if(e instanceof SQLException se)throw se;
+                if(e instanceof RuntimeException re)throw re;
+                throw new SQLException("Checkout failed.",e);
+            }
         }
     }
     public static List<SaleRecord> salesBetween(LocalDate from,LocalDate to)throws SQLException{
-        List<SaleRecord> out=new ArrayList<>();String sql="SELECT id,receipt_no,cashier_username,total,payment_method,status,created_at FROM sales WHERE date(created_at)>=date(?) AND date(created_at)<=date(?) ORDER BY created_at DESC";
-        try(Connection c=Database.getConnection();PreparedStatement p=c.prepareStatement(sql)){p.setString(1,from.toString());p.setString(2,to.toString());try(ResultSet r=p.executeQuery()){while(r.next())out.add(new SaleRecord(r.getLong(1),r.getString(2),r.getString(3),r.getDouble(4),r.getString(5),r.getString(6),r.getString(7)));}}return out;
+        List<SaleRecord> out=new ArrayList<>();String sql="SELECT id,receipt_no,cashier_username,total_cents,payment_method,status,created_at FROM sales WHERE date(created_at)>=date(?) AND date(created_at)<=date(?) ORDER BY created_at DESC";
+        try(Connection c=Database.getConnection();PreparedStatement p=c.prepareStatement(sql)){p.setString(1,from.toString());p.setString(2,to.toString());try(ResultSet r=p.executeQuery()){while(r.next())out.add(new SaleRecord(r.getLong(1),r.getString(2),r.getString(3),medipharm.util.Money.fromMinorUnits(r.getLong(4)),r.getString(5),r.getString(6),r.getString(7)));}}return out;
     }
     public static String receipt(long id)throws SQLException{
         String receiptNo, cashier, createdAt, paymentMethod;
@@ -72,22 +113,22 @@ public final class SalesService {
         StringBuilder rows = new StringBuilder();
         try (Connection c = Database.getConnection();
              PreparedStatement header = c.prepareStatement(
-                     "SELECT receipt_no,cashier_username,subtotal,discount,total,amount_paid,change_due,payment_method,created_at FROM sales WHERE id=?")) {
+                     "SELECT receipt_no,cashier_username,subtotal_cents,discount_cents,total_cents,amount_paid_cents,change_due_cents,payment_method,created_at FROM sales WHERE id=?")) {
             header.setLong(1, id);
             try (ResultSet r = header.executeQuery()) {
                 if (!r.next()) throw new SQLException("Receipt not found.");
                 receiptNo = r.getString("receipt_no");
                 cashier = r.getString("cashier_username");
-                subtotal = r.getDouble("subtotal");
-                discount = r.getDouble("discount");
-                total = r.getDouble("total");
-                amountPaid = r.getDouble("amount_paid");
-                changeDue = r.getDouble("change_due");
+                subtotal = medipharm.util.Money.fromMinorUnits(r.getLong("subtotal_cents"));
+                discount = medipharm.util.Money.fromMinorUnits(r.getLong("discount_cents"));
+                total = medipharm.util.Money.fromMinorUnits(r.getLong("total_cents"));
+                amountPaid = medipharm.util.Money.fromMinorUnits(r.getLong("amount_paid_cents"));
+                changeDue = medipharm.util.Money.fromMinorUnits(r.getLong("change_due_cents"));
                 paymentMethod = r.getString("payment_method");
                 createdAt = r.getString("created_at");
             }
             try (PreparedStatement items = c.prepareStatement(
-                    "SELECT medicine_name,strength,batch,quantity,unit_price,line_total FROM sale_items WHERE sale_id=? ORDER BY id")) {
+                    "SELECT medicine_name,strength,batch,quantity,unit_price_cents,line_total_cents FROM sale_items WHERE sale_id=? ORDER BY id")) {
                 items.setLong(1, id);
                 try (ResultSet r = items.executeQuery()) {
                     while (r.next()) {
@@ -99,8 +140,8 @@ public final class SalesService {
                                 .append(strength.isBlank() ? "" : "<div class='muted'>" + strength + "</div>")
                                 .append(batch.isBlank() ? "" : "<div class='muted'>Batch: " + batch + "</div>")
                                 .append("</td><td class='number'>").append(r.getInt("quantity"))
-                                .append("</td><td class='number'>").append(fmt(r.getDouble("unit_price")))
-                                .append("</td><td class='number'>").append(fmt(r.getDouble("line_total")))
+                                .append("</td><td class='number'>").append(fmt(medipharm.util.Money.fromMinorUnits(r.getLong("unit_price_cents"))))
+                                .append("</td><td class='number'>").append(fmt(medipharm.util.Money.fromMinorUnits(r.getLong("line_total_cents"))))
                                 .append("</td></tr>");
                     }
                 }
@@ -203,46 +244,54 @@ public final class SalesService {
                 .replace("'", "&#39;");
     }
     /** Calculates gross profit from immutable unit-cost snapshots; incomplete transactions are excluded. */
+    /** Calculates gross profit from immutable unit-cost snapshots using integer cents. */
     public static ProfitSummary profitSummary(LocalDate from,LocalDate to)throws SQLException{
         if(from==null||to==null||to.isBefore(from))throw new IllegalArgumentException("A valid report date range is required.");
         String salesSql="""
             WITH sale_costs AS (
-              SELECT s.id,s.total,COUNT(si.id) item_count,
-                     SUM(CASE WHEN si.unit_cost IS NULL THEN 1 ELSE 0 END) uncosted_lines,
-                     SUM(CASE WHEN si.unit_cost IS NOT NULL THEN si.quantity*si.unit_cost ELSE 0 END) cogs
+              SELECT s.id,s.total_cents,COUNT(si.id) item_count,
+                     SUM(CASE WHEN si.unit_cost_cents IS NULL THEN 1 ELSE 0 END) uncosted_lines,
+                     SUM(CASE WHEN si.unit_cost_cents IS NOT NULL THEN si.quantity*si.unit_cost_cents ELSE 0 END) cogs_cents
               FROM sales s LEFT JOIN sale_items si ON si.sale_id=s.id
               WHERE s.status='COMPLETED' AND date(s.created_at) BETWEEN date(?) AND date(?)
-              GROUP BY s.id,s.total
+              GROUP BY s.id,s.total_cents
             )
-            SELECT COALESCE(SUM(total),0) revenue,
-                   COALESCE(SUM(CASE WHEN item_count>0 AND uncosted_lines=0 THEN cogs ELSE 0 END),0) costed_cogs,
-                   COALESCE(SUM(CASE WHEN item_count>0 AND uncosted_lines=0 THEN total ELSE 0 END),0) costed_revenue,
+            SELECT COALESCE(SUM(total_cents),0) revenue_cents,
+                   COALESCE(SUM(CASE WHEN item_count>0 AND uncosted_lines=0 THEN cogs_cents ELSE 0 END),0) costed_cogs_cents,
+                   COALESCE(SUM(CASE WHEN item_count>0 AND uncosted_lines=0 THEN total_cents ELSE 0 END),0) costed_revenue_cents,
                    COALESCE(SUM(CASE WHEN item_count=0 OR uncosted_lines>0 THEN 1 ELSE 0 END),0) uncosted_count,
-                   COALESCE(SUM(CASE WHEN item_count=0 OR uncosted_lines>0 THEN total ELSE 0 END),0) uncosted_revenue
+                   COALESCE(SUM(CASE WHEN item_count=0 OR uncosted_lines>0 THEN total_cents ELSE 0 END),0) uncosted_revenue_cents
             FROM sale_costs
             """;
-        double salesRevenue,salesCogs,costedSalesRevenue,salesUncostedRevenue;long salesUncosted;
+        long salesRevenue,salesCogs,costedSalesRevenue,salesUncostedRevenue,salesUncosted;
         try(Connection c=Database.getConnection();PreparedStatement p=c.prepareStatement(salesSql)){
             p.setString(1,from.toString());p.setString(2,to.toString());
-            try(ResultSet r=p.executeQuery()){r.next();salesRevenue=r.getDouble("revenue");salesCogs=r.getDouble("costed_cogs");costedSalesRevenue=r.getDouble("costed_revenue");salesUncosted=r.getLong("uncosted_count");salesUncostedRevenue=r.getDouble("uncosted_revenue");}
+            try(ResultSet r=p.executeQuery()){r.next();salesRevenue=r.getLong("revenue_cents");salesCogs=r.getLong("costed_cogs_cents");costedSalesRevenue=r.getLong("costed_revenue_cents");salesUncosted=r.getLong("uncosted_count");salesUncostedRevenue=r.getLong("uncosted_revenue_cents");}
         }
         String dispensingSql="""
-            SELECT COALESCE(SUM(total),0) revenue,
-                   COALESCE(SUM(CASE WHEN unit_cost IS NOT NULL THEN quantity*unit_cost ELSE 0 END),0) costed_cogs,
-                   COALESCE(SUM(CASE WHEN unit_cost IS NOT NULL THEN total ELSE 0 END),0) costed_revenue,
-                   COALESCE(SUM(CASE WHEN unit_cost IS NULL THEN 1 ELSE 0 END),0) uncosted_count,
-                   COALESCE(SUM(CASE WHEN unit_cost IS NULL THEN total ELSE 0 END),0) uncosted_revenue
+            SELECT COALESCE(SUM(total_cents),0) revenue_cents,
+                   COALESCE(SUM(CASE WHEN unit_cost_cents IS NOT NULL THEN quantity*unit_cost_cents ELSE 0 END),0) costed_cogs_cents,
+                   COALESCE(SUM(CASE WHEN unit_cost_cents IS NOT NULL THEN total_cents ELSE 0 END),0) costed_revenue_cents,
+                   COALESCE(SUM(CASE WHEN unit_cost_cents IS NULL THEN 1 ELSE 0 END),0) uncosted_count,
+                   COALESCE(SUM(CASE WHEN unit_cost_cents IS NULL THEN total_cents ELSE 0 END),0) uncosted_revenue_cents
             FROM dispensing WHERE date(dispensed_at) BETWEEN date(?) AND date(?)
             """;
-        double dispensingRevenue,dispensingCogs,costedDispensingRevenue,dispensingUncostedRevenue;long dispensingUncosted;
+        long dispensingRevenue,dispensingCogs,costedDispensingRevenue,dispensingUncostedRevenue,dispensingUncosted;
         try(Connection c=Database.getConnection();PreparedStatement p=c.prepareStatement(dispensingSql)){
             p.setString(1,from.toString());p.setString(2,to.toString());
-            try(ResultSet r=p.executeQuery()){r.next();dispensingRevenue=r.getDouble("revenue");dispensingCogs=r.getDouble("costed_cogs");costedDispensingRevenue=r.getDouble("costed_revenue");dispensingUncosted=r.getLong("uncosted_count");dispensingUncostedRevenue=r.getDouble("uncosted_revenue");}
+            try(ResultSet r=p.executeQuery()){r.next();dispensingRevenue=r.getLong("revenue_cents");dispensingCogs=r.getLong("costed_cogs_cents");costedDispensingRevenue=r.getLong("costed_revenue_cents");dispensingUncosted=r.getLong("uncosted_count");dispensingUncostedRevenue=r.getLong("uncosted_revenue_cents");}
         }
-        return new ProfitSummary(round(salesRevenue),round(salesCogs),round(costedSalesRevenue-salesCogs),salesUncosted,round(salesUncostedRevenue),round(dispensingRevenue),round(dispensingCogs),round(costedDispensingRevenue-dispensingCogs),dispensingUncosted,round(dispensingUncostedRevenue));
+        return new ProfitSummary(medipharm.util.Money.fromMinorUnits(salesRevenue),
+                medipharm.util.Money.fromMinorUnits(salesCogs),
+                medipharm.util.Money.fromMinorUnits(costedSalesRevenue-salesCogs),salesUncosted,
+                medipharm.util.Money.fromMinorUnits(salesUncostedRevenue),
+                medipharm.util.Money.fromMinorUnits(dispensingRevenue),
+                medipharm.util.Money.fromMinorUnits(dispensingCogs),
+                medipharm.util.Money.fromMinorUnits(costedDispensingRevenue-dispensingCogs),dispensingUncosted,
+                medipharm.util.Money.fromMinorUnits(dispensingUncostedRevenue));
     }
 
-    public static double salesTotal(LocalDate from,LocalDate to)throws SQLException{try(Connection c=Database.getConnection();PreparedStatement p=c.prepareStatement("SELECT COALESCE(SUM(total),0) FROM sales WHERE status='COMPLETED' AND date(created_at) BETWEEN date(?) AND date(?)")){p.setString(1,from.toString());p.setString(2,to.toString());try(ResultSet r=p.executeQuery()){return r.next()?r.getDouble(1):0;}}}
+    public static double salesTotal(LocalDate from,LocalDate to)throws SQLException{try(Connection c=Database.getConnection();PreparedStatement p=c.prepareStatement("SELECT COALESCE(SUM(total_cents),0) FROM sales WHERE status='COMPLETED' AND date(created_at) BETWEEN date(?) AND date(?)")){p.setString(1,from.toString());p.setString(2,to.toString());try(ResultSet r=p.executeQuery()){return r.next()?medipharm.util.Money.fromMinorUnits(r.getLong(1)):0;}}}
     public static long salesCount(LocalDate from,LocalDate to)throws SQLException{try(Connection c=Database.getConnection();PreparedStatement p=c.prepareStatement("SELECT COUNT(*) FROM sales WHERE status='COMPLETED' AND date(created_at) BETWEEN date(?) AND date(?)")){p.setString(1,from.toString());p.setString(2,to.toString());try(ResultSet r=p.executeQuery()){return r.next()?r.getLong(1):0;}}}
     private static void audit(Connection c,String user,String action,String details)throws SQLException{try(PreparedStatement p=c.prepareStatement("INSERT INTO audit_log(username,action,details) VALUES(?,?,?)")){p.setString(1,user);p.setString(2,action);p.setString(3,details);p.executeUpdate();}}
     private static double round(double n){return Math.round(n*100.0)/100.0;}

@@ -1,0 +1,52 @@
+package medipharm.services;
+
+import medipharm.database.PatientDAO;
+import medipharm.models.Patient;
+
+import java.sql.SQLException;
+import java.util.List;
+
+/** Patient use cases. The registry deliberately has no application-level patient-count limit. */
+public final class PatientService {
+    private PatientService() {}
+
+    public static List<Patient> search(String query) throws SQLException {
+        return PatientDAO.search(query);
+    }
+
+    public static List<Patient> allPatients() throws SQLException {
+        return PatientDAO.all();
+    }
+
+    public static List<Patient> searchPage(String query, int pageSize, long offset) throws SQLException {
+        return PatientDAO.searchPage(query, pageSize, offset);
+    }
+
+    public static long countMatching(String query) throws SQLException {
+        return PatientDAO.countMatching(query);
+    }
+
+    public static long patientCount() throws SQLException {
+        return PatientDAO.count();
+    }
+
+    public static void register(Patient patient) throws SQLException {
+        validate(patient);
+        TransactionManager.run(connection -> {
+            PatientDAO.add(connection, patient);
+            return null;
+        });
+    }
+
+    public static List<String> dispensingHistory(long patientId) throws SQLException {
+        if (patientId <= 0) throw new IllegalArgumentException("A valid patient must be selected.");
+        return PatientDAO.dispensingHistory(patientId);
+    }
+
+    private static void validate(Patient patient) {
+        if (patient == null || patient.getFullName() == null || patient.getFullName().isBlank())
+            throw new IllegalArgumentException("Patient name is required.");
+        if (patient.getAge() != null && (patient.getAge() < 0 || patient.getAge() > 130))
+            throw new IllegalArgumentException("Enter a valid age between 0 and 130.");
+    }
+}
