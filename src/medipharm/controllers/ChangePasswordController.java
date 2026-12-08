@@ -5,7 +5,7 @@ import medipharm.util.NotificationDialog;
 import javafx.fxml.FXML;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
-import medipharm.database.UserDAO;
+import medipharm.services.AuthService;
 import medipharm.models.User;
 
 import java.util.Arrays;
@@ -45,7 +45,7 @@ public class ChangePasswordController {
                 return;
             }
 
-            UserDAO.changePassword(user.id, currentPassword, newPassword);
+            AuthService.changePassword(user.id, currentPassword, newPassword);
             user.mustChangePassword = false;
             messageLabel.setStyle("-fx-text-fill: #167a38; -fx-font-weight: bold;");
             messageLabel.setText("Password changed successfully.");
