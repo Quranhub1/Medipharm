@@ -21,6 +21,7 @@ import medipharm.models.*;
 import medipharm.services.SalesService;
 import medipharm.services.PharmacyBrandingService;
 import medipharm.util.AppLogger;
+import medipharm.util.DominoLoading;
 import medipharm.util.NotificationDialog;
 import medipharm.util.BarcodeImageDecoder;
 import java.util.*;
@@ -38,6 +39,7 @@ public class POSController implements UserAwareController {
     @FXML private Label subtotalLabel,totalLabel,changeLabel,statusLabel;
     private final ObservableList<SaleLine> cart=FXCollections.observableArrayList();
     private User user;
+    private long medicineSearchSequence;
     @Override public void setUser(User user){this.user=user;}
     @FXML public void initialize(){
         medicineNameColumn.setCellValueFactory(c->new SimpleStringProperty(c.getValue().getName()));medicineStrengthColumn.setCellValueFactory(c->new SimpleStringProperty(c.getValue().getStrength()));medicineBatchColumn.setCellValueFactory(c->new SimpleStringProperty(c.getValue().getBatch()));medicineStockColumn.setCellValueFactory(c->new SimpleObjectProperty<>(c.getValue().getStock()));medicinePriceColumn.setCellValueFactory(c->new SimpleObjectProperty<>(c.getValue().getPrice()));
@@ -118,7 +120,22 @@ public class POSController implements UserAwareController {
         }
     }
 
-    private void loadMedicines(){try{medicineTable.setItems(FXCollections.observableArrayList(InventoryService.search(searchField.getText())));statusLabel.setText(medicineTable.getItems().size()+" medicine(s) found.");}catch(Exception e){AppLogger.error("POS medicine search",e);statusLabel.setText("The POS operation failed. Please check the details and try again.");}}
+    private void loadMedicines(){
+        final String query = searchField.getText() == null ? "" : searchField.getText().trim();
+        final long request = ++medicineSearchSequence;
+        DominoLoading.run(medicineTable, "Searching available medicines...",
+                () -> InventoryService.search(query),
+                medicines -> {
+                    if (request != medicineSearchSequence) return;
+                    medicineTable.setItems(FXCollections.observableArrayList(medicines));
+                    statusLabel.setText(medicines.size()+" medicine(s) found.");
+                },
+                error -> {
+                    if (request != medicineSearchSequence) return;
+                    AppLogger.error("POS medicine search",error);
+                    statusLabel.setText("The POS operation failed. Please check the details and try again.");
+                });
+    }
     @FXML private void handleAdd(){
         try{
             Medicine medicine=medicineTable.getSelectionModel().getSelectedItem();
