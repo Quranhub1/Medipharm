@@ -203,6 +203,15 @@ public class POSController implements UserAwareController {
                 .replace("@@CHANGE_DUE@@", money(result.change()));
     }
 
+    private String pharmacyName() {
+        try {
+            return PharmacyBrandingService.getBranding().pharmacyName();
+        } catch (Exception e) {
+            AppLogger.error("Load pharmacy name for receipt fallback", e);
+            return "MEDIPHARM";
+        }
+    }
+
     private String money(double value) {
         return String.format(Locale.ROOT, "%,.2f", value);
     }
@@ -243,7 +252,7 @@ public class POSController implements UserAwareController {
 
     private void showPlainReceipt(SalesService.CheckoutResult result, List<SaleLine> soldItems) {
         StringBuilder text = new StringBuilder();
-        text.append(PharmacyBrandingService.getBranding().pharmacyName() + " - SALES RECEIPT\n")
+        text.append(pharmacyName() + " - SALES RECEIPT\n")
                 .append("Receipt: ").append(result.receiptNo()).append('\n')
                 .append("Cashier: ").append(user == null ? "" : user.username).append('\n')
                 .append("Date: ").append(java.time.LocalDateTime.now()).append("\n\n")
