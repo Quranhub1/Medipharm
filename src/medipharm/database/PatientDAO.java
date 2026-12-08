@@ -34,6 +34,30 @@ public final class PatientDAO {
         return patients;
     }
 
+    public static List<Patient> searchPage(String term, int pageSize, long offset) throws SQLException {
+        if (pageSize < 1 || offset < 0) throw new IllegalArgumentException("Invalid patient page request.");
+        String query = "%" + (term == null ? "" : term.trim()) + "%";
+        List<Patient> patients = new ArrayList<>();
+        String sql = SELECT + " WHERE full_name LIKE ? OR patient_number LIKE ? OR phone LIKE ? "
+                + "ORDER BY full_name COLLATE NOCASE,id LIMIT ? OFFSET ?";
+        try (Connection c = Database.getConnection(); PreparedStatement p = c.prepareStatement(sql)) {
+            p.setString(1, query);p.setString(2, query);p.setString(3, query);
+            p.setInt(4, pageSize);p.setLong(5, offset);
+            try (ResultSet r = p.executeQuery()) { while (r.next()) patients.add(map(r)); }
+        }
+        return patients;
+    }
+
+    public static long countMatching(String term) throws SQLException {
+        String query = "%" + (term == null ? "" : term.trim()) + "%";
+        try (Connection c = Database.getConnection();
+             PreparedStatement p = c.prepareStatement(
+                     "SELECT COUNT(*) FROM patients WHERE full_name LIKE ? OR patient_number LIKE ? OR phone LIKE ?")) {
+            p.setString(1, query);p.setString(2, query);p.setString(3, query);
+            try (ResultSet r = p.executeQuery()) { return r.next() ? r.getLong(1) : 0L; }
+        }
+    }
+
     /** Returns every matching patient. No record-count cap or SQL LIMIT is applied. */
     public static List<Patient> all() throws SQLException { return search(""); }
 
