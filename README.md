@@ -4,7 +4,7 @@ Medipharm is a desktop pharmacy management system for day-to-day community pharm
 
 ## Current application version
 
-**Version: 1.2.0**
+**Version: 1.2.1**
 
 Every distributable application update must increment the version in `pom.xml` and include a matching Git tag in the format `vMAJOR.MINOR.PATCH`. Use semantic versioning:
 
@@ -12,7 +12,7 @@ Every distributable application update must increment the version in `pom.xml` a
 - **MINOR**: backward-compatible features and substantial enhancements.
 - **PATCH**: backward-compatible fixes and small improvements.
 
-The dashboard footer displays the version embedded in the built application. The Windows installer uses the same Maven version. Push a matching version tag (for example, `v1.2.0`) to publish a GitHub Release containing the installer and generated release notes. A tag is rejected by the release workflow if it does not match the version in `pom.xml`.
+The dashboard footer displays the version embedded in the built application. The Windows installer uses the same Maven version. Push a matching version tag (for example, `v1.2.1`) to publish a GitHub Release containing the installer and generated release notes. A tag is rejected by the release workflow if it does not match the version in `pom.xml`.
 
 ## Technology
 
@@ -65,7 +65,11 @@ The dashboard footer displays the version embedded in the built application. The
 - Gross profit is not net profit; it does not deduct overheads such as rent, wages, utilities, or taxes.
 
 ### Security, roles, and pharmacy identity
-- Authenticate users with PBKDF2 password hashes.
+- Authenticate users with PBKDF2 password hashes and persistent per-username throttling: five failed attempts trigger a 15-minute lockout, including attempts against unknown usernames.
+- Require passwords of at least 10 characters with an uppercase letter, a digit, and a symbol; prevent reuse of the current password and the previous five passwords.
+- Use wipeable `char[]` buffers at authentication and password hashing boundaries; clear password fields immediately after submission.
+- Generate an initial administrator credential file with owner-only POSIX permissions where supported; remove it after the bootstrap administrator's first successful login.
+- Log internal exceptions for diagnostics while presenting generic failure messages in the user interface.
 - Support ADMIN, PHARMACIST, and CASHIER roles with role-restricted access to user administration, purchasing, dispensing, and pharmacy settings.
 - Allow administrators to create, activate or deactivate, and reset user accounts.
 - Require users to change temporary passwords when prompted and provide a Change Password screen.
