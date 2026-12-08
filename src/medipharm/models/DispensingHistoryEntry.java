@@ -7,6 +7,8 @@ public record DispensingHistoryEntry(
         String patientNumber,
         String patientName,
         String patientPhone,
+        String patientAge,
+        String patientSex,
         String medicine,
         String batch,
         int quantity,
@@ -20,6 +22,8 @@ public record DispensingHistoryEntry(
     public String getPatientNumber() { return value(patientNumber); }
     public String getPatientName() { return value(patientName); }
     public String getPatientPhone() { return value(patientPhone); }
+    public String getPatientAge() { return value(patientAge); }
+    public String getPatientSex() { return value(patientSex); }
     public String getMedicine() { return value(medicine); }
     public String getBatch() { return value(batch); }
     public String getQuantity() { return Integer.toString(quantity); }
