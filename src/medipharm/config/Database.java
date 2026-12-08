@@ -52,13 +52,13 @@ public final class Database {
             addColumnIfMissing(c,"patients","updated_at","TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP");
             addColumnIfMissing(c,"users","updated_at","TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP");
             addColumnIfMissing(c,"suppliers","updated_at","TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP");
-            addColumnIfMissing(c,"sales","updated_at","TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP");
             addColumnIfMissing(c,"dispensing","updated_at","TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP");
             addColumnIfMissing(c,"purchases","updated_at","TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP");addColumnIfMissing(c,"medicines","barcode","TEXT");addColumnIfMissing(c,"medicines","category","TEXT");addColumnIfMissing(c,"medicines","cost_price","REAL NOT NULL DEFAULT 0");addColumnIfMissing(c,"medicines","dosage_form","TEXT");
             addColumnIfMissing(c,"dispensing","patient_id","INTEGER REFERENCES patients(id)");addColumnIfMissing(c,"dispensing","diagnosis","TEXT");addColumnIfMissing(c,"dispensing","prescription_ref","TEXT");
             s.executeUpdate("CREATE TABLE IF NOT EXISTS sales(id INTEGER PRIMARY KEY AUTOINCREMENT,receipt_no TEXT NOT NULL UNIQUE,cashier_user_id INTEGER,cashier_username TEXT NOT NULL,subtotal REAL NOT NULL,discount REAL NOT NULL DEFAULT 0,total REAL NOT NULL,amount_paid REAL NOT NULL,change_due REAL NOT NULL DEFAULT 0,payment_method TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'COMPLETED',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,FOREIGN KEY(cashier_user_id) REFERENCES users(id))");
             s.executeUpdate("CREATE TABLE IF NOT EXISTS sale_items(id INTEGER PRIMARY KEY AUTOINCREMENT,sale_id INTEGER NOT NULL,medicine_id INTEGER NOT NULL,medicine_name TEXT NOT NULL,strength TEXT,batch TEXT,quantity INTEGER NOT NULL CHECK(quantity>0),unit_price REAL NOT NULL,line_total REAL NOT NULL,unit_cost REAL,FOREIGN KEY(sale_id) REFERENCES sales(id) ON DELETE CASCADE,FOREIGN KEY(medicine_id) REFERENCES medicines(id))");
             s.executeUpdate("CREATE TABLE IF NOT EXISTS sale_payments(id INTEGER PRIMARY KEY AUTOINCREMENT,sale_id INTEGER NOT NULL,payment_method TEXT NOT NULL,amount REAL NOT NULL,reference TEXT,paid_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,FOREIGN KEY(sale_id) REFERENCES sales(id) ON DELETE CASCADE)");
+            addColumnIfMissing(c,"sales","updated_at","TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP");
             addColumnIfMissing(c,"sale_items","unit_cost","REAL");addColumnIfMissing(c,"dispensing","unit_cost","REAL");
             // Integer minor-unit columns are the canonical money representation.
             addColumnIfMissing(c,"medicines","price_cents","INTEGER NOT NULL DEFAULT 0");
