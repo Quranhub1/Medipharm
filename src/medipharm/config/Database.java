@@ -194,7 +194,7 @@ public final class Database {
                 Files.move(temporary, DATABASE_FILE, StandardCopyOption.REPLACE_EXISTING);
             }
             return rollback;
-        } catch (IOException | SQLException | RuntimeException failure) {
+        } catch (IOException | RuntimeException failure) {
             Files.deleteIfExists(temporary);
             throw failure;
         }
