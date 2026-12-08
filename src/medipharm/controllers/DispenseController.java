@@ -13,8 +13,6 @@ import medipharm.models.Patient;
 import medipharm.models.User;
 import medipharm.services.DispensingService;
 
-import java.time.LocalDate;
-import java.util.stream.Collectors;
 
 public class DispenseController implements UserAwareController {
     @FXML private ComboBox<Medicine> medicineBox;
@@ -33,19 +31,11 @@ public class DispenseController implements UserAwareController {
     }
 
     private void loadMedicines(){
-        try{
-            medicineBox.setItems(FXCollections.observableArrayList(
-                InventoryService.medicines().stream()
-                    .filter(m->m.getStock()>0&&isDispensableExpiry(m.getExpiry()))
-                    .collect(Collectors.toList())
-            ));
-        }catch(Exception e){ AppLogger.error("DispenseController operation", e);statusLabel.setText("The dispensing operation failed. Please check the details and try again.");}
-    }
-
-    private boolean isDispensableExpiry(String value){
-        if(value==null||value.isBlank())return false;
-        try{return !LocalDate.parse(value.trim()).isBefore(LocalDate.now());}
-        catch(Exception ignored){return false;}
+        try{medicineBox.setItems(FXCollections.observableArrayList(InventoryService.dispensableMedicines()));}
+        catch(Exception error){
+            AppLogger.error("Load dispensable medicine batches",error);
+            statusLabel.setText("The medicine list is temporarily unavailable.");
+        }
     }
 
     private void loadPatients(String query){
