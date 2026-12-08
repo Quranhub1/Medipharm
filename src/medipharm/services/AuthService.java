@@ -12,7 +12,7 @@ public final class AuthService {
         return UserDAO.authenticate(username, password);
     }
 
-    public static void changePassword(long userId, char[] currentPassword, char[] newPassword) throws SQLException {
+    public static long getLockoutRemainingSeconds(String username) throws SQLException {\n        return UserDAO.getLockoutRemainingSeconds(username);\n    }\n\n    public static void changePassword(long userId, char[] currentPassword, char[] newPassword) throws SQLException {
         if (userId <= 0) throw new IllegalArgumentException("A valid signed-in user is required.");
         UserDAO.changePassword(Math.toIntExact(userId), currentPassword, newPassword);
     }
