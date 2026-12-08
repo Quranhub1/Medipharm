@@ -2,6 +2,7 @@ package medipharm.controllers;
 
 
 import medipharm.util.AppLogger;
+import medipharm.util.NotificationDialog;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
@@ -62,9 +63,12 @@ public class DispenseController implements UserAwareController {
             Patient patient=patientBox.getValue();
             long id=DispensingService.dispense(medicine.getId(),patient==null?null:patient.getId(),quantity,user.username,null,null);
             statusLabel.setText("Dispensing recorded. Transaction #"+id);
+            NotificationDialog.success("Dispensing recorded. Transaction #"+id, "Dispensing completed");
             quantityField.clear();
             loadMedicines();
-        }catch(NumberFormatException e){AppLogger.error("Validate dispensing quantity",e);statusLabel.setText("Dispensing failed: enter a whole-number quantity.");}
-        catch(Exception e){ AppLogger.error("DispenseController operation", e);statusLabel.setText("Dispensing failed: "+e.getMessage());}
+        }catch(NumberFormatException e){AppLogger.error("Validate dispensing quantity",e);statusLabel.setText("Dispensing failed: enter a whole-number quantity.");
+            NotificationDialog.warning("Enter a whole-number quantity.", "Check dispensing quantity");}
+        catch(Exception e){ AppLogger.error("DispenseController operation", e);statusLabel.setText("Dispensing failed: "+e.getMessage());
+            NotificationDialog.error("Dispensing failed: "+e.getMessage(), "Dispensing failed");}
     }
 }

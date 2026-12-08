@@ -2,6 +2,7 @@ package medipharm.controllers;
 
 
 import medipharm.util.AppLogger;
+import medipharm.util.NotificationDialog;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
@@ -112,7 +113,8 @@ public class InventoryController implements UserAwareController {
             clear();
             loadMedicines();
             statusLabel.setText("Medicine / batch added successfully.");
-        } catch(Exception e) { AppLogger.error("InventoryController operation", e); statusLabel.setText("Could not add medicine: "+e.getMessage()); }
+            NotificationDialog.success("Medicine / batch added successfully.", "Medicine added");
+        } catch(Exception e) { AppLogger.error("InventoryController operation", e); statusLabel.setText("Could not add medicine: "+e.getMessage()); NotificationDialog.error("Could not add medicine: "+e.getMessage(), "Medicine save failed"); }
     }
 
     private double parsePositiveMoney(String value,String field) {

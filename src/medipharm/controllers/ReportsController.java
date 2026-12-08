@@ -14,6 +14,7 @@ import medipharm.config.Database;
 import medipharm.models.*;
 import medipharm.services.SalesService;
 import medipharm.util.AppLogger;
+import medipharm.util.NotificationDialog;
 import java.awt.Desktop;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -57,7 +58,7 @@ public class ReportsController implements UserAwareController {
         }catch(Exception e){
             AppLogger.error("Retrieve historical receipt for reprinting",e);
             statusLabel.setText("Could not retrieve receipt "+selected.receiptNo()+": "+describeError(e));
-            new Alert(Alert.AlertType.ERROR,"Could not retrieve the selected receipt.\n"+describeError(e)).showAndWait();
+            NotificationDialog.error("Could not retrieve the selected receipt.\n"+describeError(e), "Receipt retrieval failed");
         }
     }
 
@@ -93,7 +94,7 @@ public class ReportsController implements UserAwareController {
                 if(job.showPrintDialog(dialog.getDialogPane().getScene().getWindow())){
                     try{
                         webView.getEngine().print(job);
-                        if(job.endJob())statusLabel.setText("Historical receipt "+sale.receiptNo()+" sent to printer.");
+                        if(job.endJob()){statusLabel.setText("Historical receipt "+sale.receiptNo()+" sent to printer.");NotificationDialog.success("Historical receipt "+sale.receiptNo()+" sent to printer.", "Receipt printed");}
                         else statusLabel.setText("The printer did not accept receipt "+sale.receiptNo()+".");
                     }catch(Exception e){
                         AppLogger.error("Print historical receipt",e);
@@ -125,10 +126,11 @@ public class ReportsController implements UserAwareController {
             Files.writeString(file,html,StandardCharsets.UTF_8);
             Desktop.getDesktop().browse(file.toUri());
             statusLabel.setText("Receipt "+sale.receiptNo()+" opened in your browser. Use the browser's Print command.");
+            NotificationDialog.success("Receipt "+sale.receiptNo()+" opened in your browser. Use the browser Print command.", "Receipt opened");
         }catch(Exception e){
             AppLogger.error("Open historical receipt in system browser",e);
             statusLabel.setText("Receipt preview and browser opening failed: "+describeError(e));
-            new Alert(Alert.AlertType.ERROR,"Could not open the historical receipt for printing.\n"+describeError(e)).showAndWait();
+            NotificationDialog.error("Could not open the historical receipt for printing.\n"+describeError(e), "Receipt preview failed");
         }
     }
 
