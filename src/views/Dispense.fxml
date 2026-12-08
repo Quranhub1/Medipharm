@@ -1,15 +1,63 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<?import javafx.scene.control.*?><?import javafx.scene.layout.*?>
-<AnchorPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="medipharm.controllers.DispenseController">
- <VBox spacing="15" style="-fx-padding:25;">
-  <Label text="Dispense Medicine" maxWidth="Infinity" alignment="CENTER" textAlignment="CENTER" style="-fx-font-size:22px;-fx-font-weight:bold;"/>
-  <Label text="Medicine batch"/>
-  <ComboBox fx:id="medicineBox" promptText="Select an in-stock, unexpired medicine batch" maxWidth="Infinity"/>
-  <Label text="Patient (optional)"/>
-  <HBox spacing="8"><TextField fx:id="patientSearchField" promptText="Search patient name, number or phone" HBox.hgrow="ALWAYS"/><Button text="FIND" onAction="#handlePatientSearch"/></HBox>
-  <ComboBox fx:id="patientBox" promptText="Select a registered patient (optional)" maxWidth="Infinity"/>
-  <TextField fx:id="quantityField" promptText="Quantity to dispense"/>
-  <Button text="Dispense" onAction="#handleDispense"/>
-  <Label fx:id="statusLabel" wrapText="true"/>
- </VBox>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<AnchorPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="medipharm.controllers.DispenseController">
+    <VBox spacing="12" AnchorPane.topAnchor="0" AnchorPane.rightAnchor="0"
+          AnchorPane.bottomAnchor="0" AnchorPane.leftAnchor="0"
+          style="-fx-padding:20;">
+        <Label text="Dispense Medicine" maxWidth="Infinity" alignment="CENTER"
+               style="-fx-font-size:22px;-fx-font-weight:bold;"/>
+        <GridPane hgap="10" vgap="8">
+            <columnConstraints>
+                <ColumnConstraints minWidth="110"/>
+                <ColumnConstraints hgrow="ALWAYS"/>
+            </columnConstraints>
+            <Label text="Medicine batch" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+            <ComboBox fx:id="medicineBox" promptText="Select an in-stock, unexpired medicine batch"
+                      maxWidth="Infinity" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+            <Label text="Patient (optional)" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+            <VBox spacing="6" GridPane.rowIndex="1" GridPane.columnIndex="1">
+                <HBox spacing="8">
+                    <TextField fx:id="patientSearchField" promptText="Search patient name, number or phone"
+                               HBox.hgrow="ALWAYS"/>
+                    <Button text="FIND PATIENT" onAction="#handlePatientSearch"/>
+                </HBox>
+                <ComboBox fx:id="patientBox" promptText="Select a registered patient (optional)"
+                          maxWidth="Infinity"/>
+            </VBox>
+            <Label text="Quantity" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+            <TextField fx:id="quantityField" promptText="Quantity to dispense"
+                       GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+        </GridPane>
+        <HBox spacing="10" alignment="CENTER_LEFT">
+            <Button text="DISPENSE MEDICINE" onAction="#handleDispense"/>
+            <Label fx:id="statusLabel" wrapText="true" HBox.hgrow="ALWAYS"/>
+        </HBox>
+        <Separator/>
+        <HBox spacing="10" alignment="CENTER_LEFT">
+            <Label text="Dispensing Records" style="-fx-font-size:17px;-fx-font-weight:bold;"
+                   HBox.hgrow="ALWAYS"/>
+            <Button text="REFRESH" onAction="#handleRefreshHistory"/>
+        </HBox>
+        <Label text="Each successful dispense is recorded below with its patient, medicine batch, quantity, value and dispensing user."
+               wrapText="true"/>
+        <TableView fx:id="dispensingTable" prefHeight="330" minHeight="180"
+                   VBox.vgrow="ALWAYS" columnResizePolicy="CONSTRAINED_RESIZE_POLICY">
+            <columns>
+                <TableColumn fx:id="transactionColumn" text="Transaction" prefWidth="85"/>
+                <TableColumn fx:id="dateColumn" text="Date / Time" prefWidth="145"/>
+                <TableColumn fx:id="patientNumberColumn" text="Patient No." prefWidth="95"/>
+                <TableColumn fx:id="patientNameColumn" text="Patient Name" prefWidth="145"/>
+                <TableColumn fx:id="patientPhoneColumn" text="Phone" prefWidth="105"/>
+                <TableColumn fx:id="medicineColumn" text="Medicine / Strength" prefWidth="165"/>
+                <TableColumn fx:id="batchColumn" text="Batch" prefWidth="90"/>
+                <TableColumn fx:id="quantityColumn" text="Qty" prefWidth="55"/>
+                <TableColumn fx:id="totalColumn" text="Total" prefWidth="85"/>
+                <TableColumn fx:id="dispensedByColumn" text="Dispensed By" prefWidth="105"/>
+                <TableColumn fx:id="prescriptionColumn" text="Prescription Ref." prefWidth="110"/>
+            </columns>
+        </TableView>
+        <Label fx:id="historyStatusLabel" text="Loading dispensing records..." wrapText="true"/>
+    </VBox>
 </AnchorPane>
