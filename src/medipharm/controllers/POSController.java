@@ -191,7 +191,7 @@ public class POSController implements UserAwareController {
                 .replace("@@PHARMACY_NAME@@", escapeReceiptHtml(branding.pharmacyName()))
                 .replace("@@PHARMACY_MOTTO@@", escapeReceiptHtml(branding.motto()))
                 .replace("@@LOGO_MARKUP@@", logoMarkup.isBlank()
-                        ? "<div class='brand-mark'>M</div>" : logoMarkup)
+                        ? "<div class='brand-mark'>P</div>" : logoMarkup)
                 .replace("@@CREATED_AT@@", escapeReceiptHtml(date))
                 .replace("@@CASHIER@@", escapeReceiptHtml(cashier))
                 .replace("@@PAYMENT_METHOD@@", escapeReceiptHtml(Objects.toString(paymentMethodBox.getValue(), "")))
@@ -205,10 +205,19 @@ public class POSController implements UserAwareController {
 
     private String pharmacyName() {
         try {
-            return pharmacyName();
+            return PharmacyBrandingService.getBranding().pharmacyName();
         } catch (Exception e) {
             AppLogger.error("Load pharmacy name for receipt fallback", e);
             return "MEDIPHARM";
+        }
+    }
+
+    private String pharmacyMotto() {
+        try {
+            return PharmacyBrandingService.getBranding().motto();
+        } catch (Exception e) {
+            AppLogger.error("Load pharmacy motto for receipt fallback", e);
+            return "PHARMACY MANAGEMENT SYSTEM";
         }
     }
 
@@ -270,7 +279,7 @@ public class POSController implements UserAwareController {
                 .append("\nPaid: ").append(String.format(Locale.ROOT, "%.2f", result.paid()))
                 .append("\nChange: ").append(String.format(Locale.ROOT, "%.2f", result.change()))
                 .append("\nPayment: ").append(paymentMethodBox.getValue())
-                .append("\n\nThank you for choosing ").append(PharmacyBrandingService.getBranding().pharmacyName()).append(".");
+                .append("\n\nThank you for choosing ").append(pharmacyName()).append(".");
 
         TextArea area = new TextArea(text.toString());
         area.setEditable(false);
@@ -280,7 +289,7 @@ public class POSController implements UserAwareController {
         ButtonType print = new ButtonType("PRINT", ButtonBar.ButtonData.OTHER);
         ButtonType close = new ButtonType("CLOSE", ButtonBar.ButtonData.CANCEL_CLOSE);
         Dialog<ButtonType> dialog = new Dialog<>();
-        dialog.setTitle(PharmacyBrandingService.getBranding().pharmacyName() + " - Receipt fallback");
+        dialog.setTitle(pharmacyName() + " - Receipt fallback");
         dialog.getDialogPane().getButtonTypes().addAll(print, close);
         dialog.getDialogPane().setContent(area);
         dialog.showAndWait().ifPresent(choice -> {
