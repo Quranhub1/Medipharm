@@ -208,7 +208,8 @@ public class LoginController {
 
                 if (clockTimeline != null) clockTimeline.stop();
                 Stage stage = (Stage) usernameField.getScene().getWindow();
-                stage.setScene(new Scene(root, 1100, 700));
+                stage.setScene(new Scene(root, 1180, 760));
+                stage.setMaximized(true);
                 stage.setTitle(PharmacyBrandingService.getBranding().pharmacyName());
                 controller.setUser(result.user());
             } catch (Exception exception) {
