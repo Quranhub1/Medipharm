@@ -1,15 +1,110 @@
 package medipharm.controllers;
 
+import javafx.application.Platform;
+import javafx.collections.FXCollections;
+import javafx.fxml.FXML;
+import javafx.scene.control.*;
+import medipharm.database.PatientDAO;
+import medipharm.models.Patient;
 import medipharm.util.AppLogger;
-import javafx.collections.FXCollections;import javafx.fxml.FXML;import javafx.scene.control.*;import medipharm.database.PatientDAO;import medipharm.models.Patient;
+
 public class PatientsController {
- @FXML private TableView<Patient> patientsTable;@FXML private TableColumn<Patient,String> numberColumn,nameColumn,phoneColumn;@FXML private TextField numberField,nameField,phoneField,ageField,searchField;@FXML private ComboBox<String> sexBox;@FXML private TextArea allergiesArea,notesArea,historyArea;@FXML private Label statusLabel;
- @FXML public void initialize(){numberColumn.setCellValueFactory(c->new javafx.beans.property.SimpleStringProperty(c.getValue().getPatientNumber()));nameColumn.setCellValueFactory(c->new javafx.beans.property.SimpleStringProperty(c.getValue().getFullName()));phoneColumn.setCellValueFactory(c->new javafx.beans.property.SimpleStringProperty(c.getValue().getPhone()));sexBox.setItems(FXCollections.observableArrayList("FEMALE","MALE","OTHER","PREFER NOT TO SAY"));sexBox.setPromptText("Sex (optional)");sexBox.setVisibleRowCount(4);patientsTable.getSelectionModel().selectedItemProperty().addListener((o,a,b)->showHistory(b));load();}
- @FXML private void handleSearch(){load();}
- private void load(){try{patientsTable.setItems(FXCollections.observableArrayList(PatientDAO.search(searchField.getText())));statusLabel.setText(patientsTable.getItems().size()+" patient(s)");}catch(Exception e){ AppLogger.error("PatientsController operation", e);statusLabel.setText("Patient load failed: "+e.getMessage());}}
- @FXML private void handleAdd(){try{Integer age=ageField.getText().isBlank()?null:Integer.valueOf(ageField.getText().trim());if(age!=null&&(age<0||age>130))throw new IllegalArgumentException("Enter a valid age");PatientDAO.add(new Patient(0,blank(numberField.getText()),nameField.getText(),blank(phoneField.getText()),age,sexBox.getValue(),blank(allergiesArea.getText()),blank(notesArea.getText())));clear();load();statusLabel.setText("Patient registered");}catch(Exception e){ AppLogger.error("PatientsController operation", e);statusLabel.setText("Could not save patient: "+e.getMessage());}}
- private void showHistory(Patient p){if(historyArea==null)return;if(p==null){historyArea.clear();return;}try{historyArea.setText(String.join("\n",PatientDAO.dispensingHistory(p.getId())));}catch(Exception e){ AppLogger.error("PatientsController operation", e);historyArea.setText("History unavailable: "+e.getMessage());}}
- @FXML private void handleClear(){clear();}
- private void clear(){numberField.clear();nameField.clear();phoneField.clear();ageField.clear();sexBox.getSelectionModel().clearSelection();allergiesArea.clear();notesArea.clear();}
- private String blank(String s){return s==null||s.isBlank()?null:s.trim();}
+    @FXML private TableView<Patient> patientsTable;
+    @FXML private TableColumn<Patient,String> numberColumn,nameColumn,phoneColumn;
+    @FXML private TextField numberField,nameField,phoneField,ageField,searchField;
+    @FXML private ComboBox<String> sexBox;
+    @FXML private TextArea allergiesArea,notesArea,historyArea;
+    @FXML private Label statusLabel;
+    @FXML private Button savePatientButton;
+    private boolean saveInProgress;
+
+    @FXML public void initialize() {
+        numberColumn.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(c.getValue().getPatientNumber()));
+        nameColumn.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(c.getValue().getFullName()));
+        phoneColumn.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(c.getValue().getPhone()));
+        sexBox.setItems(FXCollections.observableArrayList("FEMALE","MALE","OTHER","PREFER NOT TO SAY"));
+        sexBox.setPromptText("Sex (optional)");
+        sexBox.setVisibleRowCount(4);
+        patientsTable.getSelectionModel().selectedItemProperty().addListener((o,a,b) -> showHistory(b));
+        load();
+    }
+
+    @FXML private void handleSearch() { load(); }
+
+    private void load() {
+        try {
+            patientsTable.setItems(FXCollections.observableArrayList(PatientDAO.search(searchField.getText())));
+            statusLabel.setText(patientsTable.getItems().size() + " patient(s)");
+        } catch (Exception e) {
+            AppLogger.error("Load patient registry", e);
+            statusLabel.setText("Patient list could not be refreshed: " + e.getMessage());
+        }
+    }
+
+    @FXML private void handleAdd() {
+        // Ignore a second click/event while the previous save is being processed.
+        if (saveInProgress) return;
+        String fullName = nameField.getText() == null ? "" : nameField.getText().trim();
+        if (fullName.isEmpty()) {
+            statusLabel.setText("Enter the patient's full name before saving.");
+            nameField.requestFocus();
+            return;
+        }
+
+        saveInProgress = true;
+        if (savePatientButton != null) savePatientButton.setDisable(true);
+        try {
+            Integer age = ageField.getText() == null || ageField.getText().isBlank()
+                    ? null : Integer.valueOf(ageField.getText().trim());
+            if (age != null && (age < 0 || age > 130)) {
+                throw new IllegalArgumentException("Enter a valid age between 0 and 130.");
+            }
+            Patient patient = new Patient(0, blank(numberField.getText()), fullName,
+                    blank(phoneField.getText()), age, sexBox.getValue(),
+                    blank(allergiesArea.getText()), blank(notesArea.getText()));
+            PatientDAO.add(patient);
+
+            // The insert has completed. Refresh failures must never be reported as a
+            // failed save because that can lead users to submit the same patient again.
+            clear();
+            load();
+            statusLabel.setText("Patient registered successfully.");
+        } catch (NumberFormatException e) {
+            statusLabel.setText("Age must be a whole number.");
+        } catch (IllegalArgumentException e) {
+            statusLabel.setText(e.getMessage());
+        } catch (Exception e) {
+            AppLogger.error("Save patient", e);
+            statusLabel.setText("Patient could not be saved: " + e.getMessage());
+        } finally {
+            // Keep the button locked until the current JavaFX event has completed,
+            // preventing rapid repeated clicks from submitting the now-cleared form.
+            Platform.runLater(() -> {
+                saveInProgress = false;
+                if (savePatientButton != null) savePatientButton.setDisable(false);
+            });
+        }
+    }
+
+    private void showHistory(Patient patient) {
+        if (historyArea == null) return;
+        if (patient == null) { historyArea.clear(); return; }
+        try {
+            historyArea.setText(String.join("\n", PatientDAO.dispensingHistory(patient.getId())));
+        } catch (Exception e) {
+            AppLogger.error("Load patient dispensing history", e);
+            historyArea.setText("History unavailable: " + e.getMessage());
+        }
+    }
+
+    @FXML private void handleClear() { clear(); }
+
+    private void clear() {
+        numberField.clear(); nameField.clear(); phoneField.clear(); ageField.clear();
+        sexBox.getSelectionModel().clearSelection(); allergiesArea.clear(); notesArea.clear();
+    }
+
+    private String blank(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
+    }
 }
