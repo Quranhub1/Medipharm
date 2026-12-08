@@ -74,6 +74,22 @@ public final class AlertService {
         );
     }
 
+    public static Settings settingsFromForm(String warningDays,String criticalDays,String criticalStock,
+                                            String lowStock,String refreshSeconds,boolean expiredEnabled,
+                                            boolean expiryEnabled,boolean lowStockEnabled,boolean outOfStockEnabled) {
+        return new Settings(parseSetting(warningDays,"Expiry warning days"),
+                parseSetting(criticalDays,"Critical expiry days"),
+                parseSetting(criticalStock,"Critical stock units"),
+                parseSetting(lowStock,"Low-stock units"),
+                parseSetting(refreshSeconds,"Refresh interval"),
+                expiredEnabled,expiryEnabled,lowStockEnabled,outOfStockEnabled);
+    }
+
+    private static int parseSetting(String value,String label) {
+        try{return Integer.parseInt(value==null?"":value.trim());}
+        catch(NumberFormatException error){throw new IllegalArgumentException(label+" must be a whole number.");}
+    }
+
     public static void saveSettings(Settings settings) throws SQLException {
         Objects.requireNonNull(settings, "Alert settings are required.");
         if (settings.expiryWarningDays() < 1 || settings.expiryWarningDays() > 365)
