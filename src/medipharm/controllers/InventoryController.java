@@ -92,7 +92,7 @@ public class InventoryController implements UserAwareController {
 
     private void loadMedicines() {
         try { medicineTable.setItems(FXCollections.observableArrayList(MedicineDAO.getAllMedicines())); }
-        catch(Exception e) { AppLogger.error("InventoryController operation", e); statusLabel.setText("Database error: "+e.getMessage()); }
+        catch(Exception e) { AppLogger.error("InventoryController operation", e); statusLabel.setText("The inventory operation failed. Please check the details and try again."); }
     }
 
     @FXML private void handleAdd() {
@@ -116,7 +116,7 @@ public class InventoryController implements UserAwareController {
             loadMedicines();
             statusLabel.setText("Medicine / batch added successfully.");
             NotificationDialog.success("Medicine / batch added successfully.", "Medicine added");
-        } catch(Exception e) { AppLogger.error("InventoryController operation", e); statusLabel.setText("Could not add medicine: "+e.getMessage()); NotificationDialog.error("Could not add medicine: "+e.getMessage(), "Medicine save failed"); }
+        } catch(Exception e) { AppLogger.error("InventoryController operation", e); statusLabel.setText("The inventory operation failed. Please check the details and try again."); NotificationDialog.error("The inventory operation failed. Please check the details and try again.", "Operation failed"); }
     }
 
     private double parsePositiveMoney(String value,String field) {

@@ -144,7 +144,7 @@ public class ReportsController implements UserAwareController {
         Throwable root=error;
         while(root.getCause()!=null&&root.getCause()!=root)root=root.getCause();
         String message=root.getMessage();
-        return root.getClass().getSimpleName()+(message==null||message.isBlank()?"":": "+message);
+        return "The receipt operation failed. Please try again.";
     }
 
     private void refresh(){
@@ -169,7 +169,7 @@ public class ReportsController implements UserAwareController {
             grossProfitLabel.setText(String.format(Locale.ROOT,"%.2f",profit.knownGrossProfit()));uncostedTransactionsLabel.setText(String.valueOf(profit.uncostedTransactions()));
             uncostedRevenueLabel.setText(String.format(Locale.ROOT,"%.2f",profit.uncostedRevenue()));
             statusLabel.setText(rows.size()+" POS sale(s). Gross profit includes fully costed POS sales and dispensing only. Uncosted transactions are excluded; purchases are not deducted again because COGS is recognized when stock is sold or dispensed.");
-        }catch(Exception e){AppLogger.error("Refresh sales and pharmacy reports",e);statusLabel.setText("Report failed: "+e.getMessage());}
+        }catch(Exception e){AppLogger.error("Refresh sales and pharmacy reports",e);statusLabel.setText("The report operation failed. Please refresh and try again.");}
     }
 
     private String count(Connection c,String sql,LocalDate from,LocalDate to)throws SQLException{

@@ -18,4 +18,4 @@ jobs:
           java-version: '21'
           cache: maven
       - name: Compile and package
-        run: mvn --batch-mode --no-transfer-progress clean package -DskipTests
+        run: mvn --batch-mode --no-transfer-progress clean verify

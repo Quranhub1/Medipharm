@@ -38,7 +38,7 @@ public class PatientsController {
             statusLabel.setText(patientsTable.getItems().size() + " patient(s)");
         } catch (Exception e) {
             AppLogger.error("Load patient registry", e);
-            statusLabel.setText("Patient list could not be refreshed: " + e.getMessage());
+            statusLabel.setText("The patient operation failed. Please check the details and try again.");
         }
     }
 
@@ -75,12 +75,12 @@ public class PatientsController {
             statusLabel.setText("Age must be a whole number.");
             NotificationDialog.warning("Age must be a whole number.", "Check patient details");
         } catch (IllegalArgumentException e) {
-            statusLabel.setText(e.getMessage());
+            statusLabel.setText("The patient operation failed. Please check the details and try again.");
             NotificationDialog.warning(e.getMessage(), "Check patient details");
         } catch (Exception e) {
             AppLogger.error("Save patient", e);
-            statusLabel.setText("Patient could not be saved: " + e.getMessage());
-            NotificationDialog.error("Patient could not be saved: " + e.getMessage(), "Patient save failed");
+            statusLabel.setText("The patient operation failed. Please check the details and try again.");
+            NotificationDialog.error("The patient operation failed. Please check the details and try again.", "Operation failed");
         } finally {
             // Keep the button locked until the current JavaFX event has completed,
             // preventing rapid repeated clicks from submitting the now-cleared form.
@@ -98,7 +98,7 @@ public class PatientsController {
             historyArea.setText(String.join("\n", PatientDAO.dispensingHistory(patient.getId())));
         } catch (Exception e) {
             AppLogger.error("Load patient dispensing history", e);
-            historyArea.setText("History unavailable: " + e.getMessage());
+            historyArea.setText("Patient history is temporarily unavailable.");
         }
     }
 
