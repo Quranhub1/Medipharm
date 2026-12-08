@@ -23,6 +23,7 @@ public final class UserDAO {
         String attemptKey = normalized.toLowerCase(Locale.ROOT);
         if (password == null) return null;
 
+        try {
         try (Connection c = Database.getConnection()) {
             c.setAutoCommit(false);
             try {
@@ -80,6 +81,7 @@ public final class UserDAO {
                 throw new SQLException("Authentication could not be completed.", e);
             }
         }
+        } finally { Arrays.fill(password, '\0'); }
     }
 
     private static boolean isLocked(Connection c, String key) throws SQLException {
@@ -144,6 +146,7 @@ public final class UserDAO {
     }
 
     public static void createUser(String username, char[] password, String role, String actor) throws SQLException {
+        try {
         if (username == null || !username.matches("[A-Za-z0-9._-]{3,40}"))
             throw new IllegalArgumentException("Username must be 3–40 characters (letters, numbers, dot, underscore or hyphen).");
         PasswordPolicy.validate(password);
@@ -167,6 +170,7 @@ public final class UserDAO {
                 throw new SQLException("User creation failed.", e);
             }
         }
+        } finally { if (password != null) Arrays.fill(password, '\0'); }
     }
 
     public static void setActive(int userId, boolean active, String actor) throws SQLException {
@@ -205,6 +209,7 @@ public final class UserDAO {
     }
 
     public static void resetPassword(int userId, char[] newPassword, String actor) throws SQLException {
+        try {
         PasswordPolicy.validate(newPassword);
         String newSalt = PasswordHasher.newSalt(), newHash = PasswordHasher.hash(newPassword, newSalt);
         try (Connection c = Database.getConnection()) {
@@ -225,9 +230,11 @@ public final class UserDAO {
                 throw new SQLException("Password reset failed.", e);
             }
         }
+        } finally { if (newPassword != null) Arrays.fill(newPassword, '\0'); }
     }
 
     public static void changePassword(int userId, char[] currentPassword, char[] newPassword) throws SQLException {
+        try {
         if (currentPassword == null || currentPassword.length == 0)
             throw new IllegalArgumentException("Enter your current password.");
         PasswordPolicy.validate(newPassword);
@@ -278,6 +285,10 @@ public final class UserDAO {
                 if (e instanceof IllegalArgumentException ia) throw ia;
                 throw new SQLException("Password change failed.", e);
             }
+        }
+        } finally {
+            if (currentPassword != null) Arrays.fill(currentPassword, '\0');
+            if (newPassword != null) Arrays.fill(newPassword, '\0');
         }
     }
 
