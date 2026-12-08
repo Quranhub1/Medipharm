@@ -18,6 +18,13 @@ public final class InventoryService {
 
     public static void addFromForm(String name,String strength,String sellingPriceText,String stockText,
                                    String batch,LocalDate expiry,String barcode,String category,
+                                   String buyingPriceText,String dosageForm) throws SQLException {
+        int threshold=AlertService.getSettings().lowStockUnits();
+        addFromForm(name,strength,sellingPriceText,stockText,batch,expiry,barcode,category,buyingPriceText,dosageForm,threshold);
+    }
+
+    public static void addFromForm(String name,String strength,String sellingPriceText,String stockText,
+                                   String batch,LocalDate expiry,String barcode,String category,
                                    String buyingPriceText,String dosageForm,int lowStockThreshold) throws SQLException {
         if(expiry==null)throw new IllegalArgumentException("Select the expiry date.");
         if(expiry.isBefore(LocalDate.now()))throw new IllegalArgumentException("Expiry date cannot be in the past.");
