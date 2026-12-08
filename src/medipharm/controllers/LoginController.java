@@ -258,6 +258,7 @@ public class LoginController {
         }
     }
 
+    @FXML
     private void handleExit() {
         ((Stage) usernameField.getScene().getWindow()).close();
     }
