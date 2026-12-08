@@ -47,6 +47,24 @@ public final class PharmacyBrandingService {
                 }
                 p.executeBatch();
             }
+            // Seed the existing bundled logo into SQLite once, so all subsequent
+            // logo reads come from the database rather than classpath assets.
+            try (PreparedStatement read = c.prepareStatement("SELECT setting_value FROM app_settings WHERE setting_key='pharmacy_logo_base64'");
+                 ResultSet result = read.executeQuery()) {
+                if (result.next() && (result.getString(1) == null || result.getString(1).isBlank())) {
+                    try (var bundledLogo = PharmacyBrandingService.class.getResourceAsStream("/assets/medipharm-logo.png")) {
+                        if (bundledLogo != null) {
+                            String encoded = Base64.getEncoder().encodeToString(bundledLogo.readAllBytes());
+                            try (PreparedStatement update = c.prepareStatement("UPDATE app_settings SET setting_value=? WHERE setting_key='pharmacy_logo_base64'")) {
+                                update.setString(1, encoded);
+                                update.executeUpdate();
+                            }
+                        }
+                    } catch (java.io.IOException ignored) {
+                        // A missing bundled logo does not prevent the application from starting.
+                    }
+                }
+            }
         }
     }
 
