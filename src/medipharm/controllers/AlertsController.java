@@ -2,6 +2,7 @@ package medipharm.controllers;
 
 
 import medipharm.util.AppLogger;
+import medipharm.util.NotificationDialog;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.beans.property.SimpleStringProperty;
@@ -71,7 +72,8 @@ public class AlertsController implements UserAwareController {
             AlertService.acknowledge(selected.key(), user.username);
             refreshAlerts();
             statusLabel.setText("Alert acknowledged. The inventory condition remains monitored until resolved.");
-        } catch (Exception e) { AppLogger.error("AlertsController operation", e); statusLabel.setText("Could not acknowledge alert: " + e.getMessage()); }
+            NotificationDialog.success("The alert has been acknowledged. The inventory condition remains monitored until resolved.", "Alert acknowledged");
+        } catch (Exception e) { AppLogger.error("AlertsController operation", e); statusLabel.setText("Could not acknowledge alert: " + e.getMessage()); NotificationDialog.error("Could not acknowledge alert: " + e.getMessage(), "Alert acknowledgement failed"); }
     }
 
     @FXML private void handleSaveSettings() {
@@ -90,7 +92,8 @@ public class AlertsController implements UserAwareController {
             refreshAlerts();
             restartAutoRefresh();
             statusLabel.setText("Alert settings saved successfully.");
-        } catch (Exception e) { AppLogger.error("AlertsController operation", e); statusLabel.setText("Settings were not saved: " + e.getMessage()); }
+            NotificationDialog.success("Alert settings saved successfully.", "Alert settings saved");
+        } catch (Exception e) { AppLogger.error("AlertsController operation", e); statusLabel.setText("Settings were not saved: " + e.getMessage()); NotificationDialog.error("Settings were not saved: " + e.getMessage(), "Alert settings failed"); }
     }
 
     private int parse(TextField field, String label) {
