@@ -76,6 +76,7 @@ public class POSController implements UserAwareController {
         } catch (Exception e) {
             AppLogger.error("Commit POS checkout transaction", e);
             statusLabel.setText("Checkout failed: " + describeError(e));
+            NotificationDialog.error("Checkout failed: " + describeError(e), "Checkout failed");
             return;
         }
 
