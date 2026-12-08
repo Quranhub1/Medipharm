@@ -6,7 +6,6 @@ package medipharm.util;
 import javafx.animation.KeyFrame;
 import javafx.animation.KeyValue;
 import javafx.animation.Timeline;
-import javafx.application.Platform;
 import javafx.concurrent.Task;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -54,28 +53,36 @@ public final class DominoLoading {
             }
         };
 
-        StackPane host = findDashboardHost(anchor);
-        if (host != null) ACTIVE_COUNTS.merge(host, 1, Integer::sum);
+        // Controllers start tasks during FXMLLoader.initialize(), before
+        // DashboardController attaches the loaded view to centerPane. Resolve
+        // the host after the reveal delay, when the parent chain is complete.
+        StackPane[] host = new StackPane[1];
         javafx.animation.PauseTransition revealDelay =
                 new javafx.animation.PauseTransition(Duration.millis(180));
         revealDelay.setOnFinished(event -> {
-            if (task.isRunning() && host != null) show(host, message);
+            if (task.isRunning()) {
+                host[0] = findDashboardHost(anchor);
+                if (host[0] != null) {
+                    ACTIVE_COUNTS.merge(host[0], 1, Integer::sum);
+                    show(host[0], message);
+                }
+            }
         });
         revealDelay.play();
 
         task.setOnSucceeded(event -> {
             revealDelay.stop();
-            if (host != null) hide(host);
+            if (host[0] != null) hide(host[0]);
             if (onSuccess != null) onSuccess.accept(task.getValue());
         });
         task.setOnFailed(event -> {
             revealDelay.stop();
-            if (host != null) hide(host);
+            if (host[0] != null) hide(host[0]);
             if (onFailure != null) onFailure.accept(task.getException());
         });
         task.setOnCancelled(event -> {
             revealDelay.stop();
-            if (host != null) hide(host);
+            if (host[0] != null) hide(host[0]);
         });
         EXECUTOR.execute(task);
         return task;
