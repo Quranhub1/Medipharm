@@ -9,9 +9,9 @@
  <Pane fx:id="watermarkPane" mouseTransparent="true" pickOnBounds="false"/>
  <BorderPane style="-fx-background-color:transparent;">
   <center>
-   <VBox alignment="CENTER" spacing="12" maxWidth="360"
-         style="-fx-padding:26; -fx-background-color:rgba(255,255,255,0.94); -fx-background-radius:18; -fx-effect:dropshadow(gaussian, rgba(20,45,75,0.12), 24, 0.12, 0, 5);">
-    <ImageView fx:id="logoImage" fitWidth="210" fitHeight="145" preserveRatio="true" smooth="true"/>
+   <VBox alignment="TOP_CENTER" spacing="8" prefHeight="560" maxHeight="560" maxWidth="360"
+         style="-fx-padding:22; -fx-background-color:rgba(255,255,255,0.94); -fx-background-radius:18; -fx-effect:dropshadow(gaussian, rgba(20,45,75,0.12), 24, 0.12, 0, 5);">
+    <ImageView fx:id="logoImage" fitWidth="210" fitHeight="125" preserveRatio="true" smooth="true"/>
     <Label fx:id="pharmacyNameLabel" text="MEDIPHARM"
            style="-fx-font-size:30px;-fx-font-weight:900;-fx-text-fill:#145da0;"/>
     <Label fx:id="mottoLabel" text="PHARMACY MANAGEMENT SYSTEM"
@@ -23,6 +23,7 @@
             style="-fx-background-color:#145da0;-fx-text-fill:white;-fx-font-weight:bold;"/>
     <Button text="Exit" maxWidth="320" onAction="#handleExit"/>
     <Label fx:id="statusLabel" textFill="#c62828" wrapText="true"/>
+    <Region VBox.vgrow="ALWAYS"/>
     <Label fx:id="clockLabel" text="00:00:00"
            style="-fx-font-family:'Segoe UI';-fx-font-size:26px;-fx-font-weight:bold;-fx-text-fill:#145da0;-fx-padding:4 0 4 0;"/>
     <Label text="DESIGNED BY JOES TECHNOLOGIES"
