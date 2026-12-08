@@ -15,6 +15,7 @@ import medipharm.database.MedicineDAO;
 import medipharm.models.*;
 import medipharm.services.SalesService;
 import medipharm.util.AppLogger;
+import medipharm.util.NotificationDialog;
 import java.util.*;
 
 public class POSController implements UserAwareController {
@@ -52,6 +53,7 @@ public class POSController implements UserAwareController {
     @FXML private void handleCheckout() {
         if (user == null) {
             statusLabel.setText("Checkout failed: No authenticated cashier session.");
+            NotificationDialog.error("No authenticated cashier session.", "Checkout failed");
             return;
         }
 
@@ -63,6 +65,7 @@ public class POSController implements UserAwareController {
         } catch (Exception e) {
             AppLogger.error("Validate POS checkout amounts", e);
             statusLabel.setText("Checkout failed: " + describeError(e));
+            NotificationDialog.error("Checkout failed: " + describeError(e), "Checkout failed");
             return;
         }
 
@@ -88,6 +91,7 @@ public class POSController implements UserAwareController {
         String formattedReceipt = buildDesignedReceipt(result, soldItems);
         showReceipt(formattedReceipt, () -> openFormattedReceiptInBrowser(
                 formattedReceipt, result, soldItems));
+        NotificationDialog.success("Sale completed. Receipt " + result.receiptNo(), "Sale completed");
     }
 
     private String describeError(Throwable error) {
@@ -201,6 +205,7 @@ public class POSController implements UserAwareController {
             java.awt.Desktop.getDesktop().browse(receiptFile.toUri());
             statusLabel.setText("Sale completed (" + result.receiptNo()
                     + "). The original designed receipt was opened in your browser.");
+            NotificationDialog.success("The original designed receipt was opened in your browser.", "Receipt opened");
         } catch (Exception browserError) {
             AppLogger.error("Open designed receipt in system browser", browserError);
             statusLabel.setText("Designed receipt preview and browser opening failed: "
@@ -308,6 +313,7 @@ public class POSController implements UserAwareController {
                         webView.getEngine().print(job);
                         job.endJob();
                         statusLabel.setText("Receipt sent to printer.");
+                        NotificationDialog.success("Receipt sent to printer.", "Receipt printed");
                     } catch (Exception e) {
                         AppLogger.error("Print POS receipt", e);
                         job.cancelJob();
