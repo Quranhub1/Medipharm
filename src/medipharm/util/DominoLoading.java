@@ -87,13 +87,13 @@ public final class DominoLoading {
         });
         task.setOnFailed(event -> {
             revealDelay.stop();
-            endTableSkeleton(anchor);
+            if (tableSkeletonShown[0]) endTableSkeleton(anchor);
             if (host[0] != null) hide(host[0]);
             if (onFailure != null) onFailure.accept(task.getException());
         });
         task.setOnCancelled(event -> {
             revealDelay.stop();
-            endTableSkeleton(anchor);
+            if (tableSkeletonShown[0]) endTableSkeleton(anchor);
             if (host[0] != null) hide(host[0]);
         });
         EXECUTOR.execute(task);
