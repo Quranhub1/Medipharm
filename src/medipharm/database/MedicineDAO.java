@@ -19,6 +19,13 @@ public final class MedicineDAO {
                 p -> { for (int i=1;i<=4;i++) p.setString(i,q); });
     }
 
+    /** Exact barcode lookup, returning matching stock batches in FEFO order. */
+    public static List<Medicine> findByBarcode(String barcode) throws SQLException {
+        if (barcode == null || barcode.isBlank()) return List.of();
+        return query(SELECT + " AND barcode=? COLLATE NOCASE" + FEFO,
+                p -> p.setString(1, barcode.trim()));
+    }
+
     public static void add(Medicine medicine) throws SQLException { add(medicine, 10); }
     public static void add(Medicine medicine, int lowStockLevel) throws SQLException {
         try (Connection c=Database.getConnection()) { add(c,medicine,lowStockLevel); }
