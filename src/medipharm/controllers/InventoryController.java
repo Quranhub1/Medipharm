@@ -9,6 +9,7 @@ import javafx.scene.control.*;
 import medipharm.database.MedicineDAO;
 import medipharm.models.Medicine;
 import medipharm.models.User;
+import medipharm.services.AlertService;
 import java.time.LocalDate;
 
 public class InventoryController implements UserAwareController {
@@ -109,7 +110,8 @@ public class InventoryController implements UserAwareController {
             Medicine m=new Medicine(0,blank(nameField.getText()),blank(strengthField.getText()),
                 sellingPrice,stock,"",batch,expiry.toString(),null,blank(barcodeField.getText()),
                 categoryCombo.getValue(),buyingPrice,dosageForm);
-            MedicineDAO.add(m);
+            int lowStockThreshold=AlertService.getSettings().lowStockUnits();
+            MedicineDAO.add(m,lowStockThreshold);
             clear();
             loadMedicines();
             statusLabel.setText("Medicine / batch added successfully.");

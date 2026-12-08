@@ -110,6 +110,13 @@ public final class AlertService {
                     p.addBatch();
                 }
                 p.executeBatch();
+                // The low-stock threshold is a global policy: keep every existing
+                // medicine/batch row aligned with the value shown in Alert Settings.
+                try (PreparedStatement update = c.prepareStatement(
+                    "UPDATE medicines SET low_stock_level=?")) {
+                    update.setInt(1, settings.lowStockUnits());
+                    update.executeUpdate();
+                }
                 c.commit();
             } catch (SQLException e) {
                 c.rollback();
@@ -144,6 +151,8 @@ public final class AlertService {
                 String expiry = r.getString("expiry");
                 int stock = r.getInt("stock");
                 int medicineLowStockLevel = r.getInt("low_stock_level");
+                // Older databases may contain zero thresholds. New records and settings
+                // updates persist the global value directly on each medicine/batch row.
                 int effectiveLowStockLevel = medicineLowStockLevel <= 0 || medicineLowStockLevel == 10
                     ? settings.lowStockUnits() : medicineLowStockLevel;
                 String displayName = strength.isBlank() ? name : name + " " + strength;
