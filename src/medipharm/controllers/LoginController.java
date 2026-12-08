@@ -5,6 +5,8 @@ import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Label;
+import javafx.scene.control.Button;
+import javafx.concurrent.Task;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
 import javafx.scene.image.Image;
@@ -28,11 +30,15 @@ import medipharm.services.AuthService;
 import medipharm.models.User;
 import medipharm.util.AppLogger;
 import medipharm.util.NotificationDialog;
+import medipharm.util.LoginButtonLoader;
 
 public class LoginController {
     @FXML private TextField usernameField;
     @FXML private PasswordField passwordField;
     @FXML private Label statusLabel;
+    @FXML private Button loginButton;
+    private boolean loginInProgress;
+    private LoginButtonLoader loginLoader;
     @FXML private ImageView logoImage;
     @FXML private Label pharmacyNameLabel, mottoLabel;
     @FXML private Label clockLabel;
@@ -150,21 +156,45 @@ public class LoginController {
     }
 
     @FXML
+    private record LoginResult(User user, long lockoutSeconds) { }
+
+    @FXML
     private void handleLogin() {
+        if (loginInProgress) return;
+
+        String username = usernameField.getText() == null ? "" : usernameField.getText().trim();
         char[] password = passwordField.getText().toCharArray();
         passwordField.clear();
-        try {
-            User user = AuthService.authenticate(usernameField.getText().trim(), password);
-            if (user == null) {
-                long lockoutSeconds = AuthService.getLockoutRemainingSeconds(usernameField.getText());
-                if (lockoutSeconds > 0) {
-                    long minutes = lockoutSeconds / 60;
-                    long seconds = lockoutSeconds % 60;
+        statusLabel.setText("");
+        setLoginBusy(true);
+
+        Task<LoginResult> task = new Task<>() {
+            @Override
+            protected LoginResult call() throws Exception {
+                try {
+                    User authenticated = AuthService.authenticate(username, password);
+                    long lockout = authenticated == null
+                            ? AuthService.getLockoutRemainingSeconds(username) : 0L;
+                    return new LoginResult(authenticated, lockout);
+                } finally {
+                    java.util.Arrays.fill(password, '\\0');
+                }
+            }
+        };
+
+        task.setOnSucceeded(event -> {
+            setLoginBusy(false);
+            LoginResult result = task.getValue();
+            if (result.user() == null) {
+                if (result.lockoutSeconds() > 0) {
+                    long minutes = result.lockoutSeconds() / 60;
+                    long seconds = result.lockoutSeconds() % 60;
                     String remaining = minutes > 0
                             ? minutes + " min " + seconds + " sec"
                             : seconds + " sec";
                     statusLabel.setText("Sign-in locked. Try again in " + remaining + ".");
-                    NotificationDialog.error("This account is temporarily locked. Try again in " + remaining + ".", "Account temporarily locked");
+                    NotificationDialog.error("This account is temporarily locked. Try again in "
+                            + remaining + ".", "Account temporarily locked");
                 } else {
                     statusLabel.setText("Invalid username or password.");
                     NotificationDialog.error("The username or password is incorrect.", "Sign-in failed");
@@ -172,26 +202,63 @@ public class LoginController {
                 return;
             }
 
-            FXMLLoader loader = new FXMLLoader(getClass().getResource("/views/Dashboard.fxml"));
-            Parent root = loader.load();
-            DashboardController controller = loader.getController();
+            try {
+                FXMLLoader loader = new FXMLLoader(getClass().getResource("/views/Dashboard.fxml"));
+                Parent root = loader.load();
+                DashboardController controller = loader.getController();
 
-            if (clockTimeline != null) clockTimeline.stop();
-            Stage stage = (Stage) usernameField.getScene().getWindow();
-            stage.setScene(new Scene(root, 1100, 700));
-            stage.setTitle(PharmacyBrandingService.getBranding().pharmacyName());
-            controller.setUser(user);
-        } catch (Exception exception) {
-            AppLogger.error("Login / opening the dashboard", exception);
+                if (clockTimeline != null) clockTimeline.stop();
+                Stage stage = (Stage) usernameField.getScene().getWindow();
+                stage.setScene(new Scene(root, 1100, 700));
+                stage.setTitle(PharmacyBrandingService.getBranding().pharmacyName());
+                controller.setUser(result.user());
+            } catch (Exception exception) {
+                AppLogger.error("Open dashboard after successful login", exception);
+                statusLabel.setText("Sign-in succeeded, but the dashboard could not be opened.");
+                NotificationDialog.error("MEDIPHARM could not open the dashboard. Please try again.",
+                        "Dashboard unavailable");
+            }
+        });
+
+        task.setOnFailed(event -> {
+            setLoginBusy(false);
+            AppLogger.error("Authenticate user", task.getException());
             statusLabel.setText("Sign-in is temporarily unavailable. Please try again.");
-            NotificationDialog.error("MEDIPHARM could not complete sign-in. Please try again.", "Sign-in unavailable");
-        } finally {
-            java.util.Arrays.fill(password, '\0');
-            passwordField.clear();
+            NotificationDialog.error("MEDIPHARM could not complete sign-in. Please try again.",
+                    "Sign-in unavailable");
+        });
+
+        Thread worker = new Thread(task, "medipharm-login-authentication");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    private void setLoginBusy(boolean busy) {
+        loginInProgress = busy;
+        usernameField.setDisable(busy);
+        passwordField.setDisable(busy);
+        loginButton.setDisable(busy);
+
+        if (busy) {
+            loginLoader = LoginButtonLoader.create();
+            loginButton.setText("Signing in...");
+            loginButton.setGraphic(loginLoader.getNode());
+            loginButton.setStyle("-fx-background-color:#eaf3ff;-fx-text-fill:#145da0;"
+                    + "-fx-font-weight:bold;-fx-border-color:#c7ddf7;-fx-border-radius:6;"
+                    + "-fx-background-radius:6;");
+            loginLoader.play();
+        } else {
+            if (loginLoader != null) {
+                loginLoader.stop();
+                loginLoader = null;
+            }
+            loginButton.setGraphic(null);
+            loginButton.setText("Login");
+            loginButton.setStyle("-fx-background-color:#145da0;-fx-text-fill:white;"
+                    + "-fx-font-weight:bold;");
         }
     }
 
-    @FXML
     private void handleExit() {
         ((Stage) usernameField.getScene().getWindow()).close();
     }
