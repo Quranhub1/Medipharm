@@ -10,7 +10,7 @@ import java.util.*;
 public final class MedicineDAO {
     private MedicineDAO() {}
     private static final String SELECT = "SELECT id,name,strength,price,stock,voucher,batch,expiry,entry_date,barcode,category,cost_price,dosage_form,price_cents,cost_price_cents,low_stock_level FROM medicines WHERE deleted_at IS NULL";
-    private static final String FEFO = " ORDER BY name,CASE WHEN expiry IS NULL OR expiry='' THEN 1 ELSE 0 END,date(expiry),batch";
+    private static final String FEFO = " ORDER BY name,CASE WHEN expiry IS NULL OR expiry='' THEN 1 ELSE 0 END,date(expiry),batch,id";
 
     public static List<Medicine> getAllMedicines() throws SQLException { return query(SELECT + FEFO, null); }
 
