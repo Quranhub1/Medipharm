@@ -5,6 +5,7 @@ import medipharm.util.NotificationDialog;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
+import javafx.scene.layout.HBox;
 import javafx.beans.property.SimpleStringProperty;
 import medipharm.services.InventoryService;
 import medipharm.services.PatientService;
