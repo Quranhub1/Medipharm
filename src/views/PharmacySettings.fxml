@@ -23,6 +23,13 @@
     <Label text="PNG, JPG/JPEG, GIF, BMP, TIFF and WebP. Maximum upload size: 5 MB; maximum dimensions: 4096 × 4096 pixels (20 megapixels). All selected images are converted to PNG and stored in the database." wrapText="true"/>
    </VBox>
    <Button text="SAVE PHARMACY IDENTITY" onAction="#handleSave" maxWidth="260" style="-fx-background-color:#145da0;-fx-text-fill:white;-fx-font-weight:bold;"/>
+   <Separator/>
+   <Label text="DATABASE BACKUP &amp; RESTORE" style="-fx-font-weight:bold;-fx-font-size:15px;"/>
+   <Label text="Create a consistent SQLite backup or restore a previous backup. Restore automatically keeps a safety copy of the current database and closes MEDIPHARM so it can reopen with the restored data." wrapText="true"/>
+   <HBox spacing="10">
+    <Button text="BACK UP DATABASE" onAction="#handleBackupDatabase"/>
+    <Button text="RESTORE DATABASE" onAction="#handleRestoreDatabase"/>
+   </HBox>
    <Label fx:id="statusLabel" wrapText="true"/>
   </VBox>
  </content>
