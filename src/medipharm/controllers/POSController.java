@@ -122,7 +122,15 @@ public class POSController implements UserAwareController {
     @FXML private void handleAdd(){
         try{
             Medicine medicine=medicineTable.getSelectionModel().getSelectedItem();
-            SaleLine old=cart.stream().filter(line->medicine!=null&&line.getMedicineId()==medicine.getId()).findFirst().orElse(null);
+            SaleLine old = null;
+            if (medicine != null) {
+                for (SaleLine line : cart) {
+                    if (SalesService.sameFefoProduct(line.getMedicineId(), medicine.getId())) {
+                        old = line;
+                        break;
+                    }
+                }
+            }
             int existing=old==null?0:old.getQuantity();
             SaleLine updated=SalesService.addFefoCartLine(medicine,quantityField.getText(),existing);
             if(old!=null)cart.remove(old);
