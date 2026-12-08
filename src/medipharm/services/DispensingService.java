@@ -96,7 +96,7 @@ public final class DispensingService {
     public static List<DispensingHistoryEntry> recentHistory(int limit) throws SQLException {
         if (limit < 1 || limit > 1000) throw new IllegalArgumentException("History limit must be between 1 and 1000.");
         String sql = "SELECT d.id,d.dispensed_at,p.patient_number,p.full_name,p.phone,"
-                + "m.name,m.strength,m.batch,d.quantity,d.total_cents,d.total,d.dispensed_by,"
+                + "p.age,p.sex,m.name,m.strength,m.batch,d.quantity,d.total_cents,d.total,d.dispensed_by,"
                 + "d.prescription_ref,d.diagnosis "
                 + "FROM dispensing d "
                 + "LEFT JOIN patients p ON p.id=d.patient_id "
