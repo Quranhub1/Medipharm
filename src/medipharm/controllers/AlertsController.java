@@ -3,6 +3,7 @@ package medipharm.controllers;
 
 import medipharm.util.AppLogger;
 import medipharm.util.NotificationDialog;
+import medipharm.util.DominoLoading;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.beans.property.SimpleStringProperty;
@@ -50,18 +51,22 @@ public class AlertsController implements UserAwareController {
         root.sceneProperty().addListener((observable, oldScene, newScene) -> {
             if (newScene == null && refreshTimeline != null) refreshTimeline.stop();
         });
-        try {
-            loadSettings();
-            refreshAlerts();
-            restartAutoRefresh();
-        } catch (Exception e) { AppLogger.error("AlertsController operation", e);
-            statusLabel.setText("An alert operation failed. Please refresh and try again.");
-        }
+        DominoLoading.run(alertsTable, "Checking inventory alerts...",
+                () -> new AlertsSnapshot(AlertService.getSettings(), AlertService.getAlerts()),
+                snapshot -> {
+                    applySettings(snapshot.settings());
+                    applyAlerts(snapshot.alerts());
+                    restartAutoRefresh(snapshot.settings().refreshSeconds());
+                },
+                error -> {
+                    AppLogger.error("AlertsController operation", error);
+                    statusLabel.setText("An alert operation failed. Please refresh and try again.");
+                });
     }
 
     @FXML private void handleRefresh() {
-        try { refreshAlerts(); statusLabel.setText("Alerts refreshed from the live inventory database."); }
-        catch (Exception e) { AppLogger.error("AlertsController operation", e); statusLabel.setText("An alert operation failed. Please refresh and try again."); }
+        statusLabel.setText("Refreshing alerts from the live inventory database...");
+        refreshAlerts();
     }
 
     @FXML private void handleAcknowledge() {
@@ -85,17 +90,18 @@ public class AlertsController implements UserAwareController {
                 lowStockEnabled.isSelected(),outOfStockEnabled.isSelected()
             );
             AlertService.saveSettings(settings);
-            loadSettings();
+            applySettings(settings);
             refreshAlerts();
-            restartAutoRefresh();
+            restartAutoRefresh(settings.refreshSeconds());
             statusLabel.setText("Alert settings saved successfully.");
             NotificationDialog.success("Alert settings saved successfully.", "Alert settings saved");
         } catch (Exception e) { AppLogger.error("AlertsController operation", e); statusLabel.setText("An alert operation failed. Please refresh and try again."); NotificationDialog.error("An alert operation failed. Please refresh and try again.", "Operation failed"); }
     }
 
 
-    private void loadSettings() throws Exception {
-        Settings s = AlertService.getSettings();
+    private record AlertsSnapshot(Settings settings, java.util.List<AlertItem> alerts) { }
+
+    private void applySettings(Settings s) {
         warningDaysField.setText(String.valueOf(s.expiryWarningDays()));
         criticalDaysField.setText(String.valueOf(s.criticalExpiryDays()));
         criticalStockField.setText(String.valueOf(s.criticalStockUnits()));
@@ -107,8 +113,16 @@ public class AlertsController implements UserAwareController {
         outOfStockEnabled.setSelected(s.enableOutOfStock());
     }
 
-    private void refreshAlerts() throws Exception {
-        var alerts = AlertService.getAlerts();
+    private void refreshAlerts() {
+        DominoLoading.run(alertsTable, "Refreshing inventory alerts...",
+                AlertService::getAlerts, this::applyAlerts,
+                error -> {
+                    AppLogger.error("AlertsController operation", error);
+                    statusLabel.setText("An alert operation failed. Please refresh and try again.");
+                });
+    }
+
+    private void applyAlerts(java.util.List<AlertItem> alerts) {
         alertsTable.setItems(FXCollections.observableArrayList(alerts));
         long critical = alerts.stream().filter(a -> "CRITICAL".equals(a.severity())).count();
         long warning = alerts.stream().filter(a -> "WARNING".equals(a.severity())).count();
@@ -119,13 +133,9 @@ public class AlertsController implements UserAwareController {
         acknowledgedAlertsLabel.setText(String.valueOf(acknowledged));
     }
 
-    private void restartAutoRefresh() throws Exception {
+    private void restartAutoRefresh(int seconds) {
         if (refreshTimeline != null) refreshTimeline.stop();
-        int seconds = AlertService.getSettings().refreshSeconds();
-        refreshTimeline = new Timeline(new KeyFrame(Duration.seconds(seconds), e -> {
-            try { refreshAlerts(); }
-            catch (Exception ex) { AppLogger.error("AlertsController operation", ex); statusLabel.setText("An alert operation failed. Please refresh and try again."); }
-        }));
+        refreshTimeline = new Timeline(new KeyFrame(Duration.seconds(seconds), e -> refreshAlerts()));
         refreshTimeline.setCycleCount(Timeline.INDEFINITE);
         refreshTimeline.play();
     }
