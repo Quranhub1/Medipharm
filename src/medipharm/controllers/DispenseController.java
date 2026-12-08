@@ -24,7 +24,7 @@ public class DispenseController implements UserAwareController {
     @FXML private TableView<DispensingHistoryEntry> dispensingTable;
     @FXML private TableColumn<DispensingHistoryEntry,String> transactionColumn, dateColumn,
             patientNumberColumn, patientNameColumn, patientPhoneColumn, patientAgeColumn, patientSexColumn, medicineColumn,
-            batchColumn, quantityColumn, totalColumn, dispensedByColumn, prescriptionColumn;
+            batchColumn, quantityColumn, totalColumn, dispensedByColumn, prescriptionColumn, diagnosisColumn;
     private User user;
 
     @Override public void setUser(User user) { this.user = user; }
@@ -52,6 +52,7 @@ public class DispenseController implements UserAwareController {
         totalColumn.setCellValueFactory(c -> cell(c.getValue().getTotal()));
         dispensedByColumn.setCellValueFactory(c -> cell(c.getValue().getDispensedBy()));
         prescriptionColumn.setCellValueFactory(c -> cell(c.getValue().getPrescriptionRef()));
+        diagnosisColumn.setCellValueFactory(c -> cell(c.getValue().getDiagnosis()));
         dispensingTable.setPlaceholder(new Label("No dispensing records have been recorded yet."));
     }
 
