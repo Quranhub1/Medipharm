@@ -3,6 +3,7 @@ package medipharm.controllers;
 
 import medipharm.util.AppLogger;
 import medipharm.util.NotificationDialog;
+import medipharm.util.DominoLoading;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
@@ -112,23 +113,33 @@ public class InventoryController implements UserAwareController {
         loadMedicines();
     }
 
+    private record InventoryPage(java.util.List<Medicine> rows, long total, long pages, int page) { }
+
     private void loadMedicines() {
-        try {
-            long total = InventoryService.countMedicines(currentSearch);
-            long pages = Math.max(1L, (total + PAGE_SIZE - 1) / PAGE_SIZE);
-            if (currentPage >= pages) currentPage = (int) (pages - 1);
-            var rows = currentSearch.isBlank()
-                    ? InventoryService.medicines(currentPage, PAGE_SIZE)
-                    : InventoryService.search(currentSearch, currentPage, PAGE_SIZE);
-            medicineTable.setItems(FXCollections.observableArrayList(rows));
-            paginationLabel.setText("Page " + (currentPage + 1) + " of " + pages
-                    + " · " + total + " batch records");
-            previousPageButton.setDisable(currentPage <= 0);
-            nextPageButton.setDisable(currentPage + 1 >= pages);
-        } catch (Exception e) {
-            AppLogger.error("Load paginated inventory", e);
-            statusLabel.setText("The inventory operation failed. Please check the details and try again.");
-        }
+        final String query = currentSearch;
+        final int requestedPage = currentPage;
+        DominoLoading.run(medicineTable, "Loading medicine inventory...",
+                () -> {
+                    long total = InventoryService.countMedicines(query);
+                    long pages = Math.max(1L, (total + PAGE_SIZE - 1) / PAGE_SIZE);
+                    int page = (int) Math.min(requestedPage, pages - 1);
+                    var rows = query.isBlank()
+                            ? InventoryService.medicines(page, PAGE_SIZE)
+                            : InventoryService.search(query, page, PAGE_SIZE);
+                    return new InventoryPage(rows, total, pages, page);
+                },
+                result -> {
+                    currentPage = result.page();
+                    medicineTable.setItems(FXCollections.observableArrayList(result.rows()));
+                    paginationLabel.setText("Page " + (currentPage + 1) + " of " + result.pages()
+                            + " · " + result.total() + " batch records");
+                    previousPageButton.setDisable(currentPage <= 0);
+                    nextPageButton.setDisable(currentPage + 1 >= result.pages());
+                },
+                error -> {
+                    AppLogger.error("Load paginated inventory", error);
+                    statusLabel.setText("The inventory operation failed. Please check the details and try again.");
+                });
     }
 
     @FXML private void handleSearch() {
