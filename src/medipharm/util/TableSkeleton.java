@@ -6,9 +6,7 @@ import javafx.animation.Timeline;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
-import javafx.scene.control.TableView;
 import javafx.scene.layout.HBox;
-import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Rectangle;
@@ -44,11 +42,10 @@ public final class TableSkeleton {
             line.setMinHeight(17);
             line.setPrefHeight(17);
             for (int col = 0; col < widths[row].length; col++) {
-                Rectangle block = new Rectangle(100 * widths[row][col], 10);
+                Rectangle block = new Rectangle(620 * widths[row][col], 10);
                 block.setArcWidth(8);
                 block.setArcHeight(8);
                 block.setFill(Color.web("#e2e8f0"));
-                HBox.setHgrow(block, Priority.NEVER);
                 line.getChildren().add(block);
 
                 Timeline shimmer = new Timeline(
