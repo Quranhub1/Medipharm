@@ -6,7 +6,7 @@ import medipharm.util.NotificationDialog;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
-import medipharm.database.MedicineDAO;
+import medipharm.services.InventoryService;
 import medipharm.models.Medicine;
 import medipharm.models.User;
 import medipharm.services.AlertService;
@@ -91,7 +91,7 @@ public class InventoryController implements UserAwareController {
     }
 
     private void loadMedicines() {
-        try { medicineTable.setItems(FXCollections.observableArrayList(MedicineDAO.getAllMedicines())); }
+        try { medicineTable.setItems(FXCollections.observableArrayList(InventoryService.medicines())); }
         catch(Exception e) { AppLogger.error("InventoryController operation", e); statusLabel.setText("The inventory operation failed. Please check the details and try again."); }
     }
 
@@ -111,7 +111,7 @@ public class InventoryController implements UserAwareController {
                 sellingPrice,stock,"",batch,expiry.toString(),null,blank(barcodeField.getText()),
                 categoryCombo.getValue(),buyingPrice,dosageForm);
             int lowStockThreshold=AlertService.getSettings().lowStockUnits();
-            MedicineDAO.add(m,lowStockThreshold);
+            InventoryService.add(m,lowStockThreshold);
             clear();
             loadMedicines();
             statusLabel.setText("Medicine / batch added successfully.");
