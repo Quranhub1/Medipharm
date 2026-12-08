@@ -2,6 +2,8 @@ package medipharm.services;
 
 import medipharm.config.Database;
 import medipharm.models.DispensingHistoryEntry;
+import medipharm.models.Patient;
+import medipharm.database.PatientDAO;
 import medipharm.util.Money;
 import java.sql.*;
 import java.time.LocalDate;
@@ -49,7 +51,42 @@ public final class DispensingService {
         if (quantity <= 0) throw new IllegalArgumentException("Quantity must be greater than zero.");
         if (user == null || user.isBlank()) throw new IllegalArgumentException("An authenticated user is required.");
 
+        return TransactionManager.execute(c -> dispenseFEFOInTransaction(c, selectedProductId, patientId,
+                quantity, user, diagnosis, prescriptionRef));
+    }
+
+
+    /** Creates a patient and completes their FEFO dispense in one database transaction. */
+    public static FefoDispenseResult registerAndDispenseFEFO(Patient patient, int selectedProductId,
+                                                               int quantity, String user,
+                                                               String diagnosis, String prescriptionRef)
+            throws SQLException {
+        if (patient == null) throw new IllegalArgumentException("New patient details are required.");
+        if (patient.getFullName() == null || patient.getFullName().isBlank())
+            throw new IllegalArgumentException("Patient name is required.");
+        if (patient.getAge() != null && (patient.getAge() < 0 || patient.getAge() > 130))
+            throw new IllegalArgumentException("Enter a valid age between 0 and 130.");
+        if (quantity <= 0) throw new IllegalArgumentException("Quantity must be greater than zero.");
+        if (user == null || user.isBlank()) throw new IllegalArgumentException("An authenticated user is required.");
+
         return TransactionManager.execute(c -> {
+            long patientId = PatientDAO.addReturningId(c, patient);
+            try (PreparedStatement p = c.prepareStatement(
+                    "INSERT INTO audit_log(username,action,details) VALUES(?,?,?)")) {
+                p.setString(1, user);
+                p.setString(2, "PATIENT_REGISTERED_FOR_DISPENSING");
+                p.setString(3, "patient_id=" + patientId + "; name=" + patient.getFullName().trim());
+                p.executeUpdate();
+            }
+            return dispenseFEFOInTransaction(c, selectedProductId, patientId, quantity,
+                    user, diagnosis, prescriptionRef);
+        });
+    }
+
+    private static FefoDispenseResult dispenseFEFOInTransaction(Connection c, int selectedProductId,
+                                                                  Long patientId, int quantity, String user,
+                                                                  String diagnosis, String prescriptionRef)
+            throws SQLException {
             String name;
             String strength;
             String dosageForm;
@@ -132,7 +169,6 @@ public final class DispensingService {
             }
 
             return new FefoDispenseResult(transactionIds, allocations, totalCents);
-        });
     }
 
     private static long insertDispensingRecord(Connection c, int medicineId, Long patientId, int quantity,
