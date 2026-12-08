@@ -12,11 +12,11 @@
    <VBox alignment="TOP_CENTER" spacing="8" prefHeight="560" maxHeight="560" maxWidth="360"
          style="-fx-padding:22; -fx-background-color:rgba(255,255,255,0.94); -fx-background-radius:18; -fx-effect:dropshadow(gaussian, rgba(20,45,75,0.12), 24, 0.12, 0, 5);">
     <ImageView fx:id="logoImage" fitWidth="210" fitHeight="125" preserveRatio="true" smooth="true"/>
-    <Label fx:id="pharmacyNameLabel" text="MEDIPHARM"
+    <Label fx:id="pharmacyNameLabel" text="MEDIPHARM" maxWidth="Infinity" alignment="CENTER" textAlignment="CENTER"
            style="-fx-font-size:30px;-fx-font-weight:900;-fx-text-fill:#145da0;"/>
-    <Label fx:id="mottoLabel" text="PHARMACY MANAGEMENT SYSTEM"
+    <Label fx:id="mottoLabel" text="PHARMACY MANAGEMENT SYSTEM" maxWidth="Infinity" alignment="CENTER" textAlignment="CENTER"
            style="-fx-font-size:13px;-fx-font-weight:bold;-fx-text-fill:#526174;"/>
-    <Label text="Sign in to continue" style="-fx-font-size:15px;-fx-text-fill:#526174;"/>
+    <Label text="Sign in to continue" maxWidth="Infinity" alignment="CENTER" textAlignment="CENTER" style="-fx-font-size:15px;-fx-text-fill:#526174;"/>
     <TextField fx:id="usernameField" promptText="Username" maxWidth="320"/>
     <PasswordField fx:id="passwordField" promptText="Password" maxWidth="320"/>
     <Button text="Login" maxWidth="320" onAction="#handleLogin"
