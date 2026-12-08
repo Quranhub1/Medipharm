@@ -25,6 +25,15 @@
                 </HBox>
                 <ComboBox fx:id="patientBox" promptText="Select a registered patient (optional)"
                           maxWidth="Infinity"/>
+                <CheckBox fx:id="registerNewPatientCheckBox"
+                          text="Register a new patient and dispense atomically"
+                          onAction="#handleToggleNewPatient"/>
+                <HBox fx:id="newPatientFields" spacing="6" alignment="CENTER_LEFT">
+                    <TextField fx:id="newPatientNameField" promptText="New patient full name" HBox.hgrow="ALWAYS"/>
+                    <TextField fx:id="newPatientPhoneField" promptText="Phone" prefWidth="125"/>
+                    <TextField fx:id="newPatientAgeField" promptText="Age" prefWidth="60"/>
+                    <ComboBox fx:id="newPatientSexBox" promptText="Sex" prefWidth="115"/>
+                </HBox>
             </VBox>
             <Label text="Quantity" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
             <TextField fx:id="quantityField" promptText="Quantity to dispense"
