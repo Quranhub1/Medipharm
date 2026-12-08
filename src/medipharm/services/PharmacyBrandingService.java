@@ -111,15 +111,21 @@ public final class PharmacyBrandingService {
 
     private static void saveValues(String name, String motto, String logo) throws SQLException {
         ensureSchema();
-        try (Connection c = Database.getConnection();
-             PreparedStatement p = c.prepareStatement("INSERT INTO app_settings(setting_key,setting_value) VALUES(?,?) ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value")) {
-            String[][] values = {{"pharmacy_name", name}, {"pharmacy_motto", motto}, {"pharmacy_logo_base64", logo}};
-            for (String[] value : values) {
-                p.setString(1, value[0]);
-                p.setString(2, value[1]);
-                p.addBatch();
+        try (Connection c = Database.getConnection()) {
+            c.setAutoCommit(false);
+            try (PreparedStatement p = c.prepareStatement("INSERT INTO app_settings(setting_key,setting_value) VALUES(?,?) ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value")) {
+                String[][] values = {{"pharmacy_name", name}, {"pharmacy_motto", motto}, {"pharmacy_logo_base64", logo}};
+                for (String[] value : values) {
+                    p.setString(1, value[0]);
+                    p.setString(2, value[1]);
+                    p.addBatch();
+                }
+                p.executeBatch();
+                c.commit();
+            } catch (SQLException e) {
+                c.rollback();
+                throw e;
             }
-            p.executeBatch();
         }
     }
 
