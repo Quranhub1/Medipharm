@@ -45,7 +45,7 @@ public final class OverviewService {
 
     private static List<String> recentSales(Connection c) throws SQLException {
         List<String> rows = new ArrayList<>();
-        String sql = "SELECT receipt_no,cashier_username,total_cents,status,created_at FROM sales ORDER BY id DESC LIMIT 8";
+        String sql = "SELECT receipt_no,cashier_username,total_cents,status,datetime(created_at,'localtime') FROM sales ORDER BY id DESC LIMIT 8";
         try (PreparedStatement p = c.prepareStatement(sql); ResultSet r = p.executeQuery()) {
             while (r.next()) rows.add(r.getString(1) + " | " + r.getString(2) + " | "
                     + String.format(Locale.ROOT, "%.2f", medipharm.util.Money.fromMinorUnits(r.getLong(3))) + " | " + r.getString(4) + " | " + r.getString(5));
@@ -78,8 +78,8 @@ public final class OverviewService {
 
     private static Map<LocalDate, Double> salesTrend(Connection c) throws SQLException {
         Map<LocalDate, Double> totals = new HashMap<>();
-        String sql = "SELECT date(created_at) day,SUM(total_cents)/100.0 total FROM sales WHERE status='COMPLETED' "
-                + "AND date(created_at)>=date('now','-6 days') GROUP BY date(created_at)";
+        String sql = "SELECT date(created_at,'localtime') day,SUM(total_cents)/100.0 total FROM sales WHERE status='COMPLETED' "
+                + "AND date(created_at,'localtime')>=date('now','-6 days') GROUP BY date(created_at,'localtime')";
         try (PreparedStatement p = c.prepareStatement(sql); ResultSet r = p.executeQuery()) {
             while (r.next()) totals.put(LocalDate.parse(r.getString(1)), r.getDouble(2));
         }
