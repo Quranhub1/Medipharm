@@ -116,8 +116,8 @@ public class POSController implements UserAwareController {
             root = root.getCause();
         }
         String message = root.getMessage();
-        return root.getClass().getSimpleName()
-                + (message == null || message.isBlank() ? "" : ": " + message);
+        if (root instanceof IllegalArgumentException && message != null && !message.isBlank()) return message;
+        return "An unexpected error occurred. Please try again.";
     }
 
     private String buildDesignedReceipt(SalesService.CheckoutResult result,
