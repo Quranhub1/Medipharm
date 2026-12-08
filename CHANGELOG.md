@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.4 — Inventory scale and date consistency
+
+- Add long-offset inventory paging and searchable catalogue navigation; total inventory records remain uncapped.
+- Validate SQLite table and column identifiers before constructing schema DDL.
+- Use workstation-local calendar dates for inventory entry/expiry cutoffs and local-time presentation for UTC audit, sales, purchase and dispensing timestamps.
+
+# Changelog
+
 ## 1.2.3 — Service-owned validation
 
 - Move form parsing and business validation for inventory, patients, POS, dispensing and purchasing from JavaFX controllers into application services.
