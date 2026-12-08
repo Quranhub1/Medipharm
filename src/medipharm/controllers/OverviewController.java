@@ -3,6 +3,7 @@ package medipharm.controllers;
 import medipharm.models.User;
 import medipharm.services.OverviewService;
 import medipharm.util.AppLogger;
+import medipharm.util.DominoLoading;
 import javafx.animation.*;
 import javafx.application.Platform;
 import javafx.collections.FXCollections;
@@ -37,7 +38,6 @@ public class OverviewController implements UserAwareController {
 
     @Override public void setUser(User user) { refresh(); }
     @FXML public void initialize() {
-        refresh();
         Platform.runLater(this::animateMetricCards);
     }
     @FXML private void handleRefresh() { refresh(); }
@@ -85,26 +85,28 @@ public class OverviewController implements UserAwareController {
     }
 
     private void refresh() {
-        try {
-            OverviewService.Snapshot data=OverviewService.load();
-            salesTodayLabel.setText(data.salesToday());
-            transactionsLabel.setText(data.transactionsToday());
-            medicineCountLabel.setText(data.medicineCount());
-            lowStockLabel.setText(data.lowStockCount());
-            expiryLabel.setText(data.expiryCount());
-            patientsLabel.setText(data.patientCount());
-            unitsLabel.setText(data.stockUnits());
-            profitTodayLabel.setText(data.grossProfitToday());
-            uncostedTodayLabel.setText(data.uncostedToday());
-            recentSalesList.setItems(FXCollections.observableArrayList(data.recentSales()));
-            topMedicinesList.setItems(FXCollections.observableArrayList(data.topMedicines()));
-            expiryAlertsList.setItems(FXCollections.observableArrayList(data.expiryAlerts()));
-            renderSalesTrend(data.salesTrend());
-            renderCategoryChart(data.categories());
-        } catch(Exception e) {
-            AppLogger.error("Refresh dashboard overview",e);
-            if(salesTodayLabel!=null)salesTodayLabel.setText("Unavailable");
-        }
+        DominoLoading.run(salesTodayLabel, "Loading dashboard overview...",
+                OverviewService::load, this::applySnapshot, error -> {
+                    AppLogger.error("Refresh dashboard overview", error);
+                    if (salesTodayLabel != null) salesTodayLabel.setText("Unavailable");
+                });
+    }
+
+    private void applySnapshot(OverviewService.Snapshot data) {
+        salesTodayLabel.setText(data.salesToday());
+        transactionsLabel.setText(data.transactionsToday());
+        medicineCountLabel.setText(data.medicineCount());
+        lowStockLabel.setText(data.lowStockCount());
+        expiryLabel.setText(data.expiryCount());
+        patientsLabel.setText(data.patientCount());
+        unitsLabel.setText(data.stockUnits());
+        profitTodayLabel.setText(data.grossProfitToday());
+        uncostedTodayLabel.setText(data.uncostedToday());
+        recentSalesList.setItems(FXCollections.observableArrayList(data.recentSales()));
+        topMedicinesList.setItems(FXCollections.observableArrayList(data.topMedicines()));
+        expiryAlertsList.setItems(FXCollections.observableArrayList(data.expiryAlerts()));
+        renderSalesTrend(data.salesTrend());
+        renderCategoryChart(data.categories());
     }
 
     private void renderSalesTrend(Map<LocalDate,Double> totals) {
