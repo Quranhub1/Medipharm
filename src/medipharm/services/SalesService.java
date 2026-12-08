@@ -27,6 +27,107 @@ public final class SalesService {
         return new SaleLine(medicine.getId(),medicine.getName(),medicine.getStrength(),medicine.getBatch(),combined,medicine.getPrice());
     }
 
+    /**
+     * Builds a POS cart line against a medicine product while validating the
+     * requested quantity against all eligible batches, not only the selected row.
+     */
+    public static SaleLine addFefoCartLine(medipharm.models.Medicine medicine,
+                                           String quantityText, int existingQuantity) throws SQLException {
+        if (medicine == null) throw new IllegalArgumentException("Select a medicine from the search results.");
+        int quantity;
+        try { quantity = Integer.parseInt(quantityText == null ? "" : quantityText.trim()); }
+        catch (NumberFormatException error) {
+            throw new IllegalArgumentException("Quantity must be a whole number greater than zero.");
+        }
+        if (quantity <= 0) throw new IllegalArgumentException("Quantity must be positive.");
+        int combined;
+        try { combined = Math.addExact(existingQuantity, quantity); }
+        catch (ArithmeticException error) { throw new IllegalArgumentException("Requested quantity is too large."); }
+        SaleLine requested = new SaleLine(medicine.getId(), medicine.getName(), medicine.getStrength(),
+                medicine.getBatch(), combined, medicine.getPrice());
+        List<SaleLine> previewAllocation = allocateCartFEFO(List.of(requested));
+        double firstFefoPrice = previewAllocation.isEmpty() ? medicine.getPrice()
+                : previewAllocation.get(0).getUnitPrice();
+        return new SaleLine(medicine.getId(), medicine.getName(), medicine.getStrength(),
+                medicine.getBatch(), combined, firstFefoPrice);
+    }
+
+    /**
+     * Expands product-level cart lines into exact batch lines, using earliest
+     * expiry first. Checkout then deducts these exact rows inside its own
+     * transaction and rejects the whole sale if stock changed in the meantime.
+     */
+    public static List<SaleLine> allocateCartFEFO(List<SaleLine> cart) throws SQLException {
+        if (cart == null || cart.isEmpty()) throw new IllegalArgumentException("The cart is empty.");
+        List<SaleLine> allocated = new ArrayList<>();
+        try (Connection c = Database.getConnection()) {
+            for (SaleLine line : cart) {
+                if (line == null || line.getQuantity() <= 0)
+                    throw new IllegalArgumentException("Every cart quantity must be greater than zero.");
+                String name, strength, dosageForm;
+                try (PreparedStatement p = c.prepareStatement(
+                        "SELECT name,strength,dosage_form FROM medicines WHERE id=? AND deleted_at IS NULL")) {
+                    p.setInt(1, line.getMedicineId());
+                    try (ResultSet r = p.executeQuery()) {
+                        if (!r.next()) throw new IllegalArgumentException("A cart medicine no longer exists. Remove it and retry.");
+                        name = r.getString("name");
+                        strength = r.getString("strength");
+                        dosageForm = r.getString("dosage_form");
+                    }
+                }
+
+                String sql = "SELECT id,name,strength,batch,stock,price_cents,expiry FROM medicines "
+                        + "WHERE deleted_at IS NULL AND name=? COLLATE NOCASE "
+                        + "AND COALESCE(strength,'')=? COLLATE NOCASE "
+                        + "AND COALESCE(dosage_form,'')=? COLLATE NOCASE "
+                        + "AND stock>0 AND expiry IS NOT NULL AND date(expiry)>=date('now') "
+                        + "ORDER BY date(expiry),batch COLLATE NOCASE,id";
+                int remaining = line.getQuantity();
+                try (PreparedStatement p = c.prepareStatement(sql)) {
+                    p.setString(1, name);
+                    p.setString(2, strength == null ? "" : strength.trim());
+                    p.setString(3, dosageForm == null ? "" : dosageForm.trim());
+                    try (ResultSet r = p.executeQuery()) {
+                        while (r.next() && remaining > 0) {
+                            int allocatedQuantity = Math.min(remaining, r.getInt("stock"));
+                            allocated.add(new SaleLine(r.getInt("id"), r.getString("name"),
+                                    r.getString("strength"), r.getString("batch"), allocatedQuantity,
+                                    medipharm.util.Money.fromMinorUnits(r.getLong("price_cents"))));
+                            remaining -= allocatedQuantity;
+                        }
+                    }
+                }
+                if (remaining > 0) {
+                    int available = line.getQuantity() - remaining;
+                    throw new IllegalArgumentException("Insufficient unexpired stock for "
+                            + line.getMedicineName() + ". Available: " + available
+                            + " unit(s); requested: " + line.getQuantity()
+                            + ". Expired and undated batches are excluded.");
+                }
+            }
+        }
+        return List.copyOf(allocated);
+    }
+
+    /** Calculates POS totals using the actual batch prices selected by FEFO. */
+    public static CartTotals previewFefoTotals(List<SaleLine> cart, String discountText,
+                                                String paidText) throws SQLException {
+        List<SaleLine> allocation = allocateCartFEFO(cart);
+        long subtotalCents = 0L;
+        for (SaleLine line : allocation) {
+            long unit = medipharm.util.Money.toMinorUnits(line.getUnitPrice());
+            subtotalCents = Math.addExact(subtotalCents,
+                    Math.multiplyExact(unit, (long) line.getQuantity()));
+        }
+        long discountCents = medipharm.util.Money.toMinorUnits(parseAmount(discountText, "Discount"));
+        long paidCents = medipharm.util.Money.toMinorUnits(parseAmount(paidText, "Amount paid"));
+        long totalCents = Math.max(0L, subtotalCents - discountCents);
+        long changeCents = Math.max(0L, paidCents - totalCents);
+        return new CartTotals(medipharm.util.Money.fromMinorUnits(subtotalCents),
+                medipharm.util.Money.fromMinorUnits(totalCents),
+                medipharm.util.Money.fromMinorUnits(changeCents));
+    }
+
     public static double parseAmount(String value,String field) {
         if(value==null||value.isBlank())return 0.0;
         long cents=medipharm.util.Money.toMinorUnits(value);
