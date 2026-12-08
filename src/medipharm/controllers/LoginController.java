@@ -10,7 +10,13 @@ import javafx.scene.control.TextField;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.stage.Stage;
+import javafx.animation.Interpolator;
 import javafx.animation.RotateTransition;
+import javafx.geometry.Pos;
+import javafx.scene.layout.Pane;
+import javafx.scene.layout.VBox;
+import java.util.ArrayList;
+import java.util.List;
 import javafx.util.Duration;
 import javafx.scene.transform.Rotate;
 import medipharm.services.PharmacyBrandingService;
@@ -25,6 +31,8 @@ public class LoginController {
     @FXML private Label statusLabel;
     @FXML private ImageView logoImage;
     @FXML private Label pharmacyNameLabel, mottoLabel;
+    @FXML private Pane watermarkPane;
+    private final List<VBox> watermarkMarks = new ArrayList<>();
 
     @FXML
     private void initialize() {
@@ -43,22 +51,66 @@ public class LoginController {
                 var logoUrl = getClass().getResource("/assets/medipharm-logo.png");
                 if (logoUrl != null) logoImage.setImage(new Image(logoUrl.toExternalForm(), true));
             }
-            RotateTransition nameSpin = new RotateTransition(Duration.seconds(8), pharmacyNameLabel);
-            nameSpin.setAxis(Rotate.Y_AXIS);
-            nameSpin.setByAngle(360);
-            nameSpin.setCycleCount(RotateTransition.INDEFINITE);
-            nameSpin.setAutoReverse(true);
-            nameSpin.play();
-            RotateTransition mottoSpin = new RotateTransition(Duration.seconds(11), mottoLabel);
-            mottoSpin.setAxis(Rotate.X_AXIS);
-            mottoSpin.setByAngle(360);
-            mottoSpin.setCycleCount(RotateTransition.INDEFINITE);
-            mottoSpin.setAutoReverse(true);
-            mottoSpin.play();
+            // Keep the primary logo, pharmacy name and motto static.
+            // The repeated background watermarks carry all rotation effects.
+            createRotatingWatermarks(branding.pharmacyName(), branding.motto());
         } catch (Exception e) {
             AppLogger.error("Load pharmacy branding on login screen", e);
             pharmacyNameLabel.setText("MEDIPHARM");
             mottoLabel.setText("PHARMACY MANAGEMENT SYSTEM");
+        }
+    }
+
+    private void createRotatingWatermarks(String pharmacyName, String motto) {
+        watermarkPane.getChildren().clear();
+        watermarkMarks.clear();
+
+        // A 5 x 5 field gives the login background 25 separate watermark marks.
+        // Each mark has its own starting angle, spin direction and duration.
+        for (int i = 0; i < 25; i++) {
+            Label name = new Label(pharmacyName.toUpperCase());
+            name.setStyle("-fx-font-size:15px;-fx-font-weight:900;-fx-text-fill:#145da0;");
+            Label slogan = new Label(motto.toUpperCase());
+            slogan.setStyle("-fx-font-size:8px;-fx-font-weight:bold;-fx-text-fill:#526174;");
+            VBox mark = new VBox(2, name, slogan);
+            mark.setAlignment(Pos.CENTER);
+            mark.setPrefWidth(220);
+            mark.setMouseTransparent(true);
+            mark.setOpacity(0.105);
+            mark.setRotate(new double[]{-32, 24, -18, 37, -27, 16, -40, 29, -12, 34,
+                    -22, 41, -30, 19, -36, 27, -15, 33, -25, 12, -39, 21, -17, 35, -28}[i]);
+            watermarkPane.getChildren().add(mark);
+            watermarkMarks.add(mark);
+
+            RotateTransition spin = new RotateTransition(Duration.seconds(17 + (i % 8) * 2.7), mark);
+            spin.setAxis(Rotate.Z_AXIS);
+            spin.setByAngle(i % 2 == 0 ? 360 : -360);
+            spin.setInterpolator(Interpolator.LINEAR);
+            spin.setCycleCount(RotateTransition.INDEFINITE);
+            spin.play();
+        }
+
+        watermarkPane.widthProperty().addListener((obs, oldValue, newValue) -> layoutWatermarks());
+        watermarkPane.heightProperty().addListener((obs, oldValue, newValue) -> layoutWatermarks());
+        layoutWatermarks();
+    }
+
+    private void layoutWatermarks() {
+        if (watermarkMarks.isEmpty()) return;
+        double width = watermarkPane.getWidth();
+        double height = watermarkPane.getHeight();
+        if (width <= 0 || height <= 0) return;
+
+        int columns = 5;
+        int rows = 5;
+        double cellWidth = width / columns;
+        double cellHeight = height / rows;
+        for (int i = 0; i < watermarkMarks.size(); i++) {
+            int column = i % columns;
+            int row = i / columns;
+            VBox mark = watermarkMarks.get(i);
+            mark.setLayoutX((column + 0.5) * cellWidth - 110);
+            mark.setLayoutY((row + 0.5) * cellHeight - 25);
         }
     }
 
