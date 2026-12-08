@@ -161,7 +161,7 @@ public class OverviewController implements UserAwareController {
         }
 
         // Rebuild both components from the same ordered snapshot on every refresh.
-        categoryChart.setAnimated(false);
+        categoryChart.setAnimated(true);
         categoryChart.setLegendVisible(false);
         categoryChart.setLabelsVisible(false);
         categoryChart.getData().clear();
