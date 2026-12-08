@@ -45,22 +45,22 @@ public final class OverviewService {
 
     private static List<String> recentSales(Connection c) throws SQLException {
         List<String> rows = new ArrayList<>();
-        String sql = "SELECT receipt_no,cashier_username,total,status,created_at FROM sales ORDER BY id DESC LIMIT 8";
+        String sql = "SELECT receipt_no,cashier_username,total_cents,status,created_at FROM sales ORDER BY id DESC LIMIT 8";
         try (PreparedStatement p = c.prepareStatement(sql); ResultSet r = p.executeQuery()) {
             while (r.next()) rows.add(r.getString(1) + " | " + r.getString(2) + " | "
-                    + String.format(Locale.ROOT, "%.2f", r.getDouble(3)) + " | " + r.getString(4) + " | " + r.getString(5));
+                    + String.format(Locale.ROOT, "%.2f", medipharm.util.Money.fromMinorUnits(r.getLong(3))) + " | " + r.getString(4) + " | " + r.getString(5));
         }
         return rows;
     }
 
     private static List<String> topMedicines(Connection c) throws SQLException {
         List<String> rows = new ArrayList<>();
-        String sql = "SELECT si.medicine_name,SUM(si.quantity) qty,SUM(si.line_total) amount "
+        String sql = "SELECT si.medicine_name,SUM(si.quantity) qty,SUM(si.line_total_cents) amount_cents "
                 + "FROM sale_items si JOIN sales s ON s.id=si.sale_id WHERE s.status='COMPLETED' "
                 + "GROUP BY si.medicine_id,si.medicine_name ORDER BY qty DESC LIMIT 8";
         try (PreparedStatement p = c.prepareStatement(sql); ResultSet r = p.executeQuery()) {
             while (r.next()) rows.add(r.getString(1) + " — " + r.getLong(2) + " sold | "
-                    + String.format(Locale.ROOT, "%.2f", r.getDouble(3)));
+                    + String.format(Locale.ROOT, "%.2f", medipharm.util.Money.fromMinorUnits(r.getLong(3))));
         }
         return rows;
     }
