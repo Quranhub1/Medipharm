@@ -156,8 +156,19 @@ public class LoginController {
         try {
             User user = AuthService.authenticate(usernameField.getText().trim(), password);
             if (user == null) {
-                statusLabel.setText("Invalid credentials or sign-in temporarily locked. Try again later.");
-                NotificationDialog.error("The username or password is incorrect, or sign-in is temporarily locked. If the account is locked, wait 15 minutes before trying again.", "Sign-in failed");
+                long lockoutSeconds = AuthService.getLockoutRemainingSeconds(usernameField.getText());
+                if (lockoutSeconds > 0) {
+                    long minutes = lockoutSeconds / 60;
+                    long seconds = lockoutSeconds % 60;
+                    String remaining = minutes > 0
+                            ? minutes + " min " + seconds + " sec"
+                            : seconds + " sec";
+                    statusLabel.setText("Sign-in locked. Try again in " + remaining + ".");
+                    NotificationDialog.error("This account is temporarily locked. Try again in " + remaining + ".", "Account temporarily locked");
+                } else {
+                    statusLabel.setText("Invalid username or password.");
+                    NotificationDialog.error("The username or password is incorrect.", "Sign-in failed");
+                }
                 return;
             }
 
