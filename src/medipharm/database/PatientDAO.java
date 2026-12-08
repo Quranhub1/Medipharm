@@ -95,6 +95,30 @@ public final class PatientDAO {
         }
     }
 
+    /** Inserts a patient inside the caller's transaction and returns the generated identifier. */
+    public static long addReturningId(Connection connection, Patient patient) throws SQLException {
+        String fullName = patient == null || patient.getFullName() == null ? "" : patient.getFullName().trim();
+        if (fullName.isEmpty()) throw new IllegalArgumentException("Patient name is required.");
+        if (patient.getAge() != null && (patient.getAge() < 0 || patient.getAge() > 130))
+            throw new IllegalArgumentException("Enter a valid age between 0 and 130.");
+        String sql = "INSERT INTO patients(patient_number,full_name,phone,age,sex,allergies,notes) VALUES(?,?,?,?,?,?,?)";
+        try (PreparedStatement statement = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+            statement.setString(1, blank(patient.getPatientNumber()));
+            statement.setString(2, fullName);
+            statement.setString(3, blank(patient.getPhone()));
+            if (patient.getAge() == null) statement.setNull(4, Types.INTEGER);
+            else statement.setInt(4, patient.getAge());
+            statement.setString(5, blank(patient.getSex()));
+            statement.setString(6, blank(patient.getAllergies()));
+            statement.setString(7, blank(patient.getNotes()));
+            statement.executeUpdate();
+            try (ResultSet keys = statement.getGeneratedKeys()) {
+                if (!keys.next()) throw new SQLException("Patient record was not created.");
+                return keys.getLong(1);
+            }
+        }
+    }
+
     public static List<String> dispensingHistory(long patientId) throws SQLException {
         List<String> rows = new ArrayList<>();
         String sql = "SELECT d.dispensed_at,m.name,d.quantity,d.total_cents,d.dispensed_by FROM dispensing d "
