@@ -2,6 +2,7 @@ package medipharm.controllers;
 
 
 import medipharm.util.AppLogger;
+import medipharm.util.NotificationDialog;
 import javafx.fxml.FXML;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
@@ -61,6 +62,7 @@ public class ChangePasswordController {
 
             messageLabel.setStyle("-fx-text-fill: #167a38; -fx-font-weight: bold;");
             messageLabel.setText("Password changed successfully.");
+            NotificationDialog.success("Your password has been changed successfully.", "Password changed");
             if (onPasswordChanged != null) {
                 onPasswordChanged.run();
             }
