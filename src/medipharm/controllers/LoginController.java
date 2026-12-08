@@ -78,7 +78,7 @@ public class LoginController {
 
             Stage stage = (Stage) usernameField.getScene().getWindow();
             stage.setScene(new Scene(root, 1100, 700));
-            stage.setTitle("Medipharm - Pharmacy Management System");
+            stage.setTitle(PharmacyBrandingService.getBranding().pharmacyName());
             controller.setUser(user);
         } catch (Exception exception) {
             AppLogger.error("Login / opening the dashboard", exception);
