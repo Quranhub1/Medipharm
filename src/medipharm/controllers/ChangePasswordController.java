@@ -1,17 +1,14 @@
 package medipharm.controllers;
 
-
 import medipharm.util.AppLogger;
 import medipharm.util.NotificationDialog;
 import javafx.fxml.FXML;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
-import medipharm.config.Database;
 import medipharm.database.UserDAO;
 import medipharm.models.User;
 
-import java.io.IOException;
-import java.nio.file.Files;
+import java.util.Arrays;
 
 public class ChangePasswordController {
     @FXML private PasswordField currentPasswordField;
@@ -29,48 +26,43 @@ public class ChangePasswordController {
 
     @FXML
     private void handleChangePassword() {
-        String currentPassword = currentPasswordField.getText();
-        String newPassword = newPasswordField.getText();
-        String confirmation = confirmPasswordField.getText();
-
-        if (currentPassword == null || currentPassword.isEmpty()
-                || newPassword == null || newPassword.isEmpty()
-                || confirmation == null || confirmation.isEmpty()) {
-            showError("Complete all password fields.");
-            return;
-        }
-
-        if (!newPassword.equals(confirmation)) {
-            showError("The new password and confirmation do not match.");
-            confirmPasswordField.clear();
-            confirmPasswordField.requestFocus();
-            return;
-        }
+        // JavaFX PasswordField exposes text as String; convert immediately, clear
+        // the controls, and wipe every mutable password buffer in finally.
+        char[] currentPassword = currentPasswordField.getText().toCharArray();
+        char[] newPassword = newPasswordField.getText().toCharArray();
+        char[] confirmation = confirmPasswordField.getText().toCharArray();
+        currentPasswordField.clear();
+        newPasswordField.clear();
+        confirmPasswordField.clear();
 
         try {
-            UserDAO.changePassword(user.id, currentPassword, newPassword);
-            user.mustChangePassword = false;
-            currentPasswordField.clear();
-            newPasswordField.clear();
-            confirmPasswordField.clear();
-
-            try {
-                Files.deleteIfExists(Database.getDataDirectory().resolve("INITIAL_ADMIN_CREDENTIALS.txt"));
-            } catch (IOException ignored) {
-                // Password change has succeeded; an undeleted bootstrap file must not reverse it.
+            if (currentPassword.length == 0 || newPassword.length == 0 || confirmation.length == 0) {
+                showError("Complete all password fields.");
+                return;
+            }
+            if (!Arrays.equals(newPassword, confirmation)) {
+                showError("The new password and confirmation do not match.");
+                return;
             }
 
+            UserDAO.changePassword(user.id, currentPassword, newPassword);
+            user.mustChangePassword = false;
             messageLabel.setStyle("-fx-text-fill: #167a38; -fx-font-weight: bold;");
             messageLabel.setText("Password changed successfully.");
             NotificationDialog.success("Your password has been changed successfully.", "Password changed");
-            if (onPasswordChanged != null) {
-                onPasswordChanged.run();
-            }
+            if (onPasswordChanged != null) onPasswordChanged.run();
         } catch (IllegalArgumentException exception) {
             showError(exception.getMessage());
         } catch (Exception exception) {
             AppLogger.error("Change password operation", exception);
-            showError("Could not change password: " + exception.getMessage());
+            showError("Could not change your password. Please try again.");
+        } finally {
+            Arrays.fill(currentPassword, '\0');
+            Arrays.fill(newPassword, '\0');
+            Arrays.fill(confirmation, '\0');
+            currentPasswordField.clear();
+            newPasswordField.clear();
+            confirmPasswordField.clear();
         }
     }
 
