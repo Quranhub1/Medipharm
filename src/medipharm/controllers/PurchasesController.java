@@ -3,6 +3,7 @@ package medipharm.controllers;
 
 import medipharm.util.AppLogger;
 import medipharm.util.NotificationDialog;
+import medipharm.util.DominoLoading;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
@@ -27,7 +28,24 @@ public class PurchasesController implements UserAwareController {
         supplierBox.setVisibleRowCount(12);medicineBox.setVisibleRowCount(12);
         quantityField.setText("1");load();
     }
-    private void load(){try{supplierBox.setItems(FXCollections.observableArrayList(PurchasingService.suppliers()));medicineBox.setItems(FXCollections.observableArrayList(InventoryService.medicines()));purchasesTable.setItems(FXCollections.observableArrayList(PurchasingService.recentPurchases(200)));}catch(Exception e){ AppLogger.error("PurchasesController operation", e);statusLabel.setText("The purchasing operation failed. Please check the details and try again.");}}
+    private record PurchasesSnapshot(java.util.List<Supplier> suppliers,
+                                     java.util.List<Medicine> medicines,
+                                     java.util.List<PurchaseRecord> purchases) { }
+
+    private void load(){
+        DominoLoading.run(purchasesTable, "Loading suppliers and purchase history...",
+                () -> new PurchasesSnapshot(PurchasingService.suppliers(),
+                        InventoryService.medicines(), PurchasingService.recentPurchases(200)),
+                snapshot -> {
+                    supplierBox.setItems(FXCollections.observableArrayList(snapshot.suppliers()));
+                    medicineBox.setItems(FXCollections.observableArrayList(snapshot.medicines()));
+                    purchasesTable.setItems(FXCollections.observableArrayList(snapshot.purchases()));
+                },
+                error -> {
+                    AppLogger.error("PurchasesController operation", error);
+                    statusLabel.setText("The purchasing operation failed. Please check the details and try again.");
+                });
+    }
     @FXML private void handleAddSupplier(){try{if(user==null)throw new SecurityException("Sign in first.");PurchasingService.addSupplier(supplierNameField.getText(),null,supplierPhoneField.getText(),null,null);supplierNameField.clear();supplierPhoneField.clear();load();statusLabel.setText("Supplier added.");NotificationDialog.success("Supplier added successfully.", "Supplier added");}catch(Exception e){ AppLogger.error("PurchasesController operation", e);statusLabel.setText("The purchasing operation failed. Please check the details and try again.");NotificationDialog.error("The purchasing operation failed. Please check the details and try again.", "Operation failed");}}
     @FXML private void handleReceive(){
         try{
