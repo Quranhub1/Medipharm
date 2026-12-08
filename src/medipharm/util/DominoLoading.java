@@ -51,7 +51,7 @@ public final class DominoLoading {
 
     public static <T> Task<T> run(Node anchor, String message, Callable<T> work,
                                   Consumer<T> onSuccess, Consumer<Throwable> onFailure) {
-        beginTableSkeleton(anchor);
+        boolean[] tableSkeletonShown = {false};
         Task<T> task = new Task<>() {
             @Override protected T call() throws Exception {
                 return work.call();
@@ -65,7 +65,11 @@ public final class DominoLoading {
         javafx.animation.PauseTransition revealDelay =
                 new javafx.animation.PauseTransition(Duration.millis(180));
         revealDelay.setOnFinished(event -> {
-            if (task.isRunning() && !(anchor instanceof TableView<?>)) {
+            if (!task.isRunning()) return;
+            if (anchor instanceof TableView<?>) {
+                beginTableSkeleton(anchor);
+                tableSkeletonShown[0] = true;
+            } else {
                 host[0] = findDashboardHost(anchor);
                 if (host[0] != null) {
                     ACTIVE_COUNTS.merge(host[0], 1, Integer::sum);
@@ -77,7 +81,7 @@ public final class DominoLoading {
 
         task.setOnSucceeded(event -> {
             revealDelay.stop();
-            endTableSkeleton(anchor);
+            if (tableSkeletonShown[0]) endTableSkeleton(anchor);
             if (host[0] != null) hide(host[0]);
             if (onSuccess != null) onSuccess.accept(task.getValue());
         });
