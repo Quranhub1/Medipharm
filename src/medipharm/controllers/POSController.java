@@ -89,7 +89,21 @@ public class POSController implements UserAwareController {
 
         // Render directly from the immutable checkout snapshot. Do not perform a
         // second database read to produce the customer's receipt after the sale commits.
-        String formattedReceipt = buildDesignedReceipt(result, soldItems);
+        final String formattedReceipt;
+        try {
+            formattedReceipt = buildDesignedReceipt(result, soldItems);
+        } catch (Exception receiptError) {
+            AppLogger.error("Build POS receipt after committed checkout", receiptError);
+            statusLabel.setText("Sale completed (" + result.receiptNo()
+                    + "), but the designed receipt could not be prepared. Showing receipt details.");
+            showPlainReceipt(result, soldItems);
+            NotificationDialog.warning("The sale was completed. A text receipt was opened because the designed preview could not be prepared.",
+                    "Receipt preview fallback");
+            return;
+        }
+
+        // Open the receipt preview immediately after the sale commits. The cashier
+        // can print it or close it; preview failures fall back to the system browser.
         showReceipt(formattedReceipt, () -> openFormattedReceiptInBrowser(
                 formattedReceipt, result, soldItems));
         NotificationDialog.success("Sale completed. Receipt " + result.receiptNo(), "Sale completed");
@@ -132,10 +146,13 @@ public class POSController implements UserAwareController {
         String cashier = user == null ? "" : user.username;
         String date = java.time.LocalDateTime.now()
                 .format(java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm:ss"));
+
+        // Use named tokens rather than String.formatted(): CSS contains literal
+        // percentage values and must never be parsed as Java format directives.
         return """
                 <!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">
                 <meta name="viewport" content="width=device-width, initial-scale=1">
-                <title>MEDIPHARM Receipt %s</title><style>
+                <title>MEDIPHARM Receipt @@RECEIPT_NO@@</title><style>
                 @page{size:A4;margin:14mm}*{box-sizing:border-box}
                 body{margin:0;padding:24px;background:#eef2f7;color:#172b4d;font-family:Arial,Helvetica,sans-serif}
                 .receipt{max-width:760px;margin:0 auto;padding:38px 42px;background:#fff;border:1px solid #e1e7ef;border-radius:12px}
@@ -154,26 +171,33 @@ public class POSController implements UserAwareController {
                 .footer{margin-top:30px;padding-top:17px;border-top:1px solid #e8edf3;text-align:center;color:#64748b;font-size:11px;line-height:1.8}
                 @media print{body{padding:0;background:#fff}.receipt{max-width:none;padding:0;border:0;border-radius:0}}
                 </style></head><body><main class="receipt"><header class="header">
-                %s<div><h1>MEDIPHARM</h1><div class="tagline">PHARMACY MANAGEMENT SYSTEM</div></div>
+                @@LOGO_MARKUP@@<div><h1>MEDIPHARM</h1><div class="tagline">PHARMACY MANAGEMENT SYSTEM</div></div>
                 </header><div class="receipt-title">SALES RECEIPT</div><section class="meta">
-                <div><span>Receipt number</span><strong>%s</strong></div><div><span>Date and time</span><strong>%s</strong></div>
-                <div><span>Cashier</span><strong>%s</strong></div><div><span>Payment method</span><strong>%s</strong></div>
+                <div><span>Receipt number</span><strong>@@RECEIPT_NO@@</strong></div><div><span>Date and time</span><strong>@@CREATED_AT@@</strong></div>
+                <div><span>Cashier</span><strong>@@CASHIER@@</strong></div><div><span>Payment method</span><strong>@@PAYMENT_METHOD@@</strong></div>
                 </section><table><thead><tr><th>Medicine / Description</th><th class="number">Qty</th>
-                <th class="number">Unit price</th><th class="number">Amount</th></tr></thead><tbody>%s</tbody></table>
-                <section class="totals"><div class="total-row"><span>Subtotal</span><strong>%s</strong></div>
-                <div class="total-row"><span>Discount</span><strong>%s</strong></div>
-                <div class="total-row grand-total"><span>TOTAL</span><strong>%s</strong></div></section>
-                <section class="payment"><div class="total-row"><span>Amount paid</span><strong>%s</strong></div>
-                <div class="total-row"><span>Change due</span><strong>%s</strong></div></section>
+                <th class="number">Unit price</th><th class="number">Amount</th></tr></thead><tbody>@@ITEM_ROWS@@</tbody></table>
+                <section class="totals"><div class="total-row"><span>Subtotal</span><strong>@@SUBTOTAL@@</strong></div>
+                <div class="total-row"><span>Discount</span><strong>@@DISCOUNT@@</strong></div>
+                <div class="total-row grand-total"><span>TOTAL</span><strong>@@TOTAL@@</strong></div></section>
+                <section class="payment"><div class="total-row"><span>Amount paid</span><strong>@@AMOUNT_PAID@@</strong></div>
+                <div class="total-row"><span>Change due</span><strong>@@CHANGE_DUE@@</strong></div></section>
                 <footer class="footer"><strong>Thank you for choosing MEDIPHARM.</strong><br>
                 Please keep this receipt for your records.<br>Medicines should be used as directed by a qualified healthcare professional.</footer>
                 </main></body></html>
-                """.formatted(escapeReceiptHtml(result.receiptNo()),
-                logoMarkup.isBlank() ? "<div class='brand-mark'>M</div>" : logoMarkup,
-                escapeReceiptHtml(result.receiptNo()), escapeReceiptHtml(date),
-                escapeReceiptHtml(cashier), escapeReceiptHtml(Objects.toString(paymentMethodBox.getValue(), "")),
-                rows, money(result.subtotal()), money(result.discount()), money(result.total()),
-                money(result.paid()), money(result.change()));
+                """
+                .replace("@@RECEIPT_NO@@", escapeReceiptHtml(result.receiptNo()))
+                .replace("@@LOGO_MARKUP@@", logoMarkup.isBlank()
+                        ? "<div class='brand-mark'>M</div>" : logoMarkup)
+                .replace("@@CREATED_AT@@", escapeReceiptHtml(date))
+                .replace("@@CASHIER@@", escapeReceiptHtml(cashier))
+                .replace("@@PAYMENT_METHOD@@", escapeReceiptHtml(Objects.toString(paymentMethodBox.getValue(), "")))
+                .replace("@@ITEM_ROWS@@", rows.toString())
+                .replace("@@SUBTOTAL@@", money(result.subtotal()))
+                .replace("@@DISCOUNT@@", money(result.discount()))
+                .replace("@@TOTAL@@", money(result.total()))
+                .replace("@@AMOUNT_PAID@@", money(result.paid()))
+                .replace("@@CHANGE_DUE@@", money(result.change()));
     }
 
     private String money(double value) {
