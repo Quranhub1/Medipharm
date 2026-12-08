@@ -5,6 +5,7 @@ import medipharm.models.Medicine;
 import medipharm.util.Money;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 
 /** Application boundary for inventory use cases and form validation. */
@@ -14,6 +15,15 @@ public final class InventoryService {
     public static List<Medicine> medicines() throws SQLException { return MedicineDAO.getAllMedicines(); }
     public static List<Medicine> search(String query) throws SQLException { return MedicineDAO.searchMedicine(query); }
     public static List<Medicine> lowStock() throws SQLException { return MedicineDAO.lowStock(); }
+    public static List<Medicine> dispensableMedicines() throws SQLException {
+        LocalDate today=LocalDate.now();
+        return medicines().stream().filter(m->m.getStock()>0&&isUnexpired(m.getExpiry(),today)).toList();
+    }
+    private static boolean isUnexpired(String expiry,LocalDate today){
+        if(expiry==null||expiry.isBlank())return false;
+        try{return !LocalDate.parse(expiry.trim()).isBefore(today);}
+        catch(DateTimeParseException invalid){return false;}
+    }
     public static int totalUnits() throws SQLException { return medicines().stream().mapToInt(Medicine::getStock).sum(); }
 
     public static void addFromForm(String name,String strength,String sellingPriceText,String stockText,
