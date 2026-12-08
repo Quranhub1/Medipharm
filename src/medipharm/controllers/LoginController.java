@@ -155,7 +155,6 @@ public class LoginController {
         }
     }
 
-    @FXML
     private record LoginResult(User user, long lockoutSeconds) { }
 
     @FXML
