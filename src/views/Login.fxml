@@ -8,12 +8,6 @@
            style="-fx-background-color:#f5f8fc;">
  <Pane fx:id="watermarkPane" mouseTransparent="true" pickOnBounds="false"/>
  <BorderPane style="-fx-background-color:transparent;">
-  <top>
-   <HBox alignment="CENTER_RIGHT" style="-fx-padding:18 28 0 28;">
-    <Label fx:id="clockLabel" text="00:00:00"
-           style="-fx-font-size:19px;-fx-font-weight:900;-fx-text-fill:#d32f2f;"/>
-   </HBox>
-  </top>
   <center>
    <VBox alignment="CENTER" spacing="12" maxWidth="360"
          style="-fx-padding:26; -fx-background-color:rgba(255,255,255,0.94); -fx-background-radius:18; -fx-effect:dropshadow(gaussian, rgba(20,45,75,0.12), 24, 0.12, 0, 5);">
@@ -32,10 +26,12 @@
    </VBox>
   </center>
   <bottom>
-   <HBox alignment="CENTER" style="-fx-padding:0 12 18 12;">
+   <VBox alignment="CENTER" spacing="5" style="-fx-padding:0 12 18 12;">
+    <Label fx:id="clockLabel" text="00:00:00"
+           style="-fx-font-size:19px;-fx-font-weight:900;-fx-text-fill:#d32f2f;"/>
     <Label text="Designed by Joes Technologies"
            style="-fx-font-size:12px;-fx-font-weight:bold;-fx-text-fill:#526174;"/>
-   </HBox>
+   </VBox>
   </bottom>
  </BorderPane>
 </StackPane>
