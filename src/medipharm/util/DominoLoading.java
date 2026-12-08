@@ -22,6 +22,8 @@ import javafx.scene.shape.Rectangle;
 import javafx.util.Duration;
 
 import java.util.Map;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.WeakHashMap;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
@@ -97,6 +99,10 @@ public final class DominoLoading {
         if (!host.getChildren().contains(overlay)) host.getChildren().add(overlay);
         overlay.setVisible(true);
         overlay.setManaged(true);
+        Object storedAnimations = overlay.getProperties().get("domino-animations");
+        if (storedAnimations instanceof List<?> animations) {
+            for (Object item : animations) if (item instanceof Timeline timeline) timeline.playFromStart();
+        }
         overlay.toFront();
     }
 
@@ -109,6 +115,10 @@ public final class DominoLoading {
         ACTIVE_COUNTS.remove(host);
         StackPane overlay = OVERLAYS.get(host);
         if (overlay != null) {
+            Object storedAnimations = overlay.getProperties().get("domino-animations");
+            if (storedAnimations instanceof List<?> animations) {
+                for (Object item : animations) if (item instanceof Timeline timeline) timeline.stop();
+            }
             overlay.setVisible(false);
             overlay.setManaged(false);
             host.getChildren().remove(overlay);
@@ -138,6 +148,7 @@ public final class DominoLoading {
 
         double[] left = {80, 70, 60, 50, 40, 30, 20, 10};
         double[] delays = {125, 300, 425, 540, 665, 790, 915, 0};
+        List<Timeline> animations = new ArrayList<>();
         for (int i = 0; i < 8; i++) {
             Rectangle bar = new Rectangle(35, 7, Color.WHITE);
             bar.setArcWidth(1);
@@ -158,7 +169,7 @@ public final class DominoLoading {
             animation.setDelay(Duration.millis(delays[i]));
             animation.setCycleCount(Timeline.INDEFINITE);
             bar.getProperties().put("domino-animation", animation);
-            animation.play();
+            animations.add(animation);
             spinner.getChildren().add(bar);
         }
 
@@ -173,6 +184,7 @@ public final class DominoLoading {
         content.getChildren().add(group);
         overlay.getChildren().add(content);
         overlay.getProperties().put("loading-message", message);
+        overlay.getProperties().put("domino-animations", animations);
         overlay.setVisible(false);
         overlay.setManaged(false);
         return overlay;
