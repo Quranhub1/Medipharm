@@ -112,6 +112,7 @@ public final class SalesService {
     /** Calculates POS totals using the actual batch prices selected by FEFO. */
     public static CartTotals previewFefoTotals(List<SaleLine> cart, String discountText,
                                                 String paidText) throws SQLException {
+        if (cart == null || cart.isEmpty()) return previewTotals(cart, discountText, paidText);
         List<SaleLine> allocation = allocateCartFEFO(cart);
         long subtotalCents = 0L;
         for (SaleLine line : allocation) {
