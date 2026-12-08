@@ -10,6 +10,10 @@ import javafx.scene.control.TextField;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.stage.Stage;
+import javafx.animation.RotateTransition;
+import javafx.util.Duration;
+import javafx.scene.transform.Rotate;
+import medipharm.services.PharmacyBrandingService;
 import medipharm.database.UserDAO;
 import medipharm.models.User;
 import medipharm.util.AppLogger;
@@ -20,6 +24,7 @@ public class LoginController {
     @FXML private PasswordField passwordField;
     @FXML private Label statusLabel;
     @FXML private ImageView logoImage;
+    @FXML private Label pharmacyNameLabel, mottoLabel;
 
     @FXML
     private void initialize() {
@@ -28,9 +33,32 @@ public class LoginController {
         // Enter in the password field submits the login form exactly like clicking Login.
         passwordField.setOnAction(event -> handleLogin());
 
-        var logoUrl = getClass().getResource("/assets/medipharm-logo.png");
-        if (logoUrl != null) {
-            logoImage.setImage(new Image(logoUrl.toExternalForm(), true));
+        try {
+            var branding = PharmacyBrandingService.getBranding();
+            pharmacyNameLabel.setText(branding.pharmacyName());
+            mottoLabel.setText(branding.motto());
+            Image configuredLogo = PharmacyBrandingService.loadLogoImage();
+            if (configuredLogo != null) logoImage.setImage(configuredLogo);
+            else {
+                var logoUrl = getClass().getResource("/assets/medipharm-logo.png");
+                if (logoUrl != null) logoImage.setImage(new Image(logoUrl.toExternalForm(), true));
+            }
+            RotateTransition nameSpin = new RotateTransition(Duration.seconds(8), pharmacyNameLabel);
+            nameSpin.setAxis(Rotate.Y_AXIS);
+            nameSpin.setByAngle(360);
+            nameSpin.setCycleCount(RotateTransition.INDEFINITE);
+            nameSpin.setAutoReverse(true);
+            nameSpin.play();
+            RotateTransition mottoSpin = new RotateTransition(Duration.seconds(11), mottoLabel);
+            mottoSpin.setAxis(Rotate.X_AXIS);
+            mottoSpin.setByAngle(360);
+            mottoSpin.setCycleCount(RotateTransition.INDEFINITE);
+            mottoSpin.setAutoReverse(true);
+            mottoSpin.play();
+        } catch (Exception e) {
+            AppLogger.error("Load pharmacy branding on login screen", e);
+            pharmacyNameLabel.setText("MEDIPHARM");
+            mottoLabel.setText("PHARMACY MANAGEMENT SYSTEM");
         }
     }
 
