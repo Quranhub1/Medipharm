@@ -42,11 +42,11 @@ public final class MedicineDAO {
         validate(m);
         if (lowStockLevel < 1 || lowStockLevel > 100000)
             throw new IllegalArgumentException("Low-stock threshold must be between 1 and 100000 units.");
-        String sql = "INSERT INTO medicines(name,strength,price,stock,voucher,batch,expiry,entry_date,barcode,category,cost_price,dosage_form,low_stock_level,price_cents,cost_price_cents) VALUES(?,?,?,?,?,?,?,COALESCE(?,CURRENT_DATE),?,?,?,?,?,?,?)";
+        String sql = "INSERT INTO medicines(name,strength,price,stock,voucher,batch,expiry,entry_date,barcode,category,cost_price,dosage_form,low_stock_level,price_cents,cost_price_cents) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
         try (PreparedStatement p=c.prepareStatement(sql)) {
             p.setString(1,optionalName(m.getName()));p.setString(2,blank(m.getStrength()));p.setDouble(3,m.getPrice());
             p.setInt(4,m.getStock());p.setString(5,blank(m.getVoucher()));p.setString(6,m.getBatch().trim());
-            p.setString(7,m.getExpiry());p.setString(8,m.getEntryDate());p.setString(9,blank(m.getBarcode()));
+            p.setString(7,m.getExpiry());p.setString(8,m.getEntryDate()==null||m.getEntryDate().isBlank()?LocalDate.now().toString():m.getEntryDate());p.setString(9,blank(m.getBarcode()));
             p.setString(10,blank(m.getCategory()));p.setDouble(11,m.getCostPrice());p.setString(12,m.getDosageForm().trim());
             p.setInt(13,lowStockLevel);p.setLong(14,m.getPriceCents());p.setLong(15,m.getCostPriceCents());p.executeUpdate();
         }
@@ -90,7 +90,8 @@ public final class MedicineDAO {
     public static List<Medicine> lowStock() throws SQLException { return query(SELECT+" AND stock<=low_stock_level"+FEFO,null); }
     public static List<Medicine> expiringWithin(int days) throws SQLException {
         if(days<0)throw new IllegalArgumentException("Days cannot be negative.");
-        return query(SELECT+" AND expiry IS NOT NULL AND date(expiry)<=date('now','+'||?||' days')"+FEFO,p->p.setInt(1,days));
+        LocalDate cutoff=LocalDate.now().plusDays(days);
+        return query(SELECT+" AND expiry IS NOT NULL AND date(expiry)<=date(?)"+FEFO,p->p.setString(1,cutoff.toString()));
     }
 
     private interface Binder { void bind(PreparedStatement p) throws SQLException; }
