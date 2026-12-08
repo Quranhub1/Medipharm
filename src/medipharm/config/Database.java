@@ -3,7 +3,8 @@ package medipharm.config;
 import medipharm.security.PasswordHasher;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.*;\nimport java.nio.file.attribute.PosixFilePermission;\nimport java.nio.file.attribute.PosixFilePermissions;
+import java.nio.file.*;
+import java.nio.file.attribute.PosixFilePermission;\nimport java.nio.file.attribute.PosixFilePermissions;
 import java.security.SecureRandom;
 import java.sql.*;
 import java.util.*;
@@ -52,7 +53,7 @@ public final class Database {
         try(PreparedStatement p=c.prepareStatement("SELECT id,password FROM users WHERE password IS NOT NULL AND (password_hash IS NULL OR password_hash='' OR password_salt IS NULL OR password_salt='')");ResultSet r=p.executeQuery()){while(r.next()){ids.add(r.getInt(1));passwords.add(r.getString(2).toCharArray());}}
         try {
             for(int i=0;i<ids.size();i++){char[] password=passwords.get(i);String salt=PasswordHasher.newSalt();try(PreparedStatement p=c.prepareStatement("UPDATE users SET password_hash=?,password_salt=? WHERE id=?")){p.setString(1,PasswordHasher.hash(password,salt));p.setString(2,salt);p.setInt(3,ids.get(i));p.executeUpdate();}}
-        } finally { for(char[] password:passwords)Arrays.fill(password,'\\0'); }
+        } finally { for(char[] password:passwords)Arrays.fill(password,'\0'); }
         try(Statement s=c.createStatement();ResultSet r=s.executeQuery("SELECT COUNT(*) FROM users WHERE password_hash IS NULL OR password_hash='' OR password_salt IS NULL OR password_salt=''")){if(r.next()&&r.getInt(1)>0)throw new SQLException("Some accounts have no usable password hash; legacy password data was retained.");}
         try(Statement s=c.createStatement()){s.execute("ALTER TABLE users DROP COLUMN password");}
     }
@@ -73,9 +74,9 @@ public final class Database {
                 try { Files.createFile(credentials, PosixFilePermissions.asFileAttribute(
                         EnumSet.of(PosixFilePermission.OWNER_READ,PosixFilePermission.OWNER_WRITE))); }
                 catch(UnsupportedOperationException unsupported) { Files.createFile(credentials); }
-                String prefix="Username: admin\\nTemporary password: ";
+                String prefix="Username: admin\nTemporary password: ";
                 byte[] prefixBytes=prefix.getBytes(StandardCharsets.UTF_8);
-                byte[] suffix="\\nChange this password immediately after first login.\\n".getBytes(StandardCharsets.UTF_8);
+                byte[] suffix="\nChange this password immediately after first login.\n".getBytes(StandardCharsets.UTF_8);
                 fileBytes=new byte[prefixBytes.length+password.length+suffix.length];
                 System.arraycopy(prefixBytes,0,fileBytes,0,prefixBytes.length);
                 for(int i=0;i<password.length;i++)fileBytes[prefixBytes.length+i]=(byte)password[i];
@@ -85,7 +86,7 @@ public final class Database {
             } catch(IOException e) {
                 throw new SQLException("Administrator created but credentials file could not be written.",e);
             } finally { if(fileBytes!=null)Arrays.fill(fileBytes,(byte)0); }
-        } finally { Arrays.fill(password,'\\0'); }
+        } finally { Arrays.fill(password,'\0'); }
     }
     public static Path getDataDirectory(){return DATA_DIR;}
 }
