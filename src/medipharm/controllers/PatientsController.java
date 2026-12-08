@@ -5,6 +5,7 @@ import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import medipharm.services.PatientService;
+import medipharm.models.Patient;
 import medipharm.util.AppLogger;
 import medipharm.util.NotificationDialog;
 
