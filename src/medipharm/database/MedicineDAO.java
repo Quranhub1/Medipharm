@@ -19,6 +19,21 @@ public final class MedicineDAO {
                 p -> { for (int i=1;i<=4;i++) p.setString(i,q); });
     }
 
+    public static List<Medicine> searchPage(String term,int pageSize,long offset)throws SQLException{
+        if(pageSize<1||offset<0)throw new IllegalArgumentException("Invalid inventory page request.");
+        String q="%"+(term==null?"":term.trim())+"%";
+        return query(SELECT+" AND (name LIKE ? OR strength LIKE ? OR batch LIKE ? OR barcode LIKE ?)"+FEFO+" LIMIT ? OFFSET ?",
+                p->{for(int i=1;i<=4;i++)p.setString(i,q);p.setInt(5,pageSize);p.setLong(6,offset);});
+    }
+    public static long countMatching(String term)throws SQLException{
+        String q="%"+(term==null?"":term.trim())+"%";
+        try(Connection c=Database.getConnection();PreparedStatement p=c.prepareStatement(
+                "SELECT COUNT(*) FROM medicines WHERE deleted_at IS NULL AND (name LIKE ? OR strength LIKE ? OR batch LIKE ? OR barcode LIKE ?)")){
+            for(int i=1;i<=4;i++)p.setString(i,q);
+            try(ResultSet r=p.executeQuery()){return r.next()?r.getLong(1):0L;}
+        }
+    }
+
     public static void add(Medicine medicine) throws SQLException { add(medicine, 10); }
     public static void add(Medicine medicine, int lowStockLevel) throws SQLException {
         try (Connection c=Database.getConnection()) { add(c,medicine,lowStockLevel); }
