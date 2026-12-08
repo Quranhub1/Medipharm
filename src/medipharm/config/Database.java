@@ -60,6 +60,24 @@ public final class Database {
             s.executeUpdate("CREATE TABLE IF NOT EXISTS sale_items(id INTEGER PRIMARY KEY AUTOINCREMENT,sale_id INTEGER NOT NULL,medicine_id INTEGER NOT NULL,medicine_name TEXT NOT NULL,strength TEXT,batch TEXT,quantity INTEGER NOT NULL CHECK(quantity>0),unit_price REAL NOT NULL,line_total REAL NOT NULL,unit_cost REAL,FOREIGN KEY(sale_id) REFERENCES sales(id) ON DELETE CASCADE,FOREIGN KEY(medicine_id) REFERENCES medicines(id))");
             s.executeUpdate("CREATE TABLE IF NOT EXISTS sale_payments(id INTEGER PRIMARY KEY AUTOINCREMENT,sale_id INTEGER NOT NULL,payment_method TEXT NOT NULL,amount REAL NOT NULL,reference TEXT,paid_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,FOREIGN KEY(sale_id) REFERENCES sales(id) ON DELETE CASCADE)");
             addColumnIfMissing(c,"sale_items","unit_cost","REAL");addColumnIfMissing(c,"dispensing","unit_cost","REAL");
+            // Integer minor-unit columns are the canonical money representation.
+            addColumnIfMissing(c,"medicines","price_cents","INTEGER NOT NULL DEFAULT 0");
+            addColumnIfMissing(c,"medicines","cost_price_cents","INTEGER NOT NULL DEFAULT 0");
+            addColumnIfMissing(c,"dispensing","unit_price_cents","INTEGER NOT NULL DEFAULT 0");
+            addColumnIfMissing(c,"dispensing","total_cents","INTEGER NOT NULL DEFAULT 0");
+            addColumnIfMissing(c,"dispensing","unit_cost_cents","INTEGER");
+            addColumnIfMissing(c,"purchases","unit_cost_cents","INTEGER NOT NULL DEFAULT 0");
+            addColumnIfMissing(c,"sales","subtotal_cents","INTEGER NOT NULL DEFAULT 0");
+            addColumnIfMissing(c,"sales","discount_cents","INTEGER NOT NULL DEFAULT 0");
+            addColumnIfMissing(c,"sales","total_cents","INTEGER NOT NULL DEFAULT 0");
+            addColumnIfMissing(c,"sales","amount_paid_cents","INTEGER NOT NULL DEFAULT 0");
+            addColumnIfMissing(c,"sales","change_due_cents","INTEGER NOT NULL DEFAULT 0");
+            addColumnIfMissing(c,"sale_items","unit_price_cents","INTEGER NOT NULL DEFAULT 0");
+            addColumnIfMissing(c,"sale_items","line_total_cents","INTEGER NOT NULL DEFAULT 0");
+            addColumnIfMissing(c,"sale_items","unit_cost_cents","INTEGER");
+            addColumnIfMissing(c,"sale_payments","amount_cents","INTEGER NOT NULL DEFAULT 0");
+            migrateMoneyToMinorUnits(c);
+            createMoneyConsistencyTriggers(c);
             s.executeUpdate("CREATE INDEX IF NOT EXISTS idx_medicines_barcode ON medicines(barcode)");
             s.executeUpdate("CREATE INDEX IF NOT EXISTS idx_medicines_name ON medicines(name COLLATE NOCASE)");
             s.executeUpdate("CREATE INDEX IF NOT EXISTS idx_dispensing_medicine ON dispensing(medicine_id)");
@@ -75,6 +93,46 @@ public final class Database {
             migrateLegacyMedicineTable(c);migrateLegacyUsers(c);bootstrapAdministrator(c);
         }
     }
+    private static void migrateMoneyToMinorUnits(Connection c) throws SQLException {
+        String[] statements = {
+            "UPDATE medicines SET price_cents=CAST(ROUND(price*100) AS INTEGER) WHERE price_cents=0 AND price>0",
+            "UPDATE medicines SET cost_price_cents=CAST(ROUND(cost_price*100) AS INTEGER) WHERE cost_price_cents=0 AND cost_price>0",
+            "UPDATE dispensing SET unit_price_cents=CAST(ROUND(unit_price*100) AS INTEGER) WHERE unit_price_cents=0 AND unit_price>0",
+            "UPDATE dispensing SET total_cents=CAST(ROUND(total*100) AS INTEGER) WHERE total_cents=0 AND total>0",
+            "UPDATE dispensing SET unit_cost_cents=CAST(ROUND(unit_cost*100) AS INTEGER) WHERE unit_cost_cents IS NULL AND unit_cost IS NOT NULL",
+            "UPDATE purchases SET unit_cost_cents=CAST(ROUND(unit_cost*100) AS INTEGER) WHERE unit_cost_cents=0 AND unit_cost>0",
+            "UPDATE sales SET subtotal_cents=CAST(ROUND(subtotal*100) AS INTEGER) WHERE subtotal_cents=0 AND subtotal>0",
+            "UPDATE sales SET discount_cents=CAST(ROUND(discount*100) AS INTEGER) WHERE discount_cents=0 AND discount>0",
+            "UPDATE sales SET total_cents=CAST(ROUND(total*100) AS INTEGER) WHERE total_cents=0 AND total>0",
+            "UPDATE sales SET amount_paid_cents=CAST(ROUND(amount_paid*100) AS INTEGER) WHERE amount_paid_cents=0 AND amount_paid>0",
+            "UPDATE sales SET change_due_cents=CAST(ROUND(change_due*100) AS INTEGER) WHERE change_due_cents=0 AND change_due>0",
+            "UPDATE sale_items SET unit_price_cents=CAST(ROUND(unit_price*100) AS INTEGER) WHERE unit_price_cents=0 AND unit_price>0",
+            "UPDATE sale_items SET line_total_cents=CAST(ROUND(line_total*100) AS INTEGER) WHERE line_total_cents=0 AND line_total>0",
+            "UPDATE sale_items SET unit_cost_cents=CAST(ROUND(unit_cost*100) AS INTEGER) WHERE unit_cost_cents IS NULL AND unit_cost IS NOT NULL",
+            "UPDATE sale_payments SET amount_cents=CAST(ROUND(amount*100) AS INTEGER) WHERE amount_cents=0 AND amount>0"
+        };
+        try (Statement s = c.createStatement()) {
+            for (String sql : statements) s.executeUpdate(sql);
+        }
+    }
+
+    private static void createMoneyConsistencyTriggers(Connection c) throws SQLException {
+        try (Statement s = c.createStatement()) {
+            s.execute("CREATE TRIGGER IF NOT EXISTS trg_dispensing_total_insert AFTER INSERT ON dispensing "
+                    + "FOR EACH ROW BEGIN UPDATE dispensing SET total_cents=NEW.unit_price_cents*NEW.quantity, "
+                    + "total=ROUND((NEW.unit_price_cents*NEW.quantity)/100.0,2) WHERE id=NEW.id; END");
+            s.execute("CREATE TRIGGER IF NOT EXISTS trg_dispensing_total_update AFTER UPDATE OF quantity,unit_price_cents ON dispensing "
+                    + "FOR EACH ROW BEGIN UPDATE dispensing SET total_cents=NEW.unit_price_cents*NEW.quantity, "
+                    + "total=ROUND((NEW.unit_price_cents*NEW.quantity)/100.0,2) WHERE id=NEW.id; END");
+            s.execute("CREATE TRIGGER IF NOT EXISTS trg_sale_items_total_insert AFTER INSERT ON sale_items "
+                    + "FOR EACH ROW BEGIN UPDATE sale_items SET line_total_cents=NEW.unit_price_cents*NEW.quantity, "
+                    + "line_total=ROUND((NEW.unit_price_cents*NEW.quantity)/100.0,2) WHERE id=NEW.id; END");
+            s.execute("CREATE TRIGGER IF NOT EXISTS trg_sale_items_total_update AFTER UPDATE OF quantity,unit_price_cents ON sale_items "
+                    + "FOR EACH ROW BEGIN UPDATE sale_items SET line_total_cents=NEW.unit_price_cents*NEW.quantity, "
+                    + "line_total=ROUND((NEW.unit_price_cents*NEW.quantity)/100.0,2) WHERE id=NEW.id; END");
+        }
+    }
+
     private static void createUpdatedAtTriggers(Connection c) throws SQLException {
         String[][] tables = {{"medicines","id"},{"patients","id"},{"users","id"},{"suppliers","id"},
                 {"sales","id"},{"dispensing","id"},{"purchases","id"}};
