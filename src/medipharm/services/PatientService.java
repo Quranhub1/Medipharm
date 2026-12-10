@@ -62,6 +62,15 @@ public final class PatientService {
         register(patient);
     }
 
+    /** Typed form-boundary outcome for patient registration. */
+    public static ServiceResult<Void> registerFromFormResult(String patientNumber,String fullName,String phone,
+                                        String ageText,String sex,String allergies,String notes) {
+        return ServiceResult.capture(() -> {
+            registerFromForm(patientNumber,fullName,phone,ageText,sex,allergies,notes);
+            return null;
+        });
+    }
+
     public static List<String> dispensingHistory(long patientId) throws SQLException {
         if (patientId <= 0) throw new IllegalArgumentException("A valid patient must be selected.");
         return PatientDAO.dispensingHistory(patientId);
