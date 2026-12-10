@@ -113,6 +113,7 @@ jobs:
           Stop-Process -Id $process.Id -Force
 
       - name: Sign Windows application launcher before packaging
+        if: github.event_name != 'pull_request'
         shell: pwsh
         env:
           WINDOWS_CODESIGN_CERT_BASE64: ${{ secrets.WINDOWS_CODESIGN_CERT_BASE64 }}
@@ -177,8 +178,8 @@ jobs:
           if (-not $installer) { throw 'jpackage did not produce a Windows installer.' }
           Get-FileHash $installer.FullName -Algorithm SHA256 | Format-List | Out-String | Write-Host
 
-      - name: Sign Windows installer when a code-signing certificate is configured
-        if: steps.build.outcome == 'success'
+      - name: Sign Windows installer
+        if: github.event_name != 'pull_request' && steps.build.outcome == 'success'
         shell: pwsh
         env:
           WINDOWS_CODESIGN_CERT_BASE64: ${{ secrets.WINDOWS_CODESIGN_CERT_BASE64 }}
