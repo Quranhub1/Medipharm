@@ -68,6 +68,10 @@ def main() -> int:
     confirmation = getpass.getpass("Confirm new password: ")
     if len(first_password) < 10:
         raise SystemExit("Password must contain at least 10 characters.")
+    if not any(character.isupper() for character in first_password) \
+            or not any(character.isdigit() for character in first_password) \
+            or not any(not character.isalnum() for character in first_password):
+        raise SystemExit("Password must include an uppercase letter, a number, and a symbol.")
     if first_password != confirmation:
         raise SystemExit("The passwords do not match.")
 
