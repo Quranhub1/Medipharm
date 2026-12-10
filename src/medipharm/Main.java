@@ -47,12 +47,23 @@ public class Main extends Application {
         }
 
         try {
-            var iconUrl = getClass().getResource("/assets/medipharm-icon.png");
-            if (iconUrl != null) {
-                stage.getIcons().add(new Image(iconUrl.toExternalForm(), true));
+            var iconUrl = Main.class.getResource("/assets/medipharm-icon.png");
+            Image applicationIcon = iconUrl == null
+                    ? null
+                    // Load synchronously before showing the Stage. With background loading,
+                    // Windows may create the taskbar button before the icon pixels are ready.
+                    : new Image(iconUrl.toExternalForm(), false);
+            if (applicationIcon != null && !applicationIcon.isError()
+                    && applicationIcon.getWidth() > 0 && applicationIcon.getHeight() > 0) {
+                stage.getIcons().setAll(applicationIcon);
             } else {
+                AppLogger.error("MEDIPHARM application icon resource is missing or invalid",
+                        applicationIcon == null ? new IllegalStateException("Icon resource not found")
+                                : applicationIcon.getException());
                 Image configuredLogo = PharmacyBrandingService.loadLogoImage();
-                if (configuredLogo != null) stage.getIcons().add(configuredLogo);
+                if (configuredLogo != null && !configuredLogo.isError()) {
+                    stage.getIcons().setAll(configuredLogo);
+                }
             }
         } catch (Exception brandingError) {
             AppLogger.error("Load Medipharm application window icon", brandingError);
