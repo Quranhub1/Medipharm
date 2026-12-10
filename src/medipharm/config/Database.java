@@ -283,7 +283,10 @@ public final class Database {
     }
     /** Migrate legacy REAL values to cents and drop the old columns atomically. */
     private static void migrateAndDropLegacyMoneyColumns(Connection c) throws SQLException {
-        Savepoint savepoint = c.setSavepoint("medipharm_money_schema");
+        boolean ownsTransaction = c.getAutoCommit();
+        Savepoint savepoint = null;
+        if (ownsTransaction) c.setAutoCommit(false);
+        else savepoint = c.setSavepoint("medipharm_money_schema");
         try {
             String[][] mappings = {
                     {"medicines","price","price_cents","required"},
@@ -324,10 +327,19 @@ public final class Database {
                     if (columnExists(c, legacy[0], legacy[1]))
                         s.execute("ALTER TABLE " + legacy[0] + " DROP COLUMN " + legacy[1]);
             }
-            c.releaseSavepoint(savepoint);
+            if (ownsTransaction) c.commit();
+            else c.releaseSavepoint(savepoint);
         } catch (SQLException | RuntimeException failure) {
-            try { c.rollback(savepoint); } catch (SQLException rollback) { failure.addSuppressed(rollback); }
+            try {
+                if (ownsTransaction) c.rollback();
+                else c.rollback(savepoint);
+            } catch (SQLException rollback) { failure.addSuppressed(rollback); }
             throw failure;
+        } finally {
+            if (ownsTransaction) {
+                try { c.setAutoCommit(true); }
+                catch (SQLException reset) { throw new SQLException("Could not restore database auto-commit after money schema migration.", reset); }
+            }
         }
     }
 
