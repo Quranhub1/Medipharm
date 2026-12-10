@@ -368,6 +368,18 @@ class PasswordSecurityTest {
     }
 
     @Test
+    void daoWritesRollBackAsOneUnitOnRealEncryptedDatabase() throws Exception {
+        String patientNumber = "ROLLBACK-INTEGRATION-1";
+        assertThrows(java.sql.SQLException.class, () -> TransactionManager.run(connection -> {
+            PatientDAO.add(connection, new Patient(0L, patientNumber,
+                    "Rollback Boundary Patient", null, null, null, null, null));
+            throw new java.sql.SQLException("Simulated failure after first DAO write");
+        }));
+        assertEquals(0, PatientDAO.search("Rollback Boundary Patient").size(),
+                "A failed unit of work must not leave a partially committed DAO write.");
+    }
+
+    @Test
     void previousPasswordCannotBeReused() throws Exception {
         UserDAO.createUser("history_user", "FirstPass1!".toCharArray(), "CASHIER", "test");
         User user = UserDAO.authenticate("history_user", "FirstPass1!".toCharArray());
