@@ -3,6 +3,7 @@ package medipharm.config;
 import medipharm.security.PasswordHasher;
 import medipharm.security.DatabaseKeyStore;
 import medipharm.security.SqlCipherNative;
+import medipharm.security.SelektNativeLibraryLoader;
 import com.bloomberg.selekt.jdbc.driver.EncryptionKeySource;
 import com.bloomberg.selekt.jdbc.driver.SelektDataSource;
 import java.io.IOException;
@@ -47,6 +48,7 @@ public final class Database {
     }
 
     private static SelektDataSource createDataSource(Path file, char[] key) throws SQLException {
+        SelektNativeLibraryLoader.prepare();
         SelektDataSource created = new SelektDataSource();
         try {
             created.setDatabasePath(file.toAbsolutePath().normalize().toString());
