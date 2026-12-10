@@ -20,7 +20,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 public final class Database {
-    private static final int CURRENT_SCHEMA_VERSION = 1;
+    private static final int CURRENT_SCHEMA_VERSION = 2;
     private static volatile Path DATA_DIR = resolveDataDirectory();
     private static volatile Path DATABASE_FILE = DATA_DIR.resolve("Medipharm.db");
     private static volatile SelektDataSource dataSource;
@@ -290,7 +290,7 @@ public final class Database {
             // Future schema changes must increment CURRENT_SCHEMA_VERSION and add their
             // migration before advancing this marker.
             s.executeUpdate("CREATE TABLE IF NOT EXISTS schema_version(version INTEGER PRIMARY KEY,applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
-            recordSchemaVersion(c, CURRENT_SCHEMA_VERSION);
+            applySchemaMigrations(c);
         }
         startWalMaintenance();
     }
@@ -328,21 +328,68 @@ public final class Database {
     }
 
     /**
-     * Keeps a monotonic schema-version history. This marker is written only after
-     * all schema creation and data migrations in initialize() have completed.
+     * Applies numbered migrations in order. The pre-versioned schema is adopted as
+     * version 1 only after the legacy-compatible startup schema work has succeeded.
+     * Each forward migration and its version marker commit atomically.
      */
-    private static void recordSchemaVersion(Connection connection, int version) throws SQLException {
-        int current = 0;
-        try (Statement query = connection.createStatement();
-             ResultSet result = query.executeQuery("SELECT COALESCE(MAX(version),0) FROM schema_version")) {
-            if (result.next()) current = result.getInt(1);
+    private static void applySchemaMigrations(Connection connection) throws SQLException {
+        try (Statement create = connection.createStatement()) {
+            create.executeUpdate("CREATE TABLE IF NOT EXISTS schema_version("
+                    + "version INTEGER PRIMARY KEY,applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
         }
-        if (current < version) {
-            try (PreparedStatement insert = connection.prepareStatement(
-                    "INSERT INTO schema_version(version,applied_at) VALUES(?,CURRENT_TIMESTAMP)")) {
-                insert.setInt(1, version);
-                insert.executeUpdate();
+
+        connection.setAutoCommit(false);
+        try {
+            int current;
+            try (Statement query = connection.createStatement();
+                 ResultSet result = query.executeQuery("SELECT COALESCE(MAX(version),0) FROM schema_version")) {
+                current = result.next() ? result.getInt(1) : 0;
             }
+            if (current == 0) {
+                insertSchemaVersion(connection, 1);
+                current = 1;
+            }
+            if (current > CURRENT_SCHEMA_VERSION) {
+                throw new SQLException("This MEDIPHARM database was created by a newer application version.");
+            }
+            while (current < CURRENT_SCHEMA_VERSION) {
+                int next = current + 1;
+                applySchemaMigration(connection, next);
+                insertSchemaVersion(connection, next);
+                current = next;
+            }
+            connection.commit();
+        } catch (SQLException | RuntimeException failure) {
+            try { connection.rollback(); } catch (SQLException rollbackFailure) {
+                failure.addSuppressed(rollbackFailure);
+            }
+            throw failure;
+        } finally {
+            connection.setAutoCommit(true);
+        }
+    }
+
+    private static void applySchemaMigration(Connection connection, int version) throws SQLException {
+        try (Statement statement = connection.createStatement()) {
+            switch (version) {
+                case 2 -> {
+                    statement.executeUpdate("CREATE INDEX IF NOT EXISTS idx_sale_items_uncosted "
+                            + "ON sale_items(unit_cost_cents) WHERE unit_cost_cents IS NULL OR unit_cost_cents<=0");
+                    statement.executeUpdate("CREATE INDEX IF NOT EXISTS idx_dispensing_uncosted "
+                            + "ON dispensing(unit_cost_cents) WHERE unit_cost_cents IS NULL OR unit_cost_cents<=0");
+                    statement.executeUpdate("CREATE INDEX IF NOT EXISTS idx_purchases_medicine_date "
+                            + "ON purchases(medicine_id,purchased_at DESC)");
+                }
+                default -> throw new SQLException("No MEDIPHARM database migration is registered for version " + version + ".");
+            }
+        }
+    }
+
+    private static void insertSchemaVersion(Connection connection, int version) throws SQLException {
+        try (PreparedStatement insert = connection.prepareStatement(
+                "INSERT INTO schema_version(version,applied_at) VALUES(?,CURRENT_TIMESTAMP)")) {
+            insert.setInt(1, version);
+            insert.executeUpdate();
         }
     }
 
