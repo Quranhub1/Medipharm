@@ -2,6 +2,7 @@ package medipharm.config;
 
 import medipharm.security.PasswordHasher;
 import medipharm.security.DatabaseKeyStore;
+import medipharm.security.SqlCipherNative;
 import com.bloomberg.selekt.jdbc.driver.EncryptionKeySource;
 import com.bloomberg.selekt.jdbc.driver.SelektDataSource;
 import java.io.IOException;
