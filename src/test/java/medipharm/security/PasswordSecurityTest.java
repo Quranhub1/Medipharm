@@ -80,7 +80,7 @@ class PasswordSecurityTest {
         assertFalse(PasswordHasher.verify("WrongPass1!".toCharArray(), salt, hash));
         assertFalse(PasswordHasher.needsRehash(hash));
         assertTrue(PasswordHasher.needsRehash("legacy-pbkdf2-hash"));
-        Arrays.fill(password, '\\0');
+        Arrays.fill(password, '\0');
     }
 
     @Test
@@ -129,7 +129,7 @@ class PasswordSecurityTest {
         } finally {
             spec.clearPassword();
             if (derived != null) Arrays.fill(derived, (byte) 0);
-            Arrays.fill(password, '\\0');
+            Arrays.fill(password, '\0');
         }
     }
 
