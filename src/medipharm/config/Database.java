@@ -43,7 +43,14 @@ public final class Database {
     }
 
     public static Connection getConnection() throws SQLException {
-        return getDataSource().getConnection();
+        Connection connection = getDataSource().getConnection();
+        try (Statement statement = connection.createStatement()) {
+            statement.execute("PRAGMA synchronous=NORMAL");
+            return connection;
+        } catch (SQLException failure) {
+            try { connection.close(); } catch (SQLException closeFailure) { failure.addSuppressed(closeFailure); }
+            throw failure;
+        }
     }
 
     /**
@@ -58,8 +65,11 @@ public final class Database {
     }
 
     public static void shutdown() throws SQLException {
-        checkpoint();
-        closeDataSource();
+        try {
+            checkpoint();
+        } finally {
+            closeDataSource();
+        }
     }
     public static void initialize() throws SQLException {
         try(Connection c=getConnection();Statement s=c.createStatement()){
