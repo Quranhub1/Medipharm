@@ -12,6 +12,6 @@
       because MEDIPHARM embeds the library and does not ship or invoke sqlite3 CLI.
     ]]></notes>
     <packageUrl regex="true">^pkg:maven/com\.bloomberg\.selekt/selekt-sqlite3-api@.*$</packageUrl>
-    <cpe>cpe:2.3:a:sqlite:sqlite:.*</cpe>
+    <cpe>cpe:2.3:a:sqlite:sqlite:*:*:*:*:*:*:*:*</cpe>
   </suppress>
 </suppressions>
