@@ -40,6 +40,7 @@ jobs:
             --no-transfer-progress
             org.owasp:dependency-check-maven:12.1.0:check
             -DfailBuildOnCVSS=8.0
+            "-DsuppressionFiles=suppressions/dependency-check-suppressions.xml"
             -Dformats=HTML,JSON
             "-DdataDirectory=$GITHUB_WORKSPACE/.dependency-check-data"
           )
