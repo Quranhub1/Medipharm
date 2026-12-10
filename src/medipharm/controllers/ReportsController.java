@@ -13,6 +13,8 @@ import javafx.beans.property.SimpleObjectProperty;
 import medipharm.services.ReportsService;
 import medipharm.models.*;
 import medipharm.services.SalesService;
+import medipharm.services.UncostedTransactionService;
+import medipharm.util.Money;
 import medipharm.services.PharmacyBrandingService;
 import medipharm.util.AppLogger;
 import medipharm.util.DominoLoading;
@@ -49,6 +51,88 @@ public class ReportsController implements UserAwareController {
     }
 
     @FXML private void handleRefresh(){refresh();}
+
+    @FXML private void handleReviewUnknownCosts() {
+        if (user == null || user.role == null || !user.role.equalsIgnoreCase("ADMIN")) {
+            NotificationDialog.warning("Only an administrator can review and correct historical transaction costs.",
+                    "Access restricted");
+            return;
+        }
+        try {
+            List<UncostedTransactionService.Candidate> candidates =
+                    UncostedTransactionService.findCandidates();
+            if (candidates.isEmpty()) {
+                NotificationDialog.success("No historical POS or dispensing lines currently need cost review.",
+                        "Cost review");
+                return;
+            }
+
+            TableView<UncostedTransactionService.Candidate> table = new TableView<>(
+                    FXCollections.observableArrayList(candidates));
+            table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+            TableColumn<UncostedTransactionService.Candidate,String> source = new TableColumn<>("Source");
+            source.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().source().name()));
+            TableColumn<UncostedTransactionService.Candidate,String> reference = new TableColumn<>("Reference");
+            reference.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().reference()));
+            TableColumn<UncostedTransactionService.Candidate,String> medicine = new TableColumn<>("Medicine");
+            medicine.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().medicineName()));
+            TableColumn<UncostedTransactionService.Candidate,String> batch = new TableColumn<>("Batch");
+            batch.setCellValueFactory(c -> new SimpleStringProperty(Objects.toString(c.getValue().batch(), "—")));
+            TableColumn<UncostedTransactionService.Candidate,Number> quantity = new TableColumn<>("Qty");
+            quantity.setCellValueFactory(c -> new SimpleObjectProperty<>(c.getValue().quantity()));
+            TableColumn<UncostedTransactionService.Candidate,String> date = new TableColumn<>("Date");
+            date.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().occurredAt()));
+            TableColumn<UncostedTransactionService.Candidate,String> suggested = new TableColumn<>("Suggested unit cost");
+            suggested.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().suggestedUnitCostCents() == null
+                    ? "No purchase match" : money(Money.fromMinorUnits(c.getValue().suggestedUnitCostCents()))));
+            table.getColumns().setAll(source, reference, medicine, batch, quantity, date, suggested);
+            table.setPrefSize(920, 420);
+
+            ButtonType apply = new ButtonType("REVIEW / APPLY COST", ButtonBar.ButtonData.OK_DONE);
+            ButtonType close = new ButtonType("CLOSE", ButtonBar.ButtonData.CANCEL_CLOSE);
+            Dialog<ButtonType> dialog = new Dialog<>();
+            dialog.setTitle("Historical transaction cost review");
+            dialog.setHeaderText("Select one line. Suggested costs are historical purchase hints, not verified batch costs.");
+            dialog.getDialogPane().getButtonTypes().setAll(apply, close);
+            dialog.getDialogPane().setContent(table);
+            dialog.getDialogPane().setPrefSize(960, 500);
+            dialog.showAndWait().ifPresent(choice -> {
+                if (choice != apply) return;
+                UncostedTransactionService.Candidate selected = table.getSelectionModel().getSelectedItem();
+                if (selected == null) {
+                    NotificationDialog.warning("Select a transaction line to review.", "No line selected");
+                    return;
+                }
+                String initial = selected.suggestedUnitCostCents() == null ? ""
+                        : String.format(Locale.ROOT, "%.2f",
+                        Money.fromMinorUnits(selected.suggestedUnitCostCents()));
+                TextInputDialog costDialog = new TextInputDialog(initial);
+                costDialog.setTitle("Confirm historical unit cost");
+                costDialog.setHeaderText("Enter the verified unit cost for " + selected.reference()
+                        + " — " + selected.medicineName());
+                costDialog.setContentText("Unit cost (currency amount):");
+                costDialog.showAndWait().ifPresent(value -> {
+                    try {
+                        long cents = Money.toMinorUnits(value);
+                        UncostedTransactionService.applyReviewedCost(
+                                selected.source(), selected.lineId(), cents, user);
+                        NotificationDialog.success("The reviewed cost was saved and recorded in the audit log.",
+                                "Historical cost corrected");
+                        refresh();
+                    } catch (Exception error) {
+                        AppLogger.error("Apply reviewed historical transaction cost", error);
+                        NotificationDialog.error(error instanceof IllegalArgumentException
+                                ? error.getMessage() : "The cost correction failed. Refresh and try again.",
+                                "Cost correction failed");
+                    }
+                });
+            });
+        } catch (Exception error) {
+            AppLogger.error("Load historical transaction cost review queue", error);
+            NotificationDialog.error("The historical cost review queue could not be loaded.",
+                    "Cost review unavailable");
+        }
+    }
 
     @FXML private void handlePrintReceipt(){
         SalesService.SaleRecord selected=salesTable.getSelectionModel().getSelectedItem();
