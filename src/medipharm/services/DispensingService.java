@@ -176,25 +176,18 @@ public final class DispensingService {
                                                 long priceCents, Long unitCostCents) throws SQLException {
         long totalCents = Math.multiplyExact(priceCents, (long) quantity);
         try (PreparedStatement p = c.prepareStatement(
-                "INSERT INTO dispensing(medicine_id,patient_id,quantity,unit_price,total,dispensed_by,diagnosis,prescription_ref,unit_cost,unit_price_cents,total_cents,unit_cost_cents) "
+                "INSERT INTO dispensing(medicine_id,patient_id,quantity,dispensed_by,diagnosis,prescription_ref,unit_price_cents,total_cents,unit_cost_cents) "
                         + "VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", Statement.RETURN_GENERATED_KEYS)) {
             p.setInt(1, medicineId);
             if (patientId == null) p.setNull(2, Types.INTEGER); else p.setLong(2, patientId);
             p.setInt(3, quantity);
-            p.setDouble(4, Money.fromMinorUnits(priceCents));
-            p.setDouble(5, Money.fromMinorUnits(totalCents));
-            p.setString(6, user);
-            p.setString(7, diagnosis);
-            p.setString(8, prescriptionRef);
-            if (unitCostCents == null) {
-                p.setNull(9, Types.REAL);
-                p.setNull(12, Types.INTEGER);
-            } else {
-                p.setDouble(9, Money.fromMinorUnits(unitCostCents));
-                p.setLong(12, unitCostCents);
-            }
-            p.setLong(10, priceCents);
-            p.setLong(11, totalCents);
+            p.setString(4, user);
+            p.setString(5, diagnosis);
+            p.setString(6, prescriptionRef);
+            p.setLong(7, priceCents);
+            p.setLong(8, totalCents);
+            if (unitCostCents == null) p.setNull(9, Types.INTEGER);
+            else p.setLong(9, unitCostCents);
             p.executeUpdate();
             try (ResultSet keys = p.getGeneratedKeys()) {
                 if (!keys.next()) throw new SQLException("Dispensing record was not created.");
@@ -252,20 +245,18 @@ public final class DispensingService {
             long totalCents = Math.multiplyExact(priceCents, (long) quantity);
             long id;
             try (PreparedStatement p = c.prepareStatement(
-                    "INSERT INTO dispensing(medicine_id,patient_id,quantity,unit_price,total,dispensed_by,diagnosis,prescription_ref,unit_cost,unit_price_cents,total_cents,unit_cost_cents) "
+                    "INSERT INTO dispensing(medicine_id,patient_id,quantity,dispensed_by,diagnosis,prescription_ref,unit_price_cents,total_cents,unit_cost_cents) "
                             + "VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", Statement.RETURN_GENERATED_KEYS)) {
                 p.setInt(1, medicineId);
                 if (patientId == null) p.setNull(2, Types.INTEGER); else p.setLong(2, patientId);
                 p.setInt(3, quantity);
-                p.setDouble(4, Money.fromMinorUnits(priceCents));
-                p.setDouble(5, Money.fromMinorUnits(totalCents));
-                p.setString(6, user);
-                p.setString(7, diagnosis);
-                p.setString(8, prescriptionRef);
-                if (unitCostCents == null) { p.setNull(9, Types.REAL); p.setNull(12, Types.INTEGER); }
-                else { p.setDouble(9, Money.fromMinorUnits(unitCostCents)); p.setLong(12, unitCostCents); }
-                p.setLong(10, priceCents);
-                p.setLong(11, totalCents);
+                p.setString(4, user);
+                p.setString(5, diagnosis);
+                p.setString(6, prescriptionRef);
+                p.setLong(7, priceCents);
+                p.setLong(8, totalCents);
+                if (unitCostCents == null) p.setNull(9, Types.INTEGER);
+                else p.setLong(9, unitCostCents);
                 p.executeUpdate();
                 try (ResultSet keys = p.getGeneratedKeys()) {
                     if (!keys.next()) throw new SQLException("Dispensing record was not created.");
@@ -288,7 +279,7 @@ public final class DispensingService {
     public static List<DispensingHistoryEntry> recentHistory(int limit) throws SQLException {
         if (limit < 1 || limit > 1000) throw new IllegalArgumentException("History limit must be between 1 and 1000.");
         String sql = "SELECT d.id,d.dispensed_at,p.patient_number,p.full_name,p.phone,"
-                + "p.age,p.sex,m.name,m.strength,m.batch,d.quantity,d.total_cents,d.total,d.dispensed_by,"
+                + "p.age,p.sex,m.name,m.strength,m.batch,d.quantity,d.total_cents,d.dispensed_by,"
                 + "d.prescription_ref,d.diagnosis "
                 + "FROM dispensing d "
                 + "LEFT JOIN patients p ON p.id=d.patient_id "
@@ -305,8 +296,6 @@ public final class DispensingService {
                     String medicine = name == null ? "Medicine record unavailable"
                             : name + (strength == null || strength.isBlank() ? "" : " " + strength);
                     long cents = r.getLong("total_cents");
-                    if (r.wasNull() || (cents == 0 && r.getDouble("total") > 0))
-                        cents = Money.toMinorUnits(r.getDouble("total"));
                     rows.add(new DispensingHistoryEntry(
                             r.getLong("id"), r.getString("dispensed_at"),
                             r.getString("patient_number"), r.getString("full_name"), r.getString("phone"),
