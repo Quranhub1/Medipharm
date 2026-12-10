@@ -2,26 +2,38 @@
 """
 Generate a DB Browser for SQLite SQL statement to reset a Medipharm password.
 
-The password is entered with terminal input hidden. Only the PBKDF2 hash and
-salt are written to the generated SQL; the plaintext password is never saved.
+Requires argon2-cffi (install with: python -m pip install -r
+tools/requirements-password-reset.txt). Passwords are hashed with Argon2id
+using the same parameters and PHC string format as the Java application.
+The password itself is never written to the generated SQL.
 """
 
 import argparse
 import base64
 import getpass
-import hashlib
 import secrets
 import sqlite3
 from pathlib import Path
 
+try:
+    from argon2.low_level import Type, hash_secret
+except ImportError as exc:
+    raise SystemExit(
+        "Missing Argon2 support. Install it with: "
+        "python -m pip install -r tools/requirements-password-reset.txt"
+    ) from exc
 
-ITERATIONS = 210_000
-HASH_BYTES = 32
+
+ARGON2_TIME_COST = 3
+ARGON2_MEMORY_KIB = 65_536
+ARGON2_PARALLELISM = 1
+ARGON2_HASH_BYTES = 32
+ARGON2_SALT_BYTES = 16
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Generate a secure Medipharm password-reset SQL script."
+        description="Generate an Argon2id Medipharm password-reset SQL script."
     )
     parser.add_argument(
         "--database",
@@ -59,19 +71,25 @@ def main() -> int:
     if first_password != confirmation:
         raise SystemExit("The passwords do not match.")
 
-    salt = base64.b64encode(secrets.token_bytes(16)).decode("ascii")
-    password_hash = base64.b64encode(
-        hashlib.pbkdf2_hmac(
-            "sha256",
-            first_password.encode("utf-8"),
-            base64.b64decode(salt),
-            ITERATIONS,
-            dklen=HASH_BYTES,
-        )
-    ).decode("ascii")
-
-    first_password = ""
-    confirmation = ""
+    salt_bytes = secrets.token_bytes(ARGON2_SALT_BYTES)
+    salt = base64.b64encode(salt_bytes).decode("ascii")
+    secret_bytes = bytearray(first_password.encode("utf-8"))
+    try:
+        password_hash = hash_secret(
+            secret=bytes(secret_bytes),
+            salt=salt_bytes,
+            time_cost=ARGON2_TIME_COST,
+            memory_cost=ARGON2_MEMORY_KIB,
+            parallelism=ARGON2_PARALLELISM,
+            hash_len=ARGON2_HASH_BYTES,
+            type=Type.ID,
+            version=19,
+        ).decode("ascii")
+    finally:
+        for index in range(len(secret_bytes)):
+            secret_bytes[index] = 0
+        first_password = ""
+        confirmation = ""
 
     username_sql = args.username.replace("'", "''")
     statements = [
@@ -92,14 +110,14 @@ def main() -> int:
         statements.extend([
             "INSERT INTO audit_log(username, action, details)",
             f"VALUES('{username_sql}', 'PASSWORD_RESET_VIA_DB_BROWSER',",
-            "'Administrator password reset through DB Browser for SQLite.');",
+            "'Administrator password reset through DB Browser for SQLite using Argon2id.');",
         ])
     statements.append("COMMIT;")
 
     print("\n--- COPY EVERYTHING BELOW INTO DB BROWSER > EXECUTE SQL ---\n")
     print("\n".join(statements))
     print("\n--- END SQL ---")
-    print("\nThe SQL contains only a password hash and salt, not the plaintext password.")
+    print("\nThe SQL contains an Argon2id hash and salt, not the plaintext password.")
     print("Close Medipharm before executing the SQL, then reopen it and sign in.")
     return 0
 
