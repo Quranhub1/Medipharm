@@ -15,6 +15,9 @@ import java.nio.file.attribute.PosixFilePermissions;
 import java.security.SecureRandom;
 import java.sql.*;
 import java.util.*;
+import java.util.concurrent.*;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 public final class Database {
     private static final int CURRENT_SCHEMA_VERSION = 1;
@@ -22,6 +25,8 @@ public final class Database {
     private static volatile Path DATABASE_FILE = DATA_DIR.resolve("Medipharm.db");
     private static volatile SelektDataSource dataSource;
     private static volatile char[] encryptionKey;
+    private static final Logger LOGGER = Logger.getLogger(Database.class.getName());
+    private static ScheduledExecutorService walMaintenance;
 
     private static Path resolveDataDirectory() {
         String configured = System.getProperty("medipharm.dataDir");
@@ -107,6 +112,7 @@ public final class Database {
     }
 
     public static void shutdown() throws SQLException {
+        stopWalMaintenance();
         try {
             if (dataSource != null && !dataSource.isClosed()) checkpoint();
         } finally {
@@ -286,7 +292,41 @@ public final class Database {
             s.executeUpdate("CREATE TABLE IF NOT EXISTS schema_version(version INTEGER PRIMARY KEY,applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
             recordSchemaVersion(c, CURRENT_SCHEMA_VERSION);
         }
+        startWalMaintenance();
     }
+
+    /**
+     * SQLite's automatic checkpoint remains enabled. This passive maintenance
+     * checkpoint runs every 15 minutes to keep long-running desktop sessions'
+     * WAL files bounded without blocking active readers or writers.
+     */
+    private static synchronized void startWalMaintenance() {
+        if (walMaintenance != null && !walMaintenance.isShutdown()) return;
+        walMaintenance = Executors.newSingleThreadScheduledExecutor(runnable -> {
+            Thread thread = new Thread(runnable, "medipharm-wal-maintenance");
+            thread.setDaemon(true);
+            return thread;
+        });
+        walMaintenance.scheduleWithFixedDelay(() -> {
+            try (Connection connection = getConnection();
+                 Statement statement = connection.createStatement();
+                 ResultSet result = statement.executeQuery("PRAGMA wal_checkpoint(PASSIVE)")) {
+                if (result.next() && result.getInt(1) != 0) {
+                    LOGGER.fine("WAL checkpoint deferred because database connections are busy.");
+                }
+            } catch (SQLException failure) {
+                LOGGER.log(Level.WARNING, "Periodic passive WAL checkpoint failed; SQLite will retry on a later cycle.", failure);
+            }
+        }, 15, 15, TimeUnit.MINUTES);
+    }
+
+    private static synchronized void stopWalMaintenance() {
+        if (walMaintenance != null) {
+            walMaintenance.shutdownNow();
+            walMaintenance = null;
+        }
+    }
+
     /**
      * Keeps a monotonic schema-version history. This marker is written only after
      * all schema creation and data migrations in initialize() have completed.
