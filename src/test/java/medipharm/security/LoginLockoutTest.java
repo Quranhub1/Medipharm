@@ -18,16 +18,25 @@ import static org.junit.jupiter.api.Assertions.*;
 class LoginLockoutTest {
     @TempDir
     static Path dataDirectory;
+    private static String previousDataDirectory;
+    private static String previousTestMode;
 
     @BeforeAll
     static void initializeIsolatedDatabase() throws SQLException {
+        previousDataDirectory = System.getProperty("medipharm.dataDir");
+        previousTestMode = System.getProperty("medipharm.testMode");
         System.setProperty("medipharm.dataDir", dataDirectory.toString());
+        System.setProperty("medipharm.testMode", "true");
         Database.initialize();
     }
 
     @AfterAll
     static void closeDatabase() throws SQLException {
         Database.shutdown();
+        if (previousDataDirectory == null) System.clearProperty("medipharm.dataDir");
+        else System.setProperty("medipharm.dataDir", previousDataDirectory);
+        if (previousTestMode == null) System.clearProperty("medipharm.testMode");
+        else System.setProperty("medipharm.testMode", previousTestMode);
     }
 
     @Test
