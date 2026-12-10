@@ -26,10 +26,10 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .dependency-check-data
-          key: dependency-check-${{ runner.os }}-${{ hashFiles('pom.xml') }}-${{ github.run_id }}
+          key: dependency-check-12.2.2-${{ runner.os }}-${{ hashFiles('pom.xml') }}-${{ github.run_id }}
           restore-keys: |
-            dependency-check-${{ runner.os }}-${{ hashFiles('pom.xml') }}-
-            dependency-check-${{ runner.os }}-
+            dependency-check-12.2.2-${{ runner.os }}-${{ hashFiles('pom.xml') }}-
+            dependency-check-12.2.2-${{ runner.os }}-
       - name: Scan Maven dependencies for known vulnerabilities
         env:
           NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
@@ -38,7 +38,7 @@ jobs:
           args=(
             --batch-mode
             --no-transfer-progress
-            org.owasp:dependency-check-maven:12.1.0:check
+            org.owasp:dependency-check-maven:12.2.2:check
             -DfailBuildOnCVSS=8.0
             "-DsuppressionFiles=suppressions/dependency-check-suppressions.xml"
             -Dformats=HTML,JSON
