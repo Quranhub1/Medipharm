@@ -7,6 +7,29 @@ import java.time.LocalDate;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ApplicationServiceValidationTest {
+    @Test void typedServiceResultsSeparateValidationAndSystemFailures() {
+        ServiceResult<String> validation = ServiceResult.capture(() -> {
+            throw new IllegalArgumentException("Invalid quantity.");
+        });
+        assertFalse(validation.isSuccess());
+        assertEquals(ServiceResult.ErrorKind.VALIDATION, validation.errorKind());
+        assertEquals("Invalid quantity.", validation.message());
+
+        ServiceResult<String> system = ServiceResult.capture(() -> {
+            throw new java.sql.SQLException("sensitive database details");
+        });
+        assertFalse(system.isSuccess());
+        assertEquals(ServiceResult.ErrorKind.SYSTEM, system.errorKind());
+        assertFalse(system.message().contains("sensitive database details"));
+    }
+
+    @Test void typedServiceResultPreservesSuccessfulValue() {
+        ServiceResult<Integer> result = ServiceResult.capture(() -> 42);
+        assertTrue(result.isSuccess());
+        assertEquals(42, result.value());
+        assertNull(result.errorKind());
+    }
+
     @Test void inventoryServiceRejectsInvalidFormAmountsBeforePersistence() {
         assertThrows(IllegalArgumentException.class, () ->
                 InventoryService.addFromForm("Medicine","10 mg","not-money","5","B-1",
