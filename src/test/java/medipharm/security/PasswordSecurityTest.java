@@ -70,6 +70,70 @@ class PasswordSecurityTest {
     }
 
     @Test
+    void argon2idHashUsesCurrentParametersAndRejectsWrongPassword() {
+        char[] password = "StrongPass1!".toCharArray();
+        String salt = PasswordHasher.newSalt();
+        String hash = PasswordHasher.hash(password, salt);
+
+        assertTrue(hash.startsWith("$argon2id$v=19$m=65536,t=3,p=1$"));
+        assertTrue(PasswordHasher.verify(password, salt, hash));
+        assertFalse(PasswordHasher.verify("WrongPass1!".toCharArray(), salt, hash));
+        assertFalse(PasswordHasher.needsRehash(hash));
+        assertTrue(PasswordHasher.needsRehash("legacy-pbkdf2-hash"));
+        Arrays.fill(password, '\\0');
+    }
+
+    @Test
+    void legacyPbkdf2HashesRemainVerifiableAndAreUpgradedAtLogin() throws Exception {
+        UserDAO.createUser("legacy_user", "LegacyPass1!".toCharArray(), "CASHIER", "test");
+        String oldSalt = PasswordHasher.newSalt();
+        String oldHash = legacyPbkdf2Hash("LegacyPass1!".toCharArray(), oldSalt);
+
+        try (Connection c = Database.getConnection();
+             PreparedStatement p = c.prepareStatement(
+                     "UPDATE users SET password_hash=?,password_salt=? WHERE username=?")) {
+            p.setString(1, oldHash);
+            p.setString(2, oldSalt);
+            p.setString(3, "legacy_user");
+            assertEquals(1, p.executeUpdate());
+        }
+
+        assertTrue(PasswordHasher.verify("LegacyPass1!".toCharArray(), oldSalt, oldHash));
+        User authenticated = UserDAO.authenticate("legacy_user", "LegacyPass1!".toCharArray());
+        assertNotNull(authenticated);
+
+        try (Connection c = Database.getConnection();
+             PreparedStatement p = c.prepareStatement(
+                     "SELECT password_hash,password_salt FROM users WHERE username=?")) {
+            p.setString(1, "legacy_user");
+            try (var result = p.executeQuery()) {
+                assertTrue(result.next());
+                String upgradedHash = result.getString(1);
+                String upgradedSalt = result.getString(2);
+                assertTrue(upgradedHash.startsWith("$argon2id$v=19$m=65536,t=3,p=1$"));
+                assertNotEquals(oldSalt, upgradedSalt);
+                assertTrue(PasswordHasher.verify("LegacyPass1!".toCharArray(), upgradedSalt, upgradedHash));
+                assertFalse(PasswordHasher.needsRehash(upgradedHash));
+            }
+        }
+    }
+
+    private static String legacyPbkdf2Hash(char[] password, String salt) throws Exception {
+        javax.crypto.spec.PBEKeySpec spec = new javax.crypto.spec.PBEKeySpec(
+                password, java.util.Base64.getDecoder().decode(salt), 210_000, 256);
+        byte[] derived = null;
+        try {
+            derived = javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+                    .generateSecret(spec).getEncoded();
+            return java.util.Base64.getEncoder().encodeToString(derived);
+        } finally {
+            spec.clearPassword();
+            if (derived != null) Arrays.fill(derived, (byte) 0);
+            Arrays.fill(password, '\\0');
+        }
+    }
+
+    @Test
     void bootstrapCredentialIsDeletedAfterAdministratorAuthenticates() throws Exception {
         Path credentials = Database.getDataDirectory().resolve("INITIAL_ADMIN_CREDENTIALS.txt");
         assertTrue(Files.exists(credentials));
