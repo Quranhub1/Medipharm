@@ -1,6 +1,8 @@
 package medipharm.config;
 
 import medipharm.security.PasswordHasher;
+import medipharm.security.DatabaseKeyStore;
+import com.bloomberg.selekt.jdbc.driver.EncryptionKeySource;
 import com.bloomberg.selekt.jdbc.driver.SelektDataSource;
 import java.io.IOException;
 import java.io.FileNotFoundException;
@@ -16,6 +18,7 @@ public final class Database {
     private static final Path DATA_DIR = resolveDataDirectory();
     private static final Path DATABASE_FILE = DATA_DIR.resolve("Medipharm.db");
     private static volatile SelektDataSource dataSource;
+    private static volatile char[] encryptionKey;
 
     private static Path resolveDataDirectory() {
         String configured = System.getProperty("medipharm.dataDir");
@@ -25,6 +28,33 @@ public final class Database {
                 : Path.of(configured.trim()).toAbsolutePath().normalize();
     }
     private Database() {}
+    private static synchronized char[] getEncryptionKey() throws SQLException {
+        if (encryptionKey == null) encryptionKey = DatabaseKeyStore.loadOrCreate(DATABASE_FILE);
+        return encryptionKey;
+    }
+
+    private static SelektDataSource createDataSource(Path file, char[] key) throws SQLException {
+        SelektDataSource created = new SelektDataSource();
+        try {
+            created.setDatabasePath(file.toAbsolutePath().normalize().toString());
+            created.setForeignKeys(true);
+            created.setBusyTimeout(10_000);
+            created.setJournalMode("WAL");
+            if (key != null) {
+                char[] keyCopy = key.clone();
+                try {
+                    created.setEncryption(new EncryptionKeySource.Literal(keyCopy));
+                } finally {
+                    Arrays.fill(keyCopy, '\\0');
+                }
+            }
+            return created;
+        } catch (RuntimeException failure) {
+            created.close();
+            throw new SQLException("Could not configure the encrypted MEDIPHARM database connection.", failure);
+        }
+    }
+
     private static synchronized SelektDataSource getDataSource() throws SQLException {
         if (dataSource == null || dataSource.isClosed()) {
             try {
@@ -32,12 +62,7 @@ public final class Database {
             } catch (IOException e) {
                 throw new SQLException("Cannot create Medipharm data directory: " + DATA_DIR, e);
             }
-            SelektDataSource created = new SelektDataSource();
-            created.setDatabasePath(DATABASE_FILE.toString());
-            created.setForeignKeys(true);
-            created.setBusyTimeout(10_000);
-            created.setJournalMode("WAL");
-            dataSource = created;
+            dataSource = createDataSource(DATABASE_FILE, getEncryptionKey());
         }
         return dataSource;
     }
@@ -66,12 +91,18 @@ public final class Database {
 
     public static void shutdown() throws SQLException {
         try {
-            checkpoint();
+            if (dataSource != null && !dataSource.isClosed()) checkpoint();
         } finally {
             closeDataSource();
+            synchronized (Database.class) {
+                if (encryptionKey != null) Arrays.fill(encryptionKey, '\\0');
+                encryptionKey = null;
+            }
         }
     }
+
     public static void initialize() throws SQLException {
+        ensureEncryptedDatabase();
         try(Connection c=getConnection();Statement s=c.createStatement()){
             // WAL is persistent in the database file. Configure it once at startup,
             // not on every connection acquisition.
