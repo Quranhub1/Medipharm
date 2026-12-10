@@ -2,7 +2,7 @@ name: Dependency vulnerability scan
 
 on:
   push:
-    branches: [main, recovery/**, feature/**, hardening/**]
+    branches: [main, recovery/**, feature/**]
   pull_request:
     branches: [main]
   schedule:
