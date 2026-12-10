@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.5 — Windows installer upgrade
+
+- Increment the application version so Windows Installer treats this build as a valid upgrade over installed 1.2.4 packages.
+- Retain the existing stable jpackage upgrade UUID to preserve the product upgrade path across releases.
+- Keep the installer licence terms, application icon, Start menu entry, and desktop shortcut in the Windows packaging workflow.
+
+
 ## 1.2.4 — Inventory scale and date consistency
 
 - Keep database-level inventory search and paging; page display limits do not cap medicine or batch records.
