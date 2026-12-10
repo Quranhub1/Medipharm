@@ -101,9 +101,9 @@ public class InventoryController implements UserAwareController {
                 } else if (medicine.stock() <= 0) {
                     setStyle("-fx-background-color: #fee2e2;");
                     setTooltip(new Tooltip("Out of stock"));
-                } else if (medicine.getStock() <= medicine.lowStockLevel()) {
+                } else if (medicine.stock() <= medicine.lowStockLevel()) {
                     setStyle("-fx-background-color: #fff7ed;");
-                    setTooltip(new Tooltip("Low stock · threshold " + medicine.getLowStockLevel()));
+                    setTooltip(new Tooltip("Low stock · threshold " + medicine.lowStockLevel()));
                 } else {
                     setStyle("");
                     setTooltip(null);
