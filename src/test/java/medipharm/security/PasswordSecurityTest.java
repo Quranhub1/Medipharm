@@ -44,6 +44,7 @@ class PasswordSecurityTest {
         // Seed a genuine plaintext SQLite file to exercise first-start encryption migration.
         Path legacyDatabase = testHome.resolve(".medipharm").resolve("Medipharm.db");
         Files.createDirectories(legacyDatabase.getParent());
+        SelektNativeLibraryLoader.prepare();
         SelektDataSource legacy = new SelektDataSource();
         legacy.setDatabasePath(legacyDatabase.toString());
         try {
