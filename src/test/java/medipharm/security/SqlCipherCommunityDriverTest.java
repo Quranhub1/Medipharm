@@ -74,7 +74,7 @@ class SqlCipherCommunityDriverTest {
             dataSource.close();
             throw failure;
         } finally {
-            Arrays.fill(key, '\\0');
+            Arrays.fill(key, '\0');
         }
         return dataSource;
     }
