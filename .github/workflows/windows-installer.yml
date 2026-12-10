@@ -30,7 +30,7 @@ jobs:
         run: |
           # Reuse the WiX version preinstalled on GitHub-hosted Windows runners.
           # Only invoke Chocolatey when the expected toolchain is absent.
-          $candlePath = 'C:\Program Files (x86)\\WiX Toolset v3.14\\bin\\candle.exe'
+          $candlePath = 'C:\Program Files (x86)\WiX Toolset v3.14\bin\candle.exe'
           if (-not (Test-Path $candlePath)) {
             choco install wixtoolset --yes --no-progress
             if ($LASTEXITCODE -ne 0) { throw 'Chocolatey could not install WiX Toolset.' }
