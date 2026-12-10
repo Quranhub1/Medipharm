@@ -112,6 +112,40 @@ jobs:
           Write-Host "MEDIPHARM application process remained running after startup (PID $($process.Id))."
           Stop-Process -Id $process.Id -Force
 
+      - name: Sign Windows application launcher before packaging
+        shell: pwsh
+        env:
+          WINDOWS_CODESIGN_CERT_BASE64: ${{ secrets.WINDOWS_CODESIGN_CERT_BASE64 }}
+          WINDOWS_CODESIGN_CERT_PASSWORD: ${{ secrets.WINDOWS_CODESIGN_CERT_PASSWORD }}
+          WINDOWS_CODESIGN_TIMESTAMP_URL: ${{ vars.WINDOWS_CODESIGN_TIMESTAMP_URL }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CODESIGN_CERT_BASE64) -or
+              [string]::IsNullOrWhiteSpace($env:WINDOWS_CODESIGN_CERT_PASSWORD)) {
+            throw 'A Windows code-signing certificate is required. Configure WINDOWS_CODESIGN_CERT_BASE64 and WINDOWS_CODESIGN_CERT_PASSWORD in GitHub Actions secrets.'
+          }
+          $certificatePath = Join-Path $env:RUNNER_TEMP 'medipharm-codesign.pfx'
+          try {
+            [IO.File]::WriteAllBytes($certificatePath, [Convert]::FromBase64String($env:WINDOWS_CODESIGN_CERT_BASE64))
+            $signTool = (Get-Command signtool.exe -ErrorAction SilentlyContinue).Source
+            if (-not $signTool) {
+              $signTool = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin' -Filter signtool.exe -Recurse -ErrorAction SilentlyContinue |
+                Where-Object { $_.Directory.Name -eq 'x64' } |
+                Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
+            }
+            if (-not $signTool) { throw 'Windows SDK signtool.exe was not found on the runner.' }
+            $timestamp = if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CODESIGN_TIMESTAMP_URL)) {
+              'http://timestamp.digicert.com'
+            } else { $env:WINDOWS_CODESIGN_TIMESTAMP_URL }
+            $appExe = 'target/app-image/Medipharm/Medipharm.exe'
+            if (-not (Test-Path $appExe)) { throw "Application launcher not found: $appExe" }
+            & $signTool sign /fd SHA256 /td SHA256 /tr $timestamp /f $certificatePath /p $env:WINDOWS_CODESIGN_CERT_PASSWORD $appExe
+            if ($LASTEXITCODE -ne 0) { throw 'signtool failed to sign the application launcher.' }
+            & $signTool verify /pa /v $appExe
+            if ($LASTEXITCODE -ne 0) { throw 'The signed application launcher failed Authenticode verification.' }
+          } finally {
+            if (Test-Path $certificatePath) { Remove-Item $certificatePath -Force }
+          }
+
       - name: Create Windows installer with displayed licence terms
         shell: pwsh
         run: |
@@ -155,9 +189,7 @@ jobs:
           if (-not $installer) { throw 'Installer not found for signing.' }
           if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CODESIGN_CERT_BASE64) -or
               [string]::IsNullOrWhiteSpace($env:WINDOWS_CODESIGN_CERT_PASSWORD)) {
-            Write-Warning 'No Windows code-signing certificate is configured. The installer will be published unsigned.'
-            "INSTALLER_SIGNED=false" | Out-File -FilePath $env:GITHUB_ENV -Append
-            exit 0
+            throw 'A Windows code-signing certificate is required. Configure WINDOWS_CODESIGN_CERT_BASE64 and WINDOWS_CODESIGN_CERT_PASSWORD in GitHub Actions secrets.'
           }
           $certificatePath = Join-Path $env:RUNNER_TEMP 'medipharm-codesign.pfx'
           try {
