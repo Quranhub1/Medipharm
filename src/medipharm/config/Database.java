@@ -141,25 +141,11 @@ public final class Database {
 
         Path encryptedTemporary = DATA_DIR.resolve("Medipharm-encrypted-" + UUID.randomUUID() + ".tmp");
         Path encryptedSafetyCopy = DATA_DIR.resolve("Medipharm-before-encryption-" + UUID.randomUUID() + ".db");
-        SelektDataSource plaintextSource = createDataSource(DATABASE_FILE, null);
         boolean safetyCopyValidated = false;
         try {
-            try (Connection connection = plaintextSource.getConnection();
-                 Statement statement = connection.createStatement()) {
-                statement.execute("PRAGMA wal_checkpoint(TRUNCATE)");
-                exportDatabase(connection, encryptedTemporary, "enc", key);
-                exportDatabase(connection, encryptedSafetyCopy, "safe", key);
-                statement.execute("PRAGMA wal_checkpoint(TRUNCATE)");
-            }
-        } catch (SQLException | IOException failure) {
-            Files.deleteIfExists(encryptedTemporary);
-            Files.deleteIfExists(encryptedSafetyCopy);
-            throw failure;
-        } finally {
-            plaintextSource.close();
-        }
+            SqlCipherNative.exportDatabase(DATABASE_FILE, encryptedTemporary, null, key);
+            SqlCipherNative.exportDatabase(DATABASE_FILE, encryptedSafetyCopy, null, key);
 
-        try {
             validateEncryptedDatabase(encryptedTemporary, key);
             validateEncryptedDatabase(encryptedSafetyCopy, key);
             safetyCopyValidated = true;
@@ -209,61 +195,6 @@ public final class Database {
             }
         } finally {
             candidate.close();
-        }
-    }
-
-    private static void exportDatabase(Connection source, Path destination, String alias, char[] key)
-            throws SQLException, IOException {
-        Path target = destination.toAbsolutePath().normalize();
-        if (Files.exists(target)) throw new FileAlreadyExistsException(target.toString());
-        Path parent = target.getParent();
-        if (parent != null) Files.createDirectories(parent);
-
-        String escapedPath = target.toString().replace("'", "''");
-        String rawKeyHex = new String(key, 2, key.length - 2);
-        String keyLiteral = "\"x'" + rawKeyHex + "'\"";
-        boolean restoreAutoCommit = source.getAutoCommit();
-        boolean attached = false;
-        if (restoreAutoCommit) source.setAutoCommit(false);
-        try (Statement statement = source.createStatement()) {
-            try (ResultSet attachResult = statement.executeQuery(
-                    "ATTACH DATABASE '" + escapedPath + "' AS " + alias + " KEY " + keyLiteral)) {
-                while (attachResult.next()) { /* ATTACH has no result rows; execute it in the JDBC session. */ }
-            }
-            attached = true;
-            boolean attachedDatabaseVisible = false;
-            try (ResultSet databases = statement.executeQuery("PRAGMA database_list")) {
-                while (databases.next()) {
-                    if (alias.equalsIgnoreCase(databases.getString("name"))) {
-                        attachedDatabaseVisible = true;
-                        break;
-                    }
-                }
-            }
-            if (!attachedDatabaseVisible) {
-                throw new SQLException("SQLCipher ATTACH did not retain the target database on the active connection.");
-            }
-            try (ResultSet exported = statement.executeQuery(
-                    "SELECT sqlcipher_export('" + alias + "','main')")) {
-                if (!exported.next()) throw new SQLException("SQLCipher did not complete the database export.");
-            }
-            try (ResultSet detachResult = statement.executeQuery("DETACH DATABASE " + alias)) {
-                while (detachResult.next()) { /* DETACH has no result rows. */ }
-            }
-            attached = false;
-            source.commit();
-        } catch (SQLException | RuntimeException failure) {
-            try { source.rollback(); } catch (SQLException rollbackFailure) { failure.addSuppressed(rollbackFailure); }
-            throw failure;
-        } finally {
-            if (attached) {
-                try (Statement detach = source.createStatement()) {
-                    try (ResultSet detached = detach.executeQuery("DETACH DATABASE " + alias)) {
-                        while (detached.next()) { /* DETACH has no result rows. */ }
-                    }
-                } catch (SQLException ignored) { }
-            }
-            if (restoreAutoCommit) source.setAutoCommit(true);
         }
     }
 
@@ -424,12 +355,7 @@ public final class Database {
             Path restoreSource = backup;
             if (DatabaseKeyStore.isPlaintextDatabase(backup)) {
                 convertedLegacyBackup = DATA_DIR.resolve("Medipharm-legacy-restore-" + UUID.randomUUID() + ".tmp");
-                SelektDataSource plaintextBackup = createDataSource(backup, null);
-                try (Connection connection = plaintextBackup.getConnection()) {
-                    exportDatabase(connection, convertedLegacyBackup, "enc", key);
-                } finally {
-                    plaintextBackup.close();
-                }
+                SqlCipherNative.exportDatabase(backup, convertedLegacyBackup, null, key);
                 validateEncryptedDatabase(convertedLegacyBackup, key);
                 restoreSource = convertedLegacyBackup;
             } else {
@@ -508,9 +434,8 @@ public final class Database {
 
         char[] key = getEncryptionKey().clone();
         try {
-            try (Connection connection = getConnection()) {
-                exportDatabase(connection, target, "bak", key);
-            }
+            checkpoint();
+            SqlCipherNative.exportDatabase(DATABASE_FILE, target, key, key);
             validateEncryptedDatabase(target, key);
             validateMedipharmDatabase(target, key);
             return target;
