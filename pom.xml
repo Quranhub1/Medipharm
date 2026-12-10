@@ -9,7 +9,6 @@
     <dependency><groupId>org.bouncycastle</groupId><artifactId>bcprov-jdk18on</artifactId><version>1.80</version></dependency>
     <!-- SQLCipher Community Edition through Bloomberg Selekt JDBC (Java 11+, Windows/Linux/macOS natives). -->
     <dependency><groupId>com.bloomberg.selekt</groupId><artifactId>selekt-jdbc</artifactId><version>1.7.6</version></dependency>
-    <dependency><groupId>org.xerial</groupId><artifactId>sqlite-jdbc</artifactId><version>3.51.3.0</version></dependency>
     <!-- ZXing decodes supported barcode images; USB/infrared keyboard-wedge scanners work directly through the POS scan field. -->
     <dependency><groupId>com.google.zxing</groupId><artifactId>core</artifactId><version>3.5.3</version></dependency>
     <dependency><groupId>com.google.zxing</groupId><artifactId>javase</artifactId><version>3.5.3</version></dependency>
