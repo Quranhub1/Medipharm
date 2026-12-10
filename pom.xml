@@ -12,6 +12,7 @@
     <!-- Public native API used for single-handle SQLCipher export/migration. -->
     <dependency><groupId>com.bloomberg.selekt</groupId><artifactId>selekt-java</artifactId><version>1.7.6</version></dependency>
     <dependency><groupId>com.bloomberg.selekt</groupId><artifactId>selekt-sqlite3-classes</artifactId><version>1.7.6</version></dependency>
+    <dependency><groupId>com.bloomberg.selekt</groupId><artifactId>selekt-sqlite3-api</artifactId><version>1.7.6</version></dependency>
     <!-- Stores the random database key in the operating system credential store. -->
     <dependency><groupId>com.github.javakeyring</groupId><artifactId>java-keyring</artifactId><version>1.0.4</version><exclusions><exclusion><groupId>org.slf4j</groupId><artifactId>slf4j-simple</artifactId></exclusion></exclusions></dependency>
     <!-- ZXing decodes supported barcode images; USB/infrared keyboard-wedge scanners work directly through the POS scan field. -->
