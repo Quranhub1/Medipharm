@@ -200,11 +200,11 @@ For a custom Windows installer icon, add `src/assets/medipharm.ico`; the packagi
 
 ## Session security, database migrations, and maintenance
 
-- Authenticated dashboard sessions lock after **60 minutes without user input**. The user is returned to the sign-in screen and must authenticate again. Any keyboard or mouse input resets the inactivity timer.
+- Authenticated dashboard sessions lock after **60 minutes without user input**. The user is returned to the sign-in screen and must authenticate again. Keyboard, mouse, and other JavaFX input in the main window or open dialogs resets the inactivity timer. Auxiliary and modal windows are closed when the session locks.
 - SQLite WAL mode retains its native automatic checkpointing. MEDIPHARM additionally runs a non-blocking passive WAL checkpoint every 15 minutes and performs a truncating checkpoint during orderly shutdown.
 - Database schema changes are tracked in `schema_version` and applied sequentially. Migration version 1 adopts the existing legacy-compatible schema; version 2 adds indexes for unknown-cost review and purchase-history lookups. Each numbered migration and its version marker commit atomically.
 - Reports includes an administrator-only **Review Unknown Costs** workflow. Purchase history may provide a suggested unit cost, but it is explicitly a hint: the administrator must verify and confirm the amount. Corrections are written transactionally and recorded in the audit log. The application does not infer historical batch costs automatically.
-- `ServiceResult<T>` provides typed validation, not-found, conflict, and system outcomes for service boundaries. New immutable `MedicineView` and `PatientView` projections are available; the patient list projection intentionally omits allergy and free-text clinical notes. Existing exception-based service methods remain for backward compatibility while callers are migrated.
+- `ServiceResult<T>` provides typed validation, not-found, conflict, and system outcomes for service boundaries. New immutable `MedicineView` and `PatientView` projections are available; the patient list projection intentionally omits allergy and free-text clinical notes. Typed results are now used by the inventory, patient registration, POS checkout, dispensing, and stock-receipt screens; existing exception-based methods remain available for backward compatibility. The inventory and patient registry tables now consume paged immutable projections rather than persistence models.
 - The DAO integration suite uses an isolated encrypted SQLCipher database and includes transactional rollback, schema migration, cost correction, and projection checks.
 
 ## Dependency vulnerability scanning
