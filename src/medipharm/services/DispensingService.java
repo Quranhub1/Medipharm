@@ -26,6 +26,22 @@ public final class DispensingService {
 
     private record EligibleBatch(int id, String batch, int stock, long priceCents, Long costCents) {}
 
+    /** Typed dispensing boundary for UI callers. */
+    public static ServiceResult<FefoDispenseResult> dispenseFEFOFromFormResult(
+            int selectedProductId, Long patientId, String quantityText, String user,
+            String diagnosis, String prescriptionRef) {
+        return ServiceResult.capture(() ->
+                dispenseFEFOFromForm(selectedProductId, patientId, quantityText, user, diagnosis, prescriptionRef));
+    }
+
+    /** Typed atomic new-patient registration plus dispensing boundary. */
+    public static ServiceResult<FefoDispenseResult> registerAndDispenseFEFOResult(
+            Patient patient, int selectedProductId, int quantity, String user,
+            String diagnosis, String prescriptionRef) {
+        return ServiceResult.capture(() ->
+                registerAndDispenseFEFO(patient, selectedProductId, quantity, user, diagnosis, prescriptionRef));
+    }
+
     public static FefoDispenseResult dispenseFEFOFromForm(int selectedProductId, Long patientId,
                                                            String quantityText, String user,
                                                            String diagnosis, String prescriptionRef)
