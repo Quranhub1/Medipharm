@@ -472,6 +472,70 @@ class PasswordSecurityTest {
     }
 
     @Test
+    void salesDispensingAndPurchasingServicesPersistAgainstEncryptedDatabase() throws Exception {
+        UserDAO.createUser("integration_cashier", "StrongPass1!".toCharArray(), "CASHIER", "integration-test");
+        User cashier = UserDAO.authenticate("integration_cashier", "StrongPass1!".toCharArray());
+        assertNotNull(cashier);
+
+        Medicine posMedicine = new Medicine(0, "Integration POS Medicine", "20 mg", 5.00, 10,
+                null, "POS-INTEGRATION-BATCH", java.time.LocalDate.now().plusYears(1).toString(),
+                null, null, "Other", 2.00, "Tablet");
+        MedicineDAO.add(posMedicine, 5);
+        Medicine savedPosMedicine = MedicineDAO.searchMedicine("Integration POS Medicine").get(0);
+        var sale = medipharm.services.SalesService.checkout(cashier,
+                java.util.List.of(new medipharm.models.SaleLine(savedPosMedicine.getId(),
+                        savedPosMedicine.getName(), savedPosMedicine.getStrength(),
+                        savedPosMedicine.getBatch(), 2, savedPosMedicine.getPrice())),
+                0.00, 10.00, "CASH");
+        assertEquals(8, MedicineDAO.searchMedicine("Integration POS Medicine").get(0).getStock());
+        try (Connection connection = Database.getConnection();
+             PreparedStatement query = connection.prepareStatement(
+                     "SELECT si.unit_cost_cents,sp.amount_cents FROM sale_items si "
+                             + "JOIN sale_payments sp ON sp.sale_id=si.sale_id WHERE si.sale_id=?")) {
+            query.setLong(1, sale.saleId());
+            try (ResultSet result = query.executeQuery()) {
+                assertTrue(result.next());
+                assertEquals(200L, result.getLong(1));
+                assertEquals(1_000L, result.getLong(2));
+            }
+        }
+
+        medipharm.services.PurchasingService.addSupplier("Integration Supplier", null,
+                "0700000000", null, null);
+        int supplierId;
+        try (Connection connection = Database.getConnection();
+             PreparedStatement query = connection.prepareStatement(
+                     "SELECT id FROM suppliers WHERE name='Integration Supplier' ORDER BY id DESC LIMIT 1");
+             ResultSet result = query.executeQuery()) {
+            assertTrue(result.next());
+            supplierId = result.getInt(1);
+        }
+        long purchaseId = medipharm.services.PurchasingService.receiveFromForm(supplierId,
+                "INTEGRATION-INVOICE", savedPosMedicine.getId(), "5", "3.00", cashier.username);
+        assertTrue(purchaseId > 0);
+        assertEquals(13, MedicineDAO.searchMedicine("Integration POS Medicine").get(0).getStock());
+
+        Medicine firstBatch = new Medicine(0, "Integration FEFO Medicine", "5 mg", 4.00, 3,
+                null, "FEFO-FIRST", java.time.LocalDate.now().plusMonths(2).toString(),
+                null, null, "Other", 1.50, "Capsule");
+        Medicine secondBatch = new Medicine(0, "Integration FEFO Medicine", "5 mg", 4.50, 4,
+                null, "FEFO-SECOND", java.time.LocalDate.now().plusMonths(4).toString(),
+                null, null, "Other", 1.75, "Capsule");
+        MedicineDAO.add(firstBatch, 5);
+        MedicineDAO.add(secondBatch, 5);
+        int selectedId = MedicineDAO.searchMedicine("Integration FEFO Medicine").stream()
+                .filter(item -> "FEFO-FIRST".equals(item.getBatch())).findFirst().orElseThrow().getId();
+        var dispensing = medipharm.services.DispensingService.dispenseFEFOFromForm(
+                selectedId, null, "4", cashier.username, null, null);
+        assertEquals(2, dispensing.transactionIds().size(),
+                "FEFO dispensing across two batches must write one line per allocated batch.");
+        assertEquals(0, MedicineDAO.searchMedicine("Integration FEFO Medicine").stream()
+                .filter(item -> "FEFO-FIRST".equals(item.getBatch())).findFirst().orElseThrow().getStock());
+        assertEquals(3, MedicineDAO.searchMedicine("Integration FEFO Medicine").stream()
+                .filter(item -> "FEFO-SECOND".equals(item.getBatch())).findFirst().orElseThrow().getStock());
+    }
+
+    @Test
     void previousPasswordCannotBeReused() throws Exception {
         UserDAO.createUser("history_user", "FirstPass1!".toCharArray(), "CASHIER", "test");
         User user = UserDAO.authenticate("history_user", "FirstPass1!".toCharArray());
