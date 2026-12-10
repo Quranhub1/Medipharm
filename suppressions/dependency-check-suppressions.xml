@@ -14,4 +14,32 @@
     <packageUrl regex="true">^pkg:maven/com\.bloomberg\.selekt/selekt-sqlite3-api@.*$</packageUrl>
     <cpe>cpe:/a:sqlite:sqlite:</cpe>
   </suppress>
+  <suppress>
+    <notes><![CDATA[
+      False-positive CPE association: selekt-sqlite3-classes is Bloomberg Selekt's Java
+      wrapper/classes artifact, not an SQLite engine binary. Dependency-Check maps the
+      Maven artifact version 1.7.6 to the SQLite product version 1.7.6. The separately
+      packaged SQLCipher native engine is validated by SqlCipherCommunityDriverTest,
+      which executes SELECT sqlite_version() against the runtime and requires SQLite
+      3.54.1 or newer; the Windows CI run reported 3.54.1 and passed. The listed upstream
+      SQLite library CVEs affect versions earlier than the validated engine baseline.
+      CVE-2026-119586 is specific to the sqlite3 CLI .recover command; MEDIPHARM embeds
+      the SQLCipher library and does not ship or invoke that CLI. This suppression is
+      limited to this exact Selekt artifact and the SQLite CPE association.
+    ]]></notes>
+    <packageUrl regex="true">^pkg:maven/com\.bloomberg\.selekt/selekt-sqlite3-classes@1\.7\.6$</packageUrl>
+    <cpe>cpe:/a:sqlite:sqlite:</cpe>
+  </suppress>
+  <suppress>
+    <notes><![CDATA[
+      False-positive CPE association: de.swiesend:secret-service is a Java D-Bus client
+      implementing the Secret Service API for applications that communicate with a
+      desktop credential store. CVE-2018-19358 affects the GNOME Keyring Secret Service
+      daemon's handling of D-Bus calls; CVE-2018-20781 affects GNOME Keyring's PAM module
+      and LightDM session process. Neither vulnerability is in this Java client library.
+      Scope is limited to this exact Maven package and the GNOME Keyring CPE.
+    ]]></notes>
+    <packageUrl regex="true">^pkg:maven/de\.swiesend/secret-service@1\.8\.1-jdk17$</packageUrl>
+    <cpe>cpe:/a:gnome:gnome_keyring:</cpe>
+  </suppress>
 </suppressions>
