@@ -217,6 +217,28 @@ class PasswordSecurityTest {
     }
 
     @Test
+    void moneyTablesExposeOnlyIntegerMinorUnitColumns() throws Exception {
+        String[][] forbidden = {
+                {"medicines","price"}, {"medicines","cost_price"},
+                {"dispensing","unit_price"}, {"dispensing","total"}, {"dispensing","unit_cost"},
+                {"purchases","unit_cost"},
+                {"sales","subtotal"}, {"sales","discount"}, {"sales","total"},
+                {"sales","amount_paid"}, {"sales","change_due"},
+                {"sale_items","unit_price"}, {"sale_items","line_total"}, {"sale_items","unit_cost"},
+                {"sale_payments","amount"}
+        };
+        try (Connection connection = Database.getConnection(); Statement statement = connection.createStatement()) {
+            for (String[] column : forbidden) {
+                boolean found = false;
+                try (ResultSet rows = statement.executeQuery("PRAGMA table_info(" + column[0] + ")")) {
+                    while (rows.next()) if (column[1].equalsIgnoreCase(rows.getString("name"))) found = true;
+                }
+                assertFalse(found, "Legacy REAL money column remains: " + column[0] + "." + column[1]);
+            }
+        }
+    }
+
+    @Test
     void medicinePricesPersistAsIntegerMinorUnits() throws Exception {
         Medicine medicine = new Medicine(0, "Cents Test Medicine", "10 mg", 12.34, 25,
                 null, "CENTS-BATCH", java.time.LocalDate.now().plusYears(1).toString(),
