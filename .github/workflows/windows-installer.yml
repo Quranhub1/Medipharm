@@ -82,8 +82,8 @@ jobs:
             '--main-jar', "medipharm-$env:APP_VERSION.jar",
             '--main-class', 'medipharm.Main',
             '--module-path', 'target/javafx-module-path',
-            '--add-modules', 'javafx.controls,javafx.fxml,javafx.web',
-            '--java-options', '--add-modules=javafx.controls,javafx.fxml,javafx.web',
+            '--add-modules', 'java.logging,javafx.controls,javafx.fxml,javafx.web',
+            '--java-options', '--add-modules=java.logging,javafx.controls,javafx.fxml,javafx.web',
             '--icon', 'src/assets/medipharm.ico'
           )
           jpackage --type app-image @common --dest target/app-image
@@ -118,8 +118,8 @@ jobs:
             '--main-jar', "medipharm-$env:APP_VERSION.jar",
             '--main-class', 'medipharm.Main',
             '--module-path', 'target/javafx-module-path',
-            '--add-modules', 'javafx.controls,javafx.fxml,javafx.web',
-            '--java-options', '--add-modules=javafx.controls,javafx.fxml,javafx.web',
+            '--add-modules', 'java.logging,javafx.controls,javafx.fxml,javafx.web',
+            '--java-options', '--add-modules=java.logging,javafx.controls,javafx.fxml,javafx.web',
             '--license-file', 'packaging/Medipharm-EULA.rtf',
             '--dest', 'target/installer',
             '--win-menu',
