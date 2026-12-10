@@ -42,6 +42,9 @@ class LoginLockoutTest {
     @Test
     void locksAfterFiveFailuresAndReportsRemainingDuration() throws SQLException {
         String username = "lockout-integration-test";
+        // Use a real active account so this exercises the same password-verification
+        // branch as a genuine user entering an incorrect password.
+        UserDAO.createUser(username, "Correct-Password-123!".toCharArray(), "CASHIER", "test");
 
         for (int attempt = 0; attempt < 5; attempt++) {
             char[] password = "incorrect-password".toCharArray();
