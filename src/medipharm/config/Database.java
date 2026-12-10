@@ -229,6 +229,7 @@ public final class Database {
             // WAL is persistent in the database file. Configure it once at startup,
             // not on every connection acquisition.
             s.execute("PRAGMA journal_mode=WAL");
+            validateSchemaCompatibility(c);
             s.executeUpdate("CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY AUTOINCREMENT,username TEXT NOT NULL UNIQUE,password_hash TEXT,password_salt TEXT,role TEXT NOT NULL DEFAULT 'CASHIER',active INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,must_change_password INTEGER NOT NULL DEFAULT 0)");
             s.executeUpdate("CREATE TABLE IF NOT EXISTS medicines(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,strength TEXT,stock INTEGER NOT NULL DEFAULT 0 CHECK(stock>=0),voucher TEXT,batch TEXT,expiry TEXT,entry_date TEXT NOT NULL DEFAULT CURRENT_DATE,low_stock_level INTEGER NOT NULL DEFAULT 10,price_cents INTEGER NOT NULL DEFAULT 0 CHECK(price_cents>=0),cost_price_cents INTEGER NOT NULL DEFAULT 0 CHECK(cost_price_cents>=0))");
             s.executeUpdate("CREATE TABLE IF NOT EXISTS patients(id INTEGER PRIMARY KEY AUTOINCREMENT,patient_number TEXT UNIQUE,full_name TEXT NOT NULL,phone TEXT,age INTEGER,sex TEXT,allergies TEXT,notes TEXT,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
@@ -324,6 +325,18 @@ public final class Database {
         if (walMaintenance != null) {
             walMaintenance.shutdownNow();
             walMaintenance = null;
+        }
+    }
+
+    /** Refuse a newer schema before running any legacy-compatible DDL. */
+    private static void validateSchemaCompatibility(Connection connection) throws SQLException {
+        if (!tableExists(connection, "schema_version")) return;
+        try (Statement query = connection.createStatement();
+             ResultSet result = query.executeQuery("SELECT COALESCE(MAX(version),0) FROM schema_version")) {
+            if (result.next() && result.getInt(1) > CURRENT_SCHEMA_VERSION) {
+                throw new SQLException("This MEDIPHARM database was created by a newer application version. "
+                        + "Update MEDIPHARM before opening this database.");
+            }
         }
     }
 
