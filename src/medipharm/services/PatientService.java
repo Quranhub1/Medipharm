@@ -18,6 +18,13 @@ public final class PatientService {
         return PatientDAO.all();
     }
 
+    /** Immutable patient-list projection that excludes free-text clinical notes and allergy details. */
+    public static List<medipharm.models.view.PatientView> patientViews() throws SQLException {
+        return allPatients().stream().map(patient -> new medipharm.models.view.PatientView(
+                patient.getId(), patient.getPatientNumber(), patient.getFullName(), patient.getPhone(),
+                patient.getAge(), patient.getSex())).toList();
+    }
+
     public static List<Patient> searchPage(String query, int pageSize, long offset) throws SQLException {
         return PatientDAO.searchPage(query, pageSize, offset);
     }
