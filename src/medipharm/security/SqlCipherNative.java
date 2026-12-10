@@ -6,6 +6,8 @@ import com.bloomberg.selekt.SQLite;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.HexFormat;
@@ -48,6 +50,12 @@ public final class SqlCipherNative {
         }
         Path parent = targetPath.getParent();
         if (parent != null) Files.createDirectories(parent);
+        try {
+            Files.createFile(targetPath, PosixFilePermissions.asFileAttribute(
+                    java.util.EnumSet.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE)));
+        } catch (UnsupportedOperationException unsupported) {
+            Files.createFile(targetPath);
+        }
 
         byte[] sourceKeyBytes = null;
         byte[] targetKeyBytes = null;
