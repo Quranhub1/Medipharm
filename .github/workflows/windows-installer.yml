@@ -28,8 +28,6 @@ jobs:
       - name: Install WiX Toolset for jpackage
         shell: pwsh
         run: |
-          # Reuse the WiX version preinstalled on GitHub-hosted Windows runners.
-          # Only invoke Chocolatey when the expected toolchain is absent.
           $candlePath = 'C:\Program Files (x86)\WiX Toolset v3.14\bin\candle.exe'
           if (-not (Test-Path $candlePath)) {
             choco install wixtoolset --yes --no-progress
@@ -62,8 +60,6 @@ jobs:
           Copy-Item "target/medipharm-$version.jar" "target/installer-input/"
           if (-not (Test-Path "target/installer-input/medipharm-$version.jar")) { throw 'Application JAR was not staged.' }
 
-          # jlink must receive only explicit JavaFX platform modules, not every
-          # third-party classpath dependency. The latter remain in the app input.
           New-Item -ItemType Directory -Force -Path target/javafx-module-path | Out-Null
           $javafxModules = Get-ChildItem target/installer-input -Filter 'javafx-*-win.jar'
           if ($javafxModules.Count -lt 6) {
@@ -77,7 +73,7 @@ jobs:
             throw 'Required Medipharm application icon is missing: src/assets/medipharm.ico'
           }
 
-      - name: Create and smoke-test the Windows application image
+      - name: Create and smoke-test the Windows desktop application
         shell: pwsh
         run: |
           $common = @(
@@ -94,58 +90,57 @@ jobs:
             '--icon', 'src/assets/medipharm.ico'
           )
           jpackage --type app-image @common --dest target/app-image
-          if ($LASTEXITCODE -ne 0) { throw 'jpackage failed to create the Windows application image.' }
+          if ($LASTEXITCODE -ne 0) { throw 'jpackage failed to create the Windows desktop application.' }
 
           $appExe = Join-Path (Resolve-Path 'target/app-image/Medipharm') 'Medipharm.exe'
-          if (-not (Test-Path $appExe)) { throw "Application launcher was not created: $appExe" }
-          $env:MEDIPHARM_DATA_DIR = (Join-Path (Resolve-Path 'target') 'smoke-test-data')
-          $stdout = Join-Path $env:RUNNER_TEMP 'medipharm-startup.stdout.log'
-          $stderr = Join-Path $env:RUNNER_TEMP 'medipharm-startup.stderr.log'
-          $process = Start-Process -FilePath $appExe -WorkingDirectory (Split-Path $appExe) -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
-          Start-Sleep -Seconds 15
-          $process.Refresh()
-          if ($process.HasExited) {
+          if (-not (Test-Path $appExe)) { throw "Desktop executable was not created: $appExe" }
+          $env:MEDIPHARM_DATA_DIR = Join-Path (Resolve-Path 'target') 'desktop-smoke-data'
+          $stdout = Join-Path $env:RUNNER_TEMP 'medipharm-desktop.stdout.log'
+          $stderr = Join-Path $env:RUNNER_TEMP 'medipharm-desktop.stderr.log'
+          $app = Start-Process -FilePath $appExe -WorkingDirectory (Split-Path $appExe) -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+          Start-Sleep -Seconds 20
+          $app.Refresh()
+          if ($app.HasExited) {
             $out = if (Test-Path $stdout) { Get-Content $stdout -Raw } else { '' }
             $err = if (Test-Path $stderr) { Get-Content $stderr -Raw } else { '' }
-            throw "MEDIPHARM launcher exited during startup with code $($process.ExitCode). stdout: $out stderr: $err"
+            throw "Desktop executable exited during startup with code $($app.ExitCode). stdout: $out stderr: $err"
           }
-          Write-Host "MEDIPHARM application process remained running after startup (PID $($process.Id))."
-          Stop-Process -Id $process.Id -Force
+          Write-Host "Standalone desktop executable remained running (PID $($app.Id))."
+          Stop-Process -Id $app.Id -Force
 
-      - name: Sign Windows application launcher before packaging
+      - name: Sign Windows application launcher
         if: github.event_name != 'pull_request'
         shell: pwsh
         env:
-          WINDOWS_CODESIGN_CERT_BASE64: ${{ secrets.WINDOWS_CODESIGN_CERT_BASE64 }}
-          WINDOWS_CODESIGN_CERT_PASSWORD: ${{ secrets.WINDOWS_CODESIGN_CERT_PASSWORD }}
-          WINDOWS_CODESIGN_TIMESTAMP_URL: ${{ vars.WINDOWS_CODESIGN_TIMESTAMP_URL }}
+          WINDOWS_CODESIGN_CERT_BASE64: \${{ secrets.WINDOWS_CODESIGN_CERT_BASE64 }}
+          WINDOWS_CODESIGN_CERT_PASSWORD: \${{ secrets.WINDOWS_CODESIGN_CERT_PASSWORD }}
+          WINDOWS_CODESIGN_TIMESTAMP_URL: \${{ vars.WINDOWS_CODESIGN_TIMESTAMP_URL }}
         run: |
           if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CODESIGN_CERT_BASE64) -or
               [string]::IsNullOrWhiteSpace($env:WINDOWS_CODESIGN_CERT_PASSWORD)) {
             Write-Warning 'No trusted code-signing certificate configured; continuing with an unsigned application launcher.'
           } else {
-          $certificatePath = Join-Path $env:RUNNER_TEMP 'medipharm-codesign.pfx'
-          try {
-            [IO.File]::WriteAllBytes($certificatePath, [Convert]::FromBase64String($env:WINDOWS_CODESIGN_CERT_BASE64))
-            $signTool = (Get-Command signtool.exe -ErrorAction SilentlyContinue).Source
-            if (-not $signTool) {
-              $signTool = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin' -Filter signtool.exe -Recurse -ErrorAction SilentlyContinue |
-                Where-Object { $_.Directory.Name -eq 'x64' } |
-                Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
+            $certificatePath = Join-Path $env:RUNNER_TEMP 'medipharm-codesign.pfx'
+            try {
+              [IO.File]::WriteAllBytes($certificatePath, [Convert]::FromBase64String($env:WINDOWS_CODESIGN_CERT_BASE64))
+              $signTool = (Get-Command signtool.exe -ErrorAction SilentlyContinue).Source
+              if (-not $signTool) {
+                $signTool = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin' -Filter signtool.exe -Recurse -ErrorAction SilentlyContinue |
+                  Where-Object { $_.Directory.Name -eq 'x64' } |
+                  Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
+              }
+              if (-not $signTool) { throw 'Windows SDK signtool.exe was not found on the runner.' }
+              $timestamp = if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CODESIGN_TIMESTAMP_URL)) {
+                'http://timestamp.digicert.com'
+              } else { $env:WINDOWS_CODESIGN_TIMESTAMP_URL }
+              $appExe = 'target/app-image/Medipharm/Medipharm.exe'
+              & $signTool sign /fd SHA256 /td SHA256 /tr $timestamp /f $certificatePath /p $env:WINDOWS_CODESIGN_CERT_PASSWORD $appExe
+              if ($LASTEXITCODE -ne 0) { throw 'Signing the desktop executable failed.' }
+              & $signTool verify /pa /v $appExe
+              if ($LASTEXITCODE -ne 0) { throw 'The signed desktop executable failed Authenticode verification.' }
+            } finally {
+              if (Test-Path $certificatePath) { Remove-Item $certificatePath -Force }
             }
-            if (-not $signTool) { throw 'Windows SDK signtool.exe was not found on the runner.' }
-            $timestamp = if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CODESIGN_TIMESTAMP_URL)) {
-              'http://timestamp.digicert.com'
-            } else { $env:WINDOWS_CODESIGN_TIMESTAMP_URL }
-            $appExe = 'target/app-image/Medipharm/Medipharm.exe'
-            if (-not (Test-Path $appExe)) { throw "Application launcher not found: $appExe" }
-            & $signTool sign /fd SHA256 /td SHA256 /tr $timestamp /f $certificatePath /p $env:WINDOWS_CODESIGN_CERT_PASSWORD $appExe
-            if ($LASTEXITCODE -ne 0) { throw 'signtool failed to sign the application launcher.' }
-            & $signTool verify /pa /v $appExe
-            if ($LASTEXITCODE -ne 0) { throw 'The signed application launcher failed Authenticode verification.' }
-          } finally {
-            if (Test-Path $certificatePath) { Remove-Item $certificatePath -Force }
-          }
           }
 
       - name: Create Windows installer with displayed licence terms
@@ -185,102 +180,60 @@ jobs:
         run: |
           $installer = Get-ChildItem 'target/installer' -Filter '*.exe' | Select-Object -First 1
           if (-not $installer) { throw 'Installer executable is missing; installation test cannot run.' }
-
           $installLog = Join-Path $env:RUNNER_TEMP 'medipharm-installer-install.log'
           $arguments = @('/quiet', '/norestart', '/log', $installLog)
-          Write-Host "Running unattended installer: $($installer.FullName)"
           $process = Start-Process -FilePath $installer.FullName -ArgumentList $arguments -PassThru
           if (-not $process.WaitForExit(300000)) {
             try { $process.Kill() } catch {}
-            $logTail = if (Test-Path $installLog) { (Get-Content $installLog -Tail 100 | Out-String) } else { 'Installer did not create a log.' }
-            throw ("MEDIPHARM installer did not finish within five minutes. Installer log: $installLog" + [Environment]::NewLine + $logTail)
+            $tail = if (Test-Path $installLog) { Get-Content $installLog -Tail 100 | Out-String } else { 'Installer log was not created.' }
+            throw "Installer timed out after five minutes. $tail"
           }
           $process.Refresh()
-          $exitCode = $process.ExitCode
-          if ($exitCode -notin @(0, 3010)) {
-            $logTail = if (Test-Path $installLog) { (Get-Content $installLog -Tail 120 | Out-String) } else { 'Installer did not create a log.' }
-            throw ("MEDIPHARM installer failed with exit code $exitCode. Installer log: $installLog" + [Environment]::NewLine + $logTail)
+          if ($process.ExitCode -notin @(0, 3010)) {
+            $tail = if (Test-Path $installLog) { Get-Content $installLog -Tail 120 | Out-String } else { 'Installer log was not created.' }
+            throw "Installer failed with exit code $($process.ExitCode). $tail"
           }
-          Write-Host "Installer completed successfully with exit code $exitCode."
+          Write-Host "Installer completed with exit code $($process.ExitCode)."
 
           $uninstallPaths = @(
             'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*',
             'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*',
             'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*'
           )
-          $uninstallEntries = Get-ItemProperty $uninstallPaths -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -match '^Medipharm' }
+          $entries = Get-ItemProperty $uninstallPaths -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -match '^Medipharm' }
           $installedExe = $null
-          foreach ($entry in $uninstallEntries) {
+          foreach ($entry in $entries) {
             if ($entry.InstallLocation) {
               $candidate = Join-Path $entry.InstallLocation 'Medipharm.exe'
               if (Test-Path $candidate) { $installedExe = $candidate; break }
             }
             if ($entry.DisplayIcon) {
-              $candidate = ($entry.DisplayIcon -replace ',\d+
-        if: github.event_name != 'pull_request' && steps.build.outcome == 'success'
-        shell: pwsh
-        env:
-          WINDOWS_CODESIGN_CERT_BASE64: ${{ secrets.WINDOWS_CODESIGN_CERT_BASE64 }}
-          WINDOWS_CODESIGN_CERT_PASSWORD: ${{ secrets.WINDOWS_CODESIGN_CERT_PASSWORD }}
-          WINDOWS_CODESIGN_TIMESTAMP_URL: ${{ vars.WINDOWS_CODESIGN_TIMESTAMP_URL }}
-        run: |
-          $installer = Get-ChildItem 'target/installer' -Filter '*.exe' | Select-Object -First 1
-          if (-not $installer) { throw 'Installer not found for signing.' }
-          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CODESIGN_CERT_BASE64) -or
-              [string]::IsNullOrWhiteSpace($env:WINDOWS_CODESIGN_CERT_PASSWORD)) {
-            Write-Warning 'No trusted code-signing certificate configured; publishing the installer unsigned.'
-          } else {
-          $certificatePath = Join-Path $env:RUNNER_TEMP 'medipharm-codesign.pfx'
-          try {
-            [IO.File]::WriteAllBytes($certificatePath, [Convert]::FromBase64String($env:WINDOWS_CODESIGN_CERT_BASE64))
-            $signTool = (Get-Command signtool.exe -ErrorAction SilentlyContinue).Source
-            if (-not $signTool) {
-              $signTool = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin' -Filter signtool.exe -Recurse -ErrorAction SilentlyContinue |
-                Where-Object { $_.Directory.Name -eq 'x64' } |
-                Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
-            }
-            if (-not $signTool) { throw 'Windows SDK signtool.exe was not found on the runner.' }
-            $timestamp = if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CODESIGN_TIMESTAMP_URL)) {
-              'http://timestamp.digicert.com'
-            } else { $env:WINDOWS_CODESIGN_TIMESTAMP_URL }
-            & $signTool sign /fd SHA256 /td SHA256 /tr $timestamp /f $certificatePath /p $env:WINDOWS_CODESIGN_CERT_PASSWORD $installer.FullName
-            if ($LASTEXITCODE -ne 0) { throw 'signtool failed to sign the installer.' }
-            & $signTool verify /pa /v $installer.FullName
-            if ($LASTEXITCODE -ne 0) { throw 'The signed installer failed Authenticode verification.' }
-            "INSTALLER_SIGNED=true" | Out-File -FilePath $env:GITHUB_ENV -Append
-          } finally {
-            if (Test-Path $certificatePath) { Remove-Item $certificatePath -Force }
-          }
-          }
-
-      - name: Upload installable application
-        uses: actions/upload-artifact@v4
-        with:
-          name: Medipharm-Windows-Installer-v${{ steps.build.outputs.version }}-${{ github.run_number }}
-          path: target/installer/*.exe
-          if-no-files-found: error
-          retention-days: 30
-
-      - name: Publish versioned GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          name: Medipharm v${{ steps.build.outputs.version }}
-          generate_release_notes: true
-          files: target/installer/*.exe
-, '').Trim('"')
+              $candidate = ($entry.DisplayIcon -replace ',\d+$', '').Trim('"')
               if (Test-Path $candidate -PathType Leaf) { $installedExe = $candidate; break }
             }
           }
           if (-not $installedExe) {
-            $defaultPath = Join-Path $env:LOCALAPPDATA 'Programs\Medipharm\Medipharm.exe'
-            if (Test-Path $defaultPath) { $installedExe = $defaultPath }
+            $candidate = Join-Path $env:LOCALAPPDATA 'Programs\Medipharm\Medipharm.exe'
+            if (Test-Path $candidate) { $installedExe = $candidate }
           }
           if (-not $installedExe) {
-            $logTail = if (Test-Path $installLog) { (Get-Content $installLog -Tail 120 | Out-String) } else { 'Installer log unavailable.' }
-            throw ("Installer returned success but the installed Medipharm.exe could not be found. Installer log: $installLog" + [Environment]::NewLine + $logTail)
+            $tail = if (Test-Path $installLog) { Get-Content $installLog -Tail 120 | Out-String } else { 'Installer log unavailable.' }
+            throw "Installer reported success but Medipharm.exe was not found. $tail"
           }
-          Write-Host "Installed launcher verified: $installedExe"
+          Write-Host "Installed executable verified: $installedExe"
+
+          $desktop = [Environment]::GetFolderPath('Desktop')
+          $shortcut = Join-Path $desktop 'Medipharm.lnk'
+          if (-not (Test-Path $shortcut)) {
+            $shortcut = Join-Path $desktop 'Medipharm Pharmacy Management System.lnk'
+          }
+          if (-not (Test-Path $shortcut)) { throw 'The installer did not create the requested desktop shortcut.' }
+          $shell = New-Object -ComObject WScript.Shell
+          $shortcutTarget = $shell.CreateShortcut($shortcut).TargetPath
+          if ([IO.Path]::GetFullPath($shortcutTarget) -ne [IO.Path]::GetFullPath($installedExe)) {
+            throw "Desktop shortcut target does not point to installed Medipharm.exe: $shortcutTarget"
+          }
+          Write-Host "Desktop shortcut verified: $shortcut"
 
           $env:MEDIPHARM_DATA_DIR = Join-Path $env:RUNNER_TEMP 'medipharm-installed-smoke-data'
           $stdout = Join-Path $env:RUNNER_TEMP 'medipharm-installed.stdout.log'
@@ -291,52 +244,51 @@ jobs:
           if ($app.HasExited) {
             $out = if (Test-Path $stdout) { Get-Content $stdout -Raw } else { '' }
             $err = if (Test-Path $stderr) { Get-Content $stderr -Raw } else { '' }
-            throw "Installed MEDIPHARM application exited during startup with code $($app.ExitCode). stdout: $out stderr: $err"
+            throw "Installed Medipharm exited during startup with code $($app.ExitCode). stdout: $out stderr: $err"
           }
-          Write-Host "Installed MEDIPHARM application remained running for 20 seconds (PID $($app.Id))."
+          Write-Host "Installed Medipharm remained running for 20 seconds (PID $($app.Id))."
           Stop-Process -Id $app.Id -Force
 
       - name: Sign Windows installer
-        if: github.event_name != 'pull_request' && steps.build.outcome == 'success'
+        if: github.event_name != 'pull_request'
         shell: pwsh
         env:
-          WINDOWS_CODESIGN_CERT_BASE64: ${{ secrets.WINDOWS_CODESIGN_CERT_BASE64 }}
-          WINDOWS_CODESIGN_CERT_PASSWORD: ${{ secrets.WINDOWS_CODESIGN_CERT_PASSWORD }}
-          WINDOWS_CODESIGN_TIMESTAMP_URL: ${{ vars.WINDOWS_CODESIGN_TIMESTAMP_URL }}
+          WINDOWS_CODESIGN_CERT_BASE64: \${{ secrets.WINDOWS_CODESIGN_CERT_BASE64 }}
+          WINDOWS_CODESIGN_CERT_PASSWORD: \${{ secrets.WINDOWS_CODESIGN_CERT_PASSWORD }}
+          WINDOWS_CODESIGN_TIMESTAMP_URL: \${{ vars.WINDOWS_CODESIGN_TIMESTAMP_URL }}
         run: |
           $installer = Get-ChildItem 'target/installer' -Filter '*.exe' | Select-Object -First 1
-          if (-not $installer) { throw 'Installer not found for signing.' }
+          if (-not $installer) { throw 'Installer not found.' }
           if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CODESIGN_CERT_BASE64) -or
               [string]::IsNullOrWhiteSpace($env:WINDOWS_CODESIGN_CERT_PASSWORD)) {
-            Write-Warning 'No trusted code-signing certificate configured; publishing the installer unsigned.'
+            Write-Warning 'No trusted code-signing certificate configured; installer will be published unsigned.'
           } else {
-          $certificatePath = Join-Path $env:RUNNER_TEMP 'medipharm-codesign.pfx'
-          try {
-            [IO.File]::WriteAllBytes($certificatePath, [Convert]::FromBase64String($env:WINDOWS_CODESIGN_CERT_BASE64))
-            $signTool = (Get-Command signtool.exe -ErrorAction SilentlyContinue).Source
-            if (-not $signTool) {
-              $signTool = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin' -Filter signtool.exe -Recurse -ErrorAction SilentlyContinue |
-                Where-Object { $_.Directory.Name -eq 'x64' } |
-                Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
+            $certificatePath = Join-Path $env:RUNNER_TEMP 'medipharm-codesign.pfx'
+            try {
+              [IO.File]::WriteAllBytes($certificatePath, [Convert]::FromBase64String($env:WINDOWS_CODESIGN_CERT_BASE64))
+              $signTool = (Get-Command signtool.exe -ErrorAction SilentlyContinue).Source
+              if (-not $signTool) {
+                $signTool = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin' -Filter signtool.exe -Recurse -ErrorAction SilentlyContinue |
+                  Where-Object { $_.Directory.Name -eq 'x64' } |
+                  Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
+              }
+              if (-not $signTool) { throw 'Windows SDK signtool.exe was not found.' }
+              $timestamp = if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CODESIGN_TIMESTAMP_URL)) {
+                'http://timestamp.digicert.com'
+              } else { $env:WINDOWS_CODESIGN_TIMESTAMP_URL }
+              & $signTool sign /fd SHA256 /td SHA256 /tr $timestamp /f $certificatePath /p $env:WINDOWS_CODESIGN_CERT_PASSWORD $installer.FullName
+              if ($LASTEXITCODE -ne 0) { throw 'Signing the Windows installer failed.' }
+              & $signTool verify /pa /v $installer.FullName
+              if ($LASTEXITCODE -ne 0) { throw 'The signed installer failed Authenticode verification.' }
+            } finally {
+              if (Test-Path $certificatePath) { Remove-Item $certificatePath -Force }
             }
-            if (-not $signTool) { throw 'Windows SDK signtool.exe was not found on the runner.' }
-            $timestamp = if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CODESIGN_TIMESTAMP_URL)) {
-              'http://timestamp.digicert.com'
-            } else { $env:WINDOWS_CODESIGN_TIMESTAMP_URL }
-            & $signTool sign /fd SHA256 /td SHA256 /tr $timestamp /f $certificatePath /p $env:WINDOWS_CODESIGN_CERT_PASSWORD $installer.FullName
-            if ($LASTEXITCODE -ne 0) { throw 'signtool failed to sign the installer.' }
-            & $signTool verify /pa /v $installer.FullName
-            if ($LASTEXITCODE -ne 0) { throw 'The signed installer failed Authenticode verification.' }
-            "INSTALLER_SIGNED=true" | Out-File -FilePath $env:GITHUB_ENV -Append
-          } finally {
-            if (Test-Path $certificatePath) { Remove-Item $certificatePath -Force }
-          }
           }
 
       - name: Upload installable application
         uses: actions/upload-artifact@v4
         with:
-          name: Medipharm-Windows-Installer-v${{ steps.build.outputs.version }}-${{ github.run_number }}
+          name: Medipharm-Windows-Installer-v\${{ steps.build.outputs.version }}-\${{ github.run_number }}
           path: target/installer/*.exe
           if-no-files-found: error
           retention-days: 30
@@ -345,6 +297,6 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          name: Medipharm v${{ steps.build.outputs.version }}
+          name: Medipharm v\${{ steps.build.outputs.version }}
           generate_release_notes: true
           files: target/installer/*.exe
