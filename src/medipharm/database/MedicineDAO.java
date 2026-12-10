@@ -155,7 +155,7 @@ public final class MedicineDAO {
     private static void validate(Medicine m){
         if(m==null)throw new IllegalArgumentException("Medicine details are required.");
         if(!Double.isFinite(m.getPrice())||m.getPrice()<=0)throw new IllegalArgumentException("Selling price must be greater than zero.");
-        if(!Double.isFinite(m.getCostPrice())||m.getCostPrice()<=0)throw new IllegalArgumentException("Buying price must be greater than zero.");
+        if(!Double.isFinite(m.getCostPrice())||m.getCostPrice()<0)throw new IllegalArgumentException("Buying price cannot be negative.");
         if(m.getStock()<=0)throw new IllegalArgumentException("Stock amount must be a whole number greater than zero.");
         if(blank(m.getBatch())==null)throw new IllegalArgumentException("Batch number is required.");
         if(blank(m.getDosageForm())==null)throw new IllegalArgumentException("Dosage form is required.");

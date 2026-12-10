@@ -127,6 +127,17 @@ public final class InventoryService {
     public static void addFromForm(String name,String strength,String sellingPriceText,String stockText,
                                    String batch,LocalDate expiry,String barcode,String category,
                                    String buyingPriceText,String dosageForm) throws SQLException {
+        // Validate user input before reading persisted alert settings so invalid forms
+        // are consistently reported as validation errors even if settings storage is unavailable.
+        if(expiry==null)throw new IllegalArgumentException("Select the expiry date.");
+        if(expiry.isBefore(LocalDate.now()))throw new IllegalArgumentException("Expiry date cannot be in the past.");
+        long sellingPriceCents=Money.toMinorUnits(sellingPriceText);
+        long buyingPriceCents=Money.toMinorUnits(buyingPriceText);
+        parsePositiveInteger(stockText,"Stock amount");
+        if(sellingPriceCents<=0)throw new IllegalArgumentException("Selling price must be greater than zero.");
+        if(buyingPriceCents<0)throw new IllegalArgumentException("Buying price cannot be negative.");
+        if(batch==null||batch.isBlank())throw new IllegalArgumentException("Enter the batch number.");
+        if(dosageForm==null||dosageForm.isBlank())throw new IllegalArgumentException("Select a dosage form.");
         int threshold=AlertService.getSettings().lowStockUnits();
         addFromForm(name,strength,sellingPriceText,stockText,batch,expiry,barcode,category,buyingPriceText,dosageForm,threshold);
     }
@@ -140,7 +151,7 @@ public final class InventoryService {
         long buyingPriceCents=Money.toMinorUnits(buyingPriceText);
         int stock=parsePositiveInteger(stockText,"Stock amount");
         if(sellingPriceCents<=0)throw new IllegalArgumentException("Selling price must be greater than zero.");
-        if(buyingPriceCents<=0)throw new IllegalArgumentException("Buying price must be greater than zero.");
+        if(buyingPriceCents<0)throw new IllegalArgumentException("Buying price cannot be negative.");
         if(batch==null||batch.isBlank())throw new IllegalArgumentException("Enter the batch number.");
         if(dosageForm==null||dosageForm.isBlank())throw new IllegalArgumentException("Select a dosage form.");
         Medicine medicine=new Medicine(0,name==null||name.isBlank()?"Unspecified medicine":name.trim(),

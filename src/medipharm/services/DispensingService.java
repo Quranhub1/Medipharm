@@ -193,7 +193,7 @@ public final class DispensingService {
         long totalCents = Math.multiplyExact(priceCents, (long) quantity);
         try (PreparedStatement p = c.prepareStatement(
                 "INSERT INTO dispensing(medicine_id,patient_id,quantity,dispensed_by,diagnosis,prescription_ref,unit_price_cents,total_cents,unit_cost_cents) "
-                        + "VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", Statement.RETURN_GENERATED_KEYS)) {
+                        + "VALUES(?,?,?,?,?,?,?,?,?)", Statement.RETURN_GENERATED_KEYS)) {
             p.setInt(1, medicineId);
             if (patientId == null) p.setNull(2, Types.INTEGER); else p.setLong(2, patientId);
             p.setInt(3, quantity);
@@ -262,7 +262,7 @@ public final class DispensingService {
             long id;
             try (PreparedStatement p = c.prepareStatement(
                     "INSERT INTO dispensing(medicine_id,patient_id,quantity,dispensed_by,diagnosis,prescription_ref,unit_price_cents,total_cents,unit_cost_cents) "
-                            + "VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", Statement.RETURN_GENERATED_KEYS)) {
+                            + "VALUES(?,?,?,?,?,?,?,?,?)", Statement.RETURN_GENERATED_KEYS)) {
                 p.setInt(1, medicineId);
                 if (patientId == null) p.setNull(2, Types.INTEGER); else p.setLong(2, patientId);
                 p.setInt(3, quantity);
