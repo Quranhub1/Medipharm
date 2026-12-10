@@ -221,19 +221,29 @@ public final class Database {
 
         String escapedPath = target.toString().replace("'", "''");
         String rawKeyHex = new String(key, 2, key.length - 2);
-        String keyLiteral = "\"x'" + rawKeyHex + "'\"";
+        String keyLiteral = "\\"x'" + rawKeyHex + "'\\"";
+        boolean restoreAutoCommit = source.getAutoCommit();
+        boolean attached = false;
+        if (restoreAutoCommit) source.setAutoCommit(false);
         try (Statement statement = source.createStatement()) {
             statement.execute("ATTACH DATABASE '" + escapedPath + "' AS " + alias + " KEY " + keyLiteral);
-            try {
-                try (ResultSet exported = statement.executeQuery("SELECT sqlcipher_export('" + alias + "')")) {
-                    if (!exported.next()) throw new SQLException("SQLCipher did not complete the database export.");
-                }
-            } finally {
-                try { statement.execute("DETACH DATABASE " + alias); }
-                catch (SQLException detachFailure) {
-                    // Closing the source connection also detaches the database. Preserve the export error.
-                }
+            attached = true;
+            try (ResultSet exported = statement.executeQuery("SELECT sqlcipher_export('" + alias + "')")) {
+                if (!exported.next()) throw new SQLException("SQLCipher did not complete the database export.");
             }
+            statement.execute("DETACH DATABASE " + alias);
+            attached = false;
+            source.commit();
+        } catch (SQLException | RuntimeException failure) {
+            try { source.rollback(); } catch (SQLException rollbackFailure) { failure.addSuppressed(rollbackFailure); }
+            throw failure;
+        } finally {
+            if (attached) {
+                try (Statement detach = source.createStatement()) {
+                    detach.execute("DETACH DATABASE " + alias);
+                } catch (SQLException ignored) { }
+            }
+            if (restoreAutoCommit) source.setAutoCommit(true);
         }
     }
 
