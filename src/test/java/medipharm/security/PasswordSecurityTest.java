@@ -90,6 +90,25 @@ class PasswordSecurityTest {
     }
 
     @Test
+    void schemaVersionIsRecordedAfterSuccessfulInitialization() throws Exception {
+        try (Connection connection = Database.getConnection();
+             Statement statement = connection.createStatement();
+             ResultSet result = statement.executeQuery(
+                     "SELECT version,COUNT(*) OVER() AS version_count FROM schema_version ORDER BY version DESC LIMIT 1")) {
+            assertTrue(result.next(), "A successful initialization must record its schema version.");
+            assertEquals(1, result.getInt("version"), "The initial schema baseline must be version 1.");
+            assertEquals(1, result.getInt("version_count"), "A fresh database must not duplicate schema versions.");
+        }
+        Database.initialize();
+        try (Connection connection = Database.getConnection();
+             Statement statement = connection.createStatement();
+             ResultSet result = statement.executeQuery("SELECT COUNT(*) FROM schema_version")) {
+            assertTrue(result.next());
+            assertEquals(1, result.getInt(1), "Repeated initialization must be idempotent.");
+        }
+    }
+
+    @Test
     void startupMigratesLegacyPlaintextDatabaseToSqlCipher() throws Exception {
         Path database = testHome.resolve(".medipharm").resolve("Medipharm.db");
         assertFalse(DatabaseKeyStore.isPlaintextDatabase(database),
