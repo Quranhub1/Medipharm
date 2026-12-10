@@ -23,11 +23,23 @@ jobs:
           java-version: '21'
           cache: maven
       - name: Scan Maven dependencies for known vulnerabilities
-        run: >
-          mvn --batch-mode --no-transfer-progress
-          org.owasp:dependency-check-maven:12.1.0:check
-          -DfailBuildOnCVSS=8.0
-          -Dformats=HTML,JSON
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+        shell: bash
+        run: |
+          args=(
+            --batch-mode
+            --no-transfer-progress
+            org.owasp:dependency-check-maven:12.1.0:check
+            -DfailBuildOnCVSS=8.0
+            -Dformats=HTML,JSON
+          )
+          if [ -n "$NVD_API_KEY" ]; then
+            args+=("-DnvdApiKey=$NVD_API_KEY")
+          else
+            echo "::warning::NVD_API_KEY is not configured. NVD updates may be slow or rate-limited."
+          fi
+          mvn "${args[@]}"
       - name: Upload dependency report
         if: always()
         uses: actions/upload-artifact@v4
@@ -36,5 +48,5 @@ jobs:
           path: |
             target/dependency-check-report.html
             target/dependency-check-report.json
-          if-no-files-found: ignore
+          if-no-files-found: warn
           retention-days: 30
