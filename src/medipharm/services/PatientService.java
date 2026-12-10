@@ -18,8 +18,24 @@ public final class PatientService {
         return PatientDAO.all();
     }
 
+    /** Immutable patient-list projection that excludes free-text clinical notes and allergy details. */
+    public static List<medipharm.models.view.PatientView> patientViews() throws SQLException {
+        return allPatients().stream().map(patient -> new medipharm.models.view.PatientView(
+                patient.getId(), patient.getPatientNumber(), patient.getFullName(), patient.getPhone(),
+                patient.getAge(), patient.getSex())).toList();
+    }
+
     public static List<Patient> searchPage(String query, int pageSize, long offset) throws SQLException {
         return PatientDAO.searchPage(query, pageSize, offset);
+    }
+
+    /** Paged, immutable patient-list projection for JavaFX table consumers. */
+    public static List<medipharm.models.view.PatientView> searchPageViews(String query, int pageSize, long offset)
+            throws SQLException {
+        return PatientDAO.searchPage(query, pageSize, offset).stream()
+                .map(patient -> new medipharm.models.view.PatientView(patient.getId(), patient.getPatientNumber(),
+                        patient.getFullName(), patient.getPhone(), patient.getAge(), patient.getSex()))
+                .toList();
     }
 
     public static long countMatching(String query) throws SQLException {
@@ -35,6 +51,14 @@ public final class PatientService {
         TransactionManager.run(connection -> { PatientDAO.add(connection, patient); return null; });
     }
 
+    /** Typed alternative for UI/API callers that need validation-vs-system error handling. */
+    public static ServiceResult<Void> registerResult(Patient patient) {
+        return ServiceResult.capture(() -> {
+            register(patient);
+            return null;
+        });
+    }
+
     public static void registerFromForm(String patientNumber,String fullName,String phone,String ageText,
                                         String sex,String allergies,String notes) throws SQLException {
         Integer age=null;
@@ -45,6 +69,15 @@ public final class PatientService {
         Patient patient=new Patient(0L,blank(patientNumber),fullName==null?null:fullName.trim(),
                 blank(phone),age,blank(sex),blank(allergies),blank(notes));
         register(patient);
+    }
+
+    /** Typed form-boundary outcome for patient registration. */
+    public static ServiceResult<Void> registerFromFormResult(String patientNumber,String fullName,String phone,
+                                        String ageText,String sex,String allergies,String notes) {
+        return ServiceResult.capture(() -> {
+            registerFromForm(patientNumber,fullName,phone,ageText,sex,allergies,notes);
+            return null;
+        });
     }
 
     public static List<String> dispensingHistory(long patientId) throws SQLException {

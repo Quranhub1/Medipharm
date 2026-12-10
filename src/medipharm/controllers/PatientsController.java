@@ -5,7 +5,7 @@ import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import medipharm.services.PatientService;
-import medipharm.models.Patient;
+import medipharm.models.view.PatientView;
 import medipharm.util.AppLogger;
 import medipharm.util.DominoLoading;
 import medipharm.util.NotificationDialog;
@@ -13,8 +13,8 @@ import medipharm.util.NotificationDialog;
 public class PatientsController {
     private static final int PAGE_SIZE = 100;
 
-    @FXML private TableView<Patient> patientsTable;
-    @FXML private TableColumn<Patient,String> numberColumn,nameColumn,phoneColumn;
+    @FXML private TableView<PatientView> patientsTable;
+    @FXML private TableColumn<PatientView,String> numberColumn,nameColumn,phoneColumn;
     @FXML private TextField numberField,nameField,phoneField,ageField,searchField;
     @FXML private ComboBox<String> sexBox;
     @FXML private TextArea allergiesArea,notesArea,historyArea;
@@ -28,9 +28,9 @@ public class PatientsController {
     private long pageCount = 1;
 
     @FXML public void initialize() {
-        numberColumn.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(c.getValue().getPatientNumber()));
-        nameColumn.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(c.getValue().getFullName()));
-        phoneColumn.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(c.getValue().getPhone()));
+        numberColumn.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(c.getValue().patientNumber()));
+        nameColumn.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(c.getValue().fullName()));
+        phoneColumn.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(c.getValue().phone()));
         sexBox.getItems().setAll("FEMALE","MALE","OTHER","PREFER NOT TO SAY");
         sexBox.setPromptText("Sex (optional)");
         sexBox.setVisibleRowCount(4);
@@ -40,7 +40,7 @@ public class PatientsController {
 
     @FXML private void handleSearch() { load(); }
 
-    private record PatientPageData(long matches, long total, java.util.List<Patient> patients) { }
+    private record PatientPageData(long matches, long total, java.util.List<PatientView> patients) { }
 
     private void load() {
         activeSearch = searchField.getText() == null ? "" : searchField.getText().trim();
@@ -49,7 +49,7 @@ public class PatientsController {
                 () -> {
                     long matches = PatientService.countMatching(query);
                     long total = PatientService.patientCount();
-                    java.util.List<Patient> rows = PatientService.searchPage(query, PAGE_SIZE, 0);
+                    java.util.List<PatientView> rows = PatientService.searchPageViews(query, PAGE_SIZE, 0);
                     return new PatientPageData(matches, total, rows);
                 },
                 result -> {
@@ -73,7 +73,7 @@ public class PatientsController {
         try {
             long offset = Math.multiplyExact(requestedPage, (long) PAGE_SIZE);
             DominoLoading.run(patientsTable, "Loading patient records...",
-                    () -> PatientService.searchPage(query, PAGE_SIZE, offset),
+                    () -> PatientService.searchPageViews(query, PAGE_SIZE, offset),
                     rows -> {
                         patientsTable.setItems(FXCollections.observableArrayList(rows));
                         patientPageLabel.setText("Page " + (requestedPage + 1) + " of " + pageCount);
@@ -98,19 +98,21 @@ public class PatientsController {
         saveInProgress=true;
         if(savePatientButton!=null)savePatientButton.setDisable(true);
         try{
-            PatientService.registerFromForm(numberField.getText(),nameField.getText(),phoneField.getText(),
+            var result = PatientService.registerFromFormResult(numberField.getText(),nameField.getText(),phoneField.getText(),
                     ageField.getText(),sexBox.getValue(),allergiesArea.getText(),notesArea.getText());
+            if (!result.isSuccess()) {
+                statusLabel.setText(result.message());
+                if (result.errorKind() == medipharm.services.ServiceResult.ErrorKind.VALIDATION) {
+                    NotificationDialog.warning(result.message(), "Check patient details");
+                } else {
+                    NotificationDialog.error(result.message(), "Patient operation failed");
+                }
+                return;
+            }
             clear();
             load();
             statusLabel.setText("Patient registered successfully. The registry has no patient-count limit.");
             NotificationDialog.success("Patient registered successfully.","Patient registered");
-        }catch(IllegalArgumentException error){
-            statusLabel.setText(error.getMessage());
-            NotificationDialog.warning(error.getMessage(),"Check patient details");
-        }catch(Exception error){
-            AppLogger.error("Save patient",error);
-            statusLabel.setText("The patient operation failed. Please check the details and try again.");
-            NotificationDialog.error("The patient operation failed. Please try again.","Operation failed");
         }finally{
             Platform.runLater(()->{
                 saveInProgress=false;
@@ -119,11 +121,11 @@ public class PatientsController {
         }
     }
 
-    private void showHistory(Patient patient) {
+    private void showHistory(PatientView patient) {
         if (historyArea == null) return;
         if (patient == null) { historyArea.clear(); return; }
         try {
-            historyArea.setText(String.join("\n", PatientService.dispensingHistory(patient.getId())));
+            historyArea.setText(String.join("\n", PatientService.dispensingHistory(patient.id())));
         } catch (Exception e) {
             AppLogger.error("Load patient dispensing history", e);
             historyArea.setText("Patient history is temporarily unavailable.");

@@ -96,15 +96,52 @@ class PasswordSecurityTest {
              ResultSet result = statement.executeQuery(
                      "SELECT version,COUNT(*) OVER() AS version_count FROM schema_version ORDER BY version DESC LIMIT 1")) {
             assertTrue(result.next(), "A successful initialization must record its schema version.");
-            assertEquals(1, result.getInt("version"), "The initial schema baseline must be version 1.");
-            assertEquals(1, result.getInt("version_count"), "A fresh database must not duplicate schema versions.");
+            assertEquals(2, result.getInt("version"), "All registered sequential migrations must be applied.");
+            assertEquals(2, result.getInt("version_count"), "A fresh database must record versions 1 and 2 exactly once.");
         }
         Database.initialize();
         try (Connection connection = Database.getConnection();
              Statement statement = connection.createStatement();
              ResultSet result = statement.executeQuery("SELECT COUNT(*) FROM schema_version")) {
             assertTrue(result.next());
-            assertEquals(1, result.getInt(1), "Repeated initialization must be idempotent.");
+            assertEquals(2, result.getInt(1), "Repeated initialization must not duplicate schema versions.");
+        }
+    }
+
+    @Test
+    void sequentialSchemaMigrationUpgradesVersionOneAndIsIdempotent() throws Exception {
+        // Recreate a genuine v1 state by removing only the indexes introduced by v2.
+        try (Connection connection = Database.getConnection(); Statement statement = connection.createStatement()) {
+            statement.executeUpdate("DROP INDEX IF EXISTS idx_sale_items_uncosted");
+            statement.executeUpdate("DROP INDEX IF EXISTS idx_dispensing_uncosted");
+            statement.executeUpdate("DROP INDEX IF EXISTS idx_purchases_medicine_date");
+            assertEquals(1, statement.executeUpdate(
+                    "DELETE FROM schema_version WHERE version=2"));
+        }
+
+        Database.initialize();
+
+        try (Connection connection = Database.getConnection();
+             PreparedStatement query = connection.prepareStatement(
+                     "SELECT name FROM sqlite_master WHERE type='index' AND name IN "
+                             + "('idx_sale_items_uncosted','idx_dispensing_uncosted','idx_purchases_medicine_date')")) {
+            try (ResultSet result = query.executeQuery()) {
+                java.util.Set<String> names = new java.util.HashSet<>();
+                while (result.next()) names.add(result.getString(1));
+                assertEquals(java.util.Set.of("idx_sale_items_uncosted", "idx_dispensing_uncosted",
+                        "idx_purchases_medicine_date"), names);
+            }
+        }
+
+        Database.initialize();
+        try (Connection connection = Database.getConnection();
+             Statement statement = connection.createStatement();
+             ResultSet result = statement.executeQuery("SELECT version FROM schema_version ORDER BY version")) {
+            assertTrue(result.next());
+            assertEquals(1, result.getInt(1));
+            assertTrue(result.next());
+            assertEquals(2, result.getInt(1));
+            assertFalse(result.next(), "Each migration version must be recorded exactly once.");
         }
     }
 
@@ -310,6 +347,30 @@ class PasswordSecurityTest {
     }
 
     @Test
+    void serviceViewModelsExposeReadOnlyProjectionsWithoutClinicalFreeText() throws Exception {
+        PatientDAO.add(new Patient(0L, "VIEW-PATIENT-1", "View Model Patient",
+                "0700000000", 30, "OTHER", "private allergy details", "private clinical notes"));
+        var patientView = medipharm.services.PatientService.patientViews().stream()
+                .filter(patient -> "VIEW-PATIENT-1".equals(patient.patientNumber()))
+                .findFirst().orElseThrow();
+        assertEquals("View Model Patient", patientView.fullName());
+        assertEquals(30, patientView.age());
+        assertFalse(patientView.toString().contains("private clinical notes"));
+        assertFalse(patientView.toString().contains("private allergy details"));
+
+        Medicine medicine = new Medicine(0, "View Model Medicine", "5 mg", 4.25, 3,
+                null, "VIEW-BATCH", java.time.LocalDate.now().plusYears(1).toString(),
+                null, "VIEW-BARCODE", "Analgesics", 2.10, "Tablet");
+        MedicineDAO.add(medicine, 5);
+        var medicineView = medipharm.services.InventoryService.medicineViews().stream()
+                .filter(item -> "View Model Medicine".equals(item.name()))
+                .findFirst().orElseThrow();
+        assertEquals(425L, medicineView.sellingPriceCents());
+        assertEquals(210L, medicineView.costPriceCents());
+        assertEquals("VIEW-BARCODE", medicineView.barcode());
+    }
+
+    @Test
     void databaseBackupAndRestorePreservesTheSelectedSnapshot() throws Exception {
         PatientDAO.add(new Patient(0L, "BACKUP-BEFORE", "Backup Snapshot Patient", null, null, null, null, null));
         Path backup = testHome.resolve("medipharm-test-backup.db");
@@ -340,6 +401,138 @@ class PasswordSecurityTest {
         assertEquals(100, PatientDAO.searchPage("Uncapped Patient", 100, 100).size());
         assertEquals(50, PatientDAO.searchPage("Uncapped Patient", 100, 1_000).size());
         assertEquals(1_050L, PatientDAO.countMatching("Uncapped Patient"));
+    }
+
+    @Test
+    void daoWritesRollBackAsOneUnitOnRealEncryptedDatabase() throws Exception {
+        String patientNumber = "ROLLBACK-INTEGRATION-1";
+        assertThrows(java.sql.SQLException.class, () -> TransactionManager.run(connection -> {
+            PatientDAO.add(connection, new Patient(0L, patientNumber,
+                    "Rollback Boundary Patient", null, null, null, null, null));
+            throw new java.sql.SQLException("Simulated failure after first DAO write");
+        }));
+        assertEquals(0, PatientDAO.search("Rollback Boundary Patient").size(),
+                "A failed unit of work must not leave a partially committed DAO write.");
+    }
+
+    @Test
+    void historicalUncostedDispensingRequiresAdminReviewAndAuditTrail() throws Exception {
+        Medicine medicine = new Medicine(0, "Uncosted Review Medicine", "10 mg", 9.00, 10,
+                null, "UNCOSTED-BATCH", java.time.LocalDate.now().plusYears(1).toString(),
+                null, null, "Other", 0.00, "Tablet");
+        MedicineDAO.add(medicine, 5);
+        Medicine saved = MedicineDAO.searchMedicine("Uncosted Review Medicine").get(0);
+        long dispensingId;
+        try (Connection connection = Database.getConnection();
+             PreparedStatement insert = connection.prepareStatement(
+                     "INSERT INTO dispensing(medicine_id,quantity,dispensed_by,dispensed_at,"
+                             + "unit_price_cents,total_cents,unit_cost_cents) "
+                             + "VALUES(?,2,'integration-test',CURRENT_TIMESTAMP,900,1800,NULL)",
+                     Statement.RETURN_GENERATED_KEYS)) {
+            insert.setInt(1, saved.getId());
+            assertEquals(1, insert.executeUpdate());
+            try (ResultSet keys = insert.getGeneratedKeys()) {
+                assertTrue(keys.next());
+                dispensingId = keys.getLong(1);
+            }
+        }
+
+        UserDAO.createUser("cost_review_admin", "StrongPass1!".toCharArray(), "ADMIN", "test");
+        User administrator = UserDAO.authenticate("cost_review_admin", "StrongPass1!".toCharArray());
+        assertNotNull(administrator);
+
+        var candidate = medipharm.services.UncostedTransactionService.findCandidates().stream()
+                .filter(item -> item.source() == medipharm.services.UncostedTransactionService.Source.DISPENSING
+                        && item.lineId() == dispensingId)
+                .findFirst().orElseThrow();
+        assertNull(candidate.suggestedUnitCostCents(),
+                "No purchase history means the system must not invent a suggested cost.");
+
+        medipharm.services.UncostedTransactionService.applyReviewedCost(candidate.source(),
+                candidate.lineId(), 275L, administrator);
+        try (Connection connection = Database.getConnection();
+             PreparedStatement query = connection.prepareStatement(
+                     "SELECT unit_cost_cents FROM dispensing WHERE id=?")) {
+            query.setLong(1, dispensingId);
+            try (ResultSet result = query.executeQuery()) {
+                assertTrue(result.next());
+                assertEquals(275L, result.getLong(1));
+            }
+        }
+        try (Connection connection = Database.getConnection();
+             PreparedStatement query = connection.prepareStatement(
+                     "SELECT COUNT(*) FROM audit_log WHERE action='HISTORICAL_COST_CORRECTED' "
+                             + "AND details LIKE ?")) {
+            query.setString(1, "%line_id=" + dispensingId + "%");
+            try (ResultSet result = query.executeQuery()) {
+                assertTrue(result.next());
+                assertEquals(1, result.getInt(1));
+            }
+        }
+    }
+
+    @Test
+    void salesDispensingAndPurchasingServicesPersistAgainstEncryptedDatabase() throws Exception {
+        UserDAO.createUser("integration_cashier", "StrongPass1!".toCharArray(), "CASHIER", "integration-test");
+        User cashier = UserDAO.authenticate("integration_cashier", "StrongPass1!".toCharArray());
+        assertNotNull(cashier);
+
+        Medicine posMedicine = new Medicine(0, "Integration POS Medicine", "20 mg", 5.00, 10,
+                null, "POS-INTEGRATION-BATCH", java.time.LocalDate.now().plusYears(1).toString(),
+                null, null, "Other", 2.00, "Tablet");
+        MedicineDAO.add(posMedicine, 5);
+        Medicine savedPosMedicine = MedicineDAO.searchMedicine("Integration POS Medicine").get(0);
+        var sale = medipharm.services.SalesService.checkout(cashier,
+                java.util.List.of(new medipharm.models.SaleLine(savedPosMedicine.getId(),
+                        savedPosMedicine.getName(), savedPosMedicine.getStrength(),
+                        savedPosMedicine.getBatch(), 2, savedPosMedicine.getPrice())),
+                0.00, 10.00, "CASH");
+        assertEquals(8, MedicineDAO.searchMedicine("Integration POS Medicine").get(0).getStock());
+        try (Connection connection = Database.getConnection();
+             PreparedStatement query = connection.prepareStatement(
+                     "SELECT si.unit_cost_cents,sp.amount_cents FROM sale_items si "
+                             + "JOIN sale_payments sp ON sp.sale_id=si.sale_id WHERE si.sale_id=?")) {
+            query.setLong(1, sale.saleId());
+            try (ResultSet result = query.executeQuery()) {
+                assertTrue(result.next());
+                assertEquals(200L, result.getLong(1));
+                assertEquals(1_000L, result.getLong(2));
+            }
+        }
+
+        medipharm.services.PurchasingService.addSupplier("Integration Supplier", null,
+                "0700000000", null, null);
+        int supplierId;
+        try (Connection connection = Database.getConnection();
+             PreparedStatement query = connection.prepareStatement(
+                     "SELECT id FROM suppliers WHERE name='Integration Supplier' ORDER BY id DESC LIMIT 1");
+             ResultSet result = query.executeQuery()) {
+            assertTrue(result.next());
+            supplierId = result.getInt(1);
+        }
+        long purchaseId = medipharm.services.PurchasingService.receiveFromForm(supplierId,
+                "INTEGRATION-INVOICE", savedPosMedicine.getId(), "5", "3.00", cashier.username);
+        assertTrue(purchaseId > 0);
+        assertEquals(13, MedicineDAO.searchMedicine("Integration POS Medicine").get(0).getStock());
+
+        Medicine firstBatch = new Medicine(0, "Integration FEFO Medicine", "5 mg", 4.00, 3,
+                null, "FEFO-FIRST", java.time.LocalDate.now().plusMonths(2).toString(),
+                null, null, "Other", 1.50, "Capsule");
+        Medicine secondBatch = new Medicine(0, "Integration FEFO Medicine", "5 mg", 4.50, 4,
+                null, "FEFO-SECOND", java.time.LocalDate.now().plusMonths(4).toString(),
+                null, null, "Other", 1.75, "Capsule");
+        MedicineDAO.add(firstBatch, 5);
+        MedicineDAO.add(secondBatch, 5);
+        int selectedId = MedicineDAO.searchMedicine("Integration FEFO Medicine").stream()
+                .filter(item -> "FEFO-FIRST".equals(item.getBatch())).findFirst().orElseThrow().getId();
+        var dispensing = medipharm.services.DispensingService.dispenseFEFOFromForm(
+                selectedId, null, "4", cashier.username, null, null);
+        assertEquals(2, dispensing.transactionIds().size(),
+                "FEFO dispensing across two batches must write one line per allocated batch.");
+        assertEquals(0, MedicineDAO.searchMedicine("Integration FEFO Medicine").stream()
+                .filter(item -> "FEFO-FIRST".equals(item.getBatch())).findFirst().orElseThrow().getStock());
+        assertEquals(3, MedicineDAO.searchMedicine("Integration FEFO Medicine").stream()
+                .filter(item -> "FEFO-SECOND".equals(item.getBatch())).findFirst().orElseThrow().getStock());
     }
 
     @Test

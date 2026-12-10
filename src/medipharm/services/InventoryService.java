@@ -17,6 +17,32 @@ public final class InventoryService {
     private InventoryService() {}
 
     public static List<Medicine> medicines() throws SQLException { return MedicineDAO.getAllMedicines(); }
+
+    /** Immutable table projection; controllers need not expose mutable persistence models. */
+    public static List<medipharm.models.view.MedicineView> medicineViews() throws SQLException {
+        return medicines().stream().map(medicine -> new medipharm.models.view.MedicineView(
+                medicine.getId(), medicine.getName(), medicine.getStrength(), medicine.getDosageForm(),
+                medicine.getBatch(), medicine.getExpiry(), medicine.getStock(), medicine.getLowStockLevel(),
+                medicine.getPriceCents(), medicine.getCostPriceCents(), medicine.getBarcode(), medicine.getCategory())).toList();
+    }
+    /** Paged immutable inventory projection for JavaFX table consumers. */
+    public static List<medipharm.models.view.MedicineView> medicineViews(int page, int pageSize) throws SQLException {
+        return medicines(page, pageSize).stream().map(InventoryService::toView).toList();
+    }
+
+    /** Search results are projected before reaching the JavaFX table. */
+    public static List<medipharm.models.view.MedicineView> searchViews(String query, int page, int pageSize)
+            throws SQLException {
+        return search(query, page, pageSize).stream().map(InventoryService::toView).toList();
+    }
+
+    private static medipharm.models.view.MedicineView toView(Medicine medicine) {
+        return new medipharm.models.view.MedicineView(medicine.getId(), medicine.getName(),
+                medicine.getStrength(), medicine.getDosageForm(), medicine.getBatch(), medicine.getExpiry(),
+                medicine.getStock(), medicine.getLowStockLevel(), medicine.getPriceCents(),
+                medicine.getCostPriceCents(), medicine.getBarcode(), medicine.getCategory());
+    }
+
     public static List<Medicine> medicines(int page, int pageSize) throws SQLException {
         return MedicineDAO.getMedicinesPage(page, pageSize);
     }
@@ -101,6 +127,17 @@ public final class InventoryService {
     public static void addFromForm(String name,String strength,String sellingPriceText,String stockText,
                                    String batch,LocalDate expiry,String barcode,String category,
                                    String buyingPriceText,String dosageForm) throws SQLException {
+        // Validate user input before reading persisted alert settings so invalid forms
+        // are consistently reported as validation errors even if settings storage is unavailable.
+        if(expiry==null)throw new IllegalArgumentException("Select the expiry date.");
+        if(expiry.isBefore(LocalDate.now()))throw new IllegalArgumentException("Expiry date cannot be in the past.");
+        long sellingPriceCents=Money.toMinorUnits(sellingPriceText);
+        long buyingPriceCents=Money.toMinorUnits(buyingPriceText);
+        parsePositiveInteger(stockText,"Stock amount");
+        if(sellingPriceCents<=0)throw new IllegalArgumentException("Selling price must be greater than zero.");
+        if(buyingPriceCents<0)throw new IllegalArgumentException("Buying price cannot be negative.");
+        if(batch==null||batch.isBlank())throw new IllegalArgumentException("Enter the batch number.");
+        if(dosageForm==null||dosageForm.isBlank())throw new IllegalArgumentException("Select a dosage form.");
         int threshold=AlertService.getSettings().lowStockUnits();
         addFromForm(name,strength,sellingPriceText,stockText,batch,expiry,barcode,category,buyingPriceText,dosageForm,threshold);
     }
@@ -114,13 +151,23 @@ public final class InventoryService {
         long buyingPriceCents=Money.toMinorUnits(buyingPriceText);
         int stock=parsePositiveInteger(stockText,"Stock amount");
         if(sellingPriceCents<=0)throw new IllegalArgumentException("Selling price must be greater than zero.");
-        if(buyingPriceCents<=0)throw new IllegalArgumentException("Buying price must be greater than zero.");
+        if(buyingPriceCents<0)throw new IllegalArgumentException("Buying price cannot be negative.");
         if(batch==null||batch.isBlank())throw new IllegalArgumentException("Enter the batch number.");
         if(dosageForm==null||dosageForm.isBlank())throw new IllegalArgumentException("Select a dosage form.");
         Medicine medicine=new Medicine(0,name==null||name.isBlank()?"Unspecified medicine":name.trim(),
                 blank(strength),Money.fromMinorUnits(sellingPriceCents),stock,"",batch.trim(),expiry.toString(),
                 null,blank(barcode),blank(category),Money.fromMinorUnits(buyingPriceCents),dosageForm.trim());
         TransactionManager.run(connection->{MedicineDAO.add(connection,medicine,lowStockThreshold);return null;});
+    }
+
+    /** Typed alternative for controller boundaries; validation and system failures stay distinct. */
+    public static ServiceResult<Void> addFromFormResult(String name,String strength,String sellingPriceText,String stockText,
+                                   String batch,LocalDate expiry,String barcode,String category,
+                                   String buyingPriceText,String dosageForm) {
+        return ServiceResult.capture(() -> {
+            addFromForm(name,strength,sellingPriceText,stockText,batch,expiry,barcode,category,buyingPriceText,dosageForm);
+            return null;
+        });
     }
 
     public static void add(Medicine medicine,int lowStockThreshold)throws SQLException{

@@ -182,6 +182,12 @@ public final class SalesService {
         public long uncostedTransactions(){return salesUncostedTransactions+dispensingUncostedTransactions;}
         public double uncostedRevenue(){return salesUncostedRevenue+dispensingUncostedRevenue;}
     }
+    /** Typed checkout boundary for UI callers. */
+    public static ServiceResult<CheckoutResult> checkoutResult(User cashier,List<SaleLine> cart,
+                                                                 double discount,double amountPaid,String paymentMethod) {
+        return ServiceResult.capture(() -> checkout(cashier, cart, discount, amountPaid, paymentMethod));
+    }
+
     public static CheckoutResult checkout(User cashier,List<SaleLine> cart,double discount,double amountPaid,String paymentMethod)throws SQLException{
         if(cashier==null||!cashier.active)throw new IllegalArgumentException("An active cashier session is required.");
         if(cart==null||cart.isEmpty())throw new IllegalArgumentException("The cart is empty.");

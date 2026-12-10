@@ -8,7 +8,7 @@ import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import medipharm.services.InventoryService;
-import medipharm.models.Medicine;
+import medipharm.models.view.MedicineView;
 import medipharm.models.User;
 
 public class InventoryController implements UserAwareController {
@@ -60,9 +60,9 @@ public class InventoryController implements UserAwareController {
         "Herbal & traditional medicines","Other / unclassified"
     };
 
-    @FXML private TableView<Medicine> medicineTable;
-    @FXML private TableColumn<Medicine,String> nameColumn,batchColumn,expiryColumn,categoryColumn,dosageFormColumn;
-    @FXML private TableColumn<Medicine,Integer> stockColumn;
+    @FXML private TableView<MedicineView> medicineTable;
+    @FXML private TableColumn<MedicineView,String> nameColumn,batchColumn,expiryColumn,categoryColumn,dosageFormColumn;
+    @FXML private TableColumn<MedicineView,Integer> stockColumn;
     @FXML private TextField nameField,strengthField,priceField,stockField,batchField,barcodeField,costPriceField;
     @FXML private ComboBox<String> dosageFormCombo,categoryCombo;
     @FXML private DatePicker expiryPicker;
@@ -86,24 +86,24 @@ public class InventoryController implements UserAwareController {
         categoryCombo.setItems(FXCollections.observableArrayList(MEDICINE_CATEGORIES));
         dosageFormCombo.setVisibleRowCount(14);
         categoryCombo.setVisibleRowCount(16);
-        nameColumn.setCellValueFactory(c->new javafx.beans.property.SimpleStringProperty(c.getValue().getName()));
-        batchColumn.setCellValueFactory(c->new javafx.beans.property.SimpleStringProperty(c.getValue().getBatch()));
-        expiryColumn.setCellValueFactory(c->new javafx.beans.property.SimpleStringProperty(c.getValue().getExpiry()));
-        categoryColumn.setCellValueFactory(c->new javafx.beans.property.SimpleStringProperty(c.getValue().getCategory()));
-        dosageFormColumn.setCellValueFactory(c->new javafx.beans.property.SimpleStringProperty(c.getValue().getDosageForm()));
-        stockColumn.setCellValueFactory(c->new javafx.beans.property.SimpleObjectProperty<>(c.getValue().getStock()));
+        nameColumn.setCellValueFactory(c->new javafx.beans.property.SimpleStringProperty(c.getValue().name()));
+        batchColumn.setCellValueFactory(c->new javafx.beans.property.SimpleStringProperty(c.getValue().batch()));
+        expiryColumn.setCellValueFactory(c->new javafx.beans.property.SimpleStringProperty(c.getValue().expiry()));
+        categoryColumn.setCellValueFactory(c->new javafx.beans.property.SimpleStringProperty(c.getValue().category()));
+        dosageFormColumn.setCellValueFactory(c->new javafx.beans.property.SimpleStringProperty(c.getValue().dosageForm()));
+        stockColumn.setCellValueFactory(c->new javafx.beans.property.SimpleObjectProperty<>(c.getValue().stock()));
         medicineTable.setRowFactory(table -> new TableRow<>() {
-            @Override protected void updateItem(Medicine medicine, boolean empty) {
+            @Override protected void updateItem(MedicineView medicine, boolean empty) {
                 super.updateItem(medicine, empty);
                 if (empty || medicine == null) {
                     setStyle("");
                     setTooltip(null);
-                } else if (medicine.getStock() <= 0) {
+                } else if (medicine.stock() <= 0) {
                     setStyle("-fx-background-color: #fee2e2;");
                     setTooltip(new Tooltip("Out of stock"));
-                } else if (medicine.getStock() <= medicine.getLowStockLevel()) {
+                } else if (medicine.stock() <= medicine.lowStockLevel()) {
                     setStyle("-fx-background-color: #fff7ed;");
-                    setTooltip(new Tooltip("Low stock · threshold " + medicine.getLowStockLevel()));
+                    setTooltip(new Tooltip("Low stock · threshold " + medicine.lowStockLevel()));
                 } else {
                     setStyle("");
                     setTooltip(null);
@@ -113,7 +113,7 @@ public class InventoryController implements UserAwareController {
         loadMedicines();
     }
 
-    private record InventoryPage(java.util.List<Medicine> rows, long total, long pages, int page) { }
+    private record InventoryPage(java.util.List<MedicineView> rows, long total, long pages, int page) { }
 
     private void loadMedicines() {
         final String query = currentSearch;
@@ -124,8 +124,8 @@ public class InventoryController implements UserAwareController {
                     long pages = Math.max(1L, (total + PAGE_SIZE - 1) / PAGE_SIZE);
                     int page = (int) Math.min(requestedPage, pages - 1);
                     var rows = query.isBlank()
-                            ? InventoryService.medicines(page, PAGE_SIZE)
-                            : InventoryService.search(query, page, PAGE_SIZE);
+                            ? InventoryService.medicineViews(page, PAGE_SIZE)
+                            : InventoryService.searchViews(query, page, PAGE_SIZE);
                     return new InventoryPage(rows, total, pages, page);
                 },
                 result -> {
@@ -168,23 +168,23 @@ public class InventoryController implements UserAwareController {
     }
 
     @FXML private void handleAdd() {
-        try {
-            InventoryService.addFromForm(nameField.getText(),strengthField.getText(),priceField.getText(),
-                    stockField.getText(),batchField.getText(),expiryPicker.getValue(),barcodeField.getText(),
-                    categoryCombo.getValue(),costPriceField.getText(),dosageFormCombo.getValue());
-            clear();
-            currentPage = 0;
-            loadMedicines();
-            statusLabel.setText("Medicine / batch added successfully.");
-            NotificationDialog.success("Medicine / batch added successfully.", "Medicine added");
-        } catch (IllegalArgumentException e) {
-            statusLabel.setText(e.getMessage());
-            NotificationDialog.warning(e.getMessage(),"Check medicine details");
-        } catch (Exception e) {
-            AppLogger.error("Save medicine / batch",e);
-            statusLabel.setText("The inventory operation failed. Please check the details and try again.");
-            NotificationDialog.error("The inventory operation failed. Please try again.","Operation failed");
+        var result = InventoryService.addFromFormResult(nameField.getText(),strengthField.getText(),priceField.getText(),
+                stockField.getText(),batchField.getText(),expiryPicker.getValue(),barcodeField.getText(),
+                categoryCombo.getValue(),costPriceField.getText(),dosageFormCombo.getValue());
+        if (!result.isSuccess()) {
+            statusLabel.setText(result.message());
+            if (result.errorKind() == medipharm.services.ServiceResult.ErrorKind.VALIDATION) {
+                NotificationDialog.warning(result.message(), "Check medicine details");
+            } else {
+                NotificationDialog.error(result.message(), "Inventory operation failed");
+            }
+            return;
         }
+        clear();
+        currentPage = 0;
+        loadMedicines();
+        statusLabel.setText("Medicine / batch added successfully.");
+        NotificationDialog.success("Medicine / batch added successfully.", "Medicine added");
     }
 
     private void clear() {

@@ -53,8 +53,18 @@ public class PurchasesController implements UserAwareController {
             Supplier supplier=supplierBox.getValue();
             Medicine medicine=medicineBox.getValue();
             if(supplier==null||medicine==null)throw new IllegalArgumentException("Select a supplier and medicine.");
-            long id=PurchasingService.receiveFromForm(supplier.getId(),invoiceField.getText(),medicine.getId(),
+            var receipt = PurchasingService.receiveFromFormResult(supplier.getId(),invoiceField.getText(),medicine.getId(),
                     quantityField.getText(),costField.getText(),user.username);
+            if (!receipt.isSuccess()) {
+                statusLabel.setText(receipt.message());
+                if (receipt.errorKind() == medipharm.services.ServiceResult.ErrorKind.VALIDATION) {
+                    NotificationDialog.warning(receipt.message(), "Check purchase details");
+                } else {
+                    NotificationDialog.error(receipt.message(), "Stock receipt failed");
+                }
+                return;
+            }
+            long id = receipt.value();
             load();
             statusLabel.setText("Stock received. Purchase record #"+id);
             NotificationDialog.success("Stock received. Purchase record #"+id,"Stock received");

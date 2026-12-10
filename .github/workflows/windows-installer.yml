@@ -84,6 +84,44 @@ jobs:
           if (-not $installer) { throw 'jpackage did not produce a Windows installer.' }
           Get-FileHash $installer.FullName -Algorithm SHA256 | Format-List | Out-String | Write-Host
 
+      - name: Sign Windows installer when a code-signing certificate is configured
+        if: steps.build.outcome == 'success'
+        shell: pwsh
+        env:
+          WINDOWS_CODESIGN_CERT_BASE64: ${{ secrets.WINDOWS_CODESIGN_CERT_BASE64 }}
+          WINDOWS_CODESIGN_CERT_PASSWORD: ${{ secrets.WINDOWS_CODESIGN_CERT_PASSWORD }}
+          WINDOWS_CODESIGN_TIMESTAMP_URL: ${{ vars.WINDOWS_CODESIGN_TIMESTAMP_URL }}
+        run: |
+          $installer = Get-ChildItem 'target/installer' -Filter '*.exe' | Select-Object -First 1
+          if (-not $installer) { throw 'Installer not found for signing.' }
+          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CODESIGN_CERT_BASE64) -or
+              [string]::IsNullOrWhiteSpace($env:WINDOWS_CODESIGN_CERT_PASSWORD)) {
+            Write-Warning 'No Windows code-signing certificate is configured. The installer will be published unsigned.'
+            "INSTALLER_SIGNED=false" | Out-File -FilePath $env:GITHUB_ENV -Append
+            exit 0
+          }
+          $certificatePath = Join-Path $env:RUNNER_TEMP 'medipharm-codesign.pfx'
+          try {
+            [IO.File]::WriteAllBytes($certificatePath, [Convert]::FromBase64String($env:WINDOWS_CODESIGN_CERT_BASE64))
+            $signTool = (Get-Command signtool.exe -ErrorAction SilentlyContinue).Source
+            if (-not $signTool) {
+              $signTool = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin' -Filter signtool.exe -Recurse -ErrorAction SilentlyContinue |
+                Where-Object { $_.Directory.Name -eq 'x64' } |
+                Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
+            }
+            if (-not $signTool) { throw 'Windows SDK signtool.exe was not found on the runner.' }
+            $timestamp = if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CODESIGN_TIMESTAMP_URL)) {
+              'http://timestamp.digicert.com'
+            } else { $env:WINDOWS_CODESIGN_TIMESTAMP_URL }
+            & $signTool sign /fd SHA256 /td SHA256 /tr $timestamp /f $certificatePath /p $env:WINDOWS_CODESIGN_CERT_PASSWORD $installer.FullName
+            if ($LASTEXITCODE -ne 0) { throw 'signtool failed to sign the installer.' }
+            & $signTool verify /pa /v $installer.FullName
+            if ($LASTEXITCODE -ne 0) { throw 'The signed installer failed Authenticode verification.' }
+            "INSTALLER_SIGNED=true" | Out-File -FilePath $env:GITHUB_ENV -Append
+          } finally {
+            if (Test-Path $certificatePath) { Remove-Item $certificatePath -Force }
+          }
+
       - name: Upload installable application
         uses: actions/upload-artifact@v4
         with:

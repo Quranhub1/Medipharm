@@ -189,7 +189,17 @@ public class POSController implements UserAwareController {
         final SalesService.CheckoutResult result;
         try {
             soldItems = SalesService.allocateCartFEFO(cartSnapshot);
-            result = SalesService.checkout(user, soldItems, discount, paid, paymentMethodBox.getValue());
+            var checkout = SalesService.checkoutResult(user, soldItems, discount, paid, paymentMethodBox.getValue());
+            if (!checkout.isSuccess()) {
+                statusLabel.setText("Checkout failed: " + checkout.message());
+                if (checkout.errorKind() == medipharm.services.ServiceResult.ErrorKind.VALIDATION) {
+                    NotificationDialog.warning(checkout.message(), "Check checkout details");
+                } else {
+                    NotificationDialog.error(checkout.message(), "Checkout failed");
+                }
+                return;
+            }
+            result = checkout.value();
         } catch (Exception e) {
             AppLogger.error("Commit POS checkout transaction", e);
             statusLabel.setText("Checkout failed: " + describeError(e));

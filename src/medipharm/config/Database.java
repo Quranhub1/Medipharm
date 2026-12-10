@@ -15,13 +15,18 @@ import java.nio.file.attribute.PosixFilePermissions;
 import java.security.SecureRandom;
 import java.sql.*;
 import java.util.*;
+import java.util.concurrent.*;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 public final class Database {
-    private static final int CURRENT_SCHEMA_VERSION = 1;
+    private static final int CURRENT_SCHEMA_VERSION = 2;
     private static volatile Path DATA_DIR = resolveDataDirectory();
     private static volatile Path DATABASE_FILE = DATA_DIR.resolve("Medipharm.db");
     private static volatile SelektDataSource dataSource;
     private static volatile char[] encryptionKey;
+    private static final Logger LOGGER = Logger.getLogger(Database.class.getName());
+    private static ScheduledExecutorService walMaintenance;
 
     private static Path resolveDataDirectory() {
         String configured = System.getProperty("medipharm.dataDir");
@@ -107,6 +112,7 @@ public final class Database {
     }
 
     public static void shutdown() throws SQLException {
+        stopWalMaintenance();
         try {
             if (dataSource != null && !dataSource.isClosed()) checkpoint();
         } finally {
@@ -223,6 +229,7 @@ public final class Database {
             // WAL is persistent in the database file. Configure it once at startup,
             // not on every connection acquisition.
             s.execute("PRAGMA journal_mode=WAL");
+            validateSchemaCompatibility(c);
             s.executeUpdate("CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY AUTOINCREMENT,username TEXT NOT NULL UNIQUE,password_hash TEXT,password_salt TEXT,role TEXT NOT NULL DEFAULT 'CASHIER',active INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,must_change_password INTEGER NOT NULL DEFAULT 0)");
             s.executeUpdate("CREATE TABLE IF NOT EXISTS medicines(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,strength TEXT,stock INTEGER NOT NULL DEFAULT 0 CHECK(stock>=0),voucher TEXT,batch TEXT,expiry TEXT,entry_date TEXT NOT NULL DEFAULT CURRENT_DATE,low_stock_level INTEGER NOT NULL DEFAULT 10,price_cents INTEGER NOT NULL DEFAULT 0 CHECK(price_cents>=0),cost_price_cents INTEGER NOT NULL DEFAULT 0 CHECK(cost_price_cents>=0))");
             s.executeUpdate("CREATE TABLE IF NOT EXISTS patients(id INTEGER PRIMARY KEY AUTOINCREMENT,patient_number TEXT UNIQUE,full_name TEXT NOT NULL,phone TEXT,age INTEGER,sex TEXT,allergies TEXT,notes TEXT,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
@@ -284,25 +291,118 @@ public final class Database {
             // Future schema changes must increment CURRENT_SCHEMA_VERSION and add their
             // migration before advancing this marker.
             s.executeUpdate("CREATE TABLE IF NOT EXISTS schema_version(version INTEGER PRIMARY KEY,applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
-            recordSchemaVersion(c, CURRENT_SCHEMA_VERSION);
+            applySchemaMigrations(c);
+        }
+        startWalMaintenance();
+    }
+
+    /**
+     * SQLite's automatic checkpoint remains enabled. This passive maintenance
+     * checkpoint runs every 15 minutes to keep long-running desktop sessions'
+     * WAL files bounded without blocking active readers or writers.
+     */
+    private static synchronized void startWalMaintenance() {
+        if (walMaintenance != null && !walMaintenance.isShutdown()) return;
+        walMaintenance = Executors.newSingleThreadScheduledExecutor(runnable -> {
+            Thread thread = new Thread(runnable, "medipharm-wal-maintenance");
+            thread.setDaemon(true);
+            return thread;
+        });
+        walMaintenance.scheduleWithFixedDelay(() -> {
+            try (Connection connection = getConnection();
+                 Statement statement = connection.createStatement();
+                 ResultSet result = statement.executeQuery("PRAGMA wal_checkpoint(PASSIVE)")) {
+                if (result.next() && result.getInt(1) != 0) {
+                    LOGGER.fine("WAL checkpoint deferred because database connections are busy.");
+                }
+            } catch (SQLException failure) {
+                LOGGER.log(Level.WARNING, "Periodic passive WAL checkpoint failed; SQLite will retry on a later cycle.", failure);
+            }
+        }, 15, 15, TimeUnit.MINUTES);
+    }
+
+    private static synchronized void stopWalMaintenance() {
+        if (walMaintenance != null) {
+            walMaintenance.shutdownNow();
+            walMaintenance = null;
         }
     }
-    /**
-     * Keeps a monotonic schema-version history. This marker is written only after
-     * all schema creation and data migrations in initialize() have completed.
-     */
-    private static void recordSchemaVersion(Connection connection, int version) throws SQLException {
-        int current = 0;
+
+    /** Refuse a newer schema before running any legacy-compatible DDL. */
+    private static void validateSchemaCompatibility(Connection connection) throws SQLException {
+        if (!tableExists(connection, "schema_version")) return;
         try (Statement query = connection.createStatement();
              ResultSet result = query.executeQuery("SELECT COALESCE(MAX(version),0) FROM schema_version")) {
-            if (result.next()) current = result.getInt(1);
-        }
-        if (current < version) {
-            try (PreparedStatement insert = connection.prepareStatement(
-                    "INSERT INTO schema_version(version,applied_at) VALUES(?,CURRENT_TIMESTAMP)")) {
-                insert.setInt(1, version);
-                insert.executeUpdate();
+            if (result.next() && result.getInt(1) > CURRENT_SCHEMA_VERSION) {
+                throw new SQLException("This MEDIPHARM database was created by a newer application version. "
+                        + "Update MEDIPHARM before opening this database.");
             }
+        }
+    }
+
+    /**
+     * Applies numbered migrations in order. The pre-versioned schema is adopted as
+     * version 1 only after the legacy-compatible startup schema work has succeeded.
+     * Each forward migration and its version marker commit atomically.
+     */
+    private static void applySchemaMigrations(Connection connection) throws SQLException {
+        try (Statement create = connection.createStatement()) {
+            create.executeUpdate("CREATE TABLE IF NOT EXISTS schema_version("
+                    + "version INTEGER PRIMARY KEY,applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
+        }
+
+        connection.setAutoCommit(false);
+        try {
+            int current;
+            try (Statement query = connection.createStatement();
+                 ResultSet result = query.executeQuery("SELECT COALESCE(MAX(version),0) FROM schema_version")) {
+                current = result.next() ? result.getInt(1) : 0;
+            }
+            if (current == 0) {
+                insertSchemaVersion(connection, 1);
+                current = 1;
+            }
+            if (current > CURRENT_SCHEMA_VERSION) {
+                throw new SQLException("This MEDIPHARM database was created by a newer application version.");
+            }
+            while (current < CURRENT_SCHEMA_VERSION) {
+                int next = current + 1;
+                applySchemaMigration(connection, next);
+                insertSchemaVersion(connection, next);
+                current = next;
+            }
+            connection.commit();
+        } catch (SQLException | RuntimeException failure) {
+            try { connection.rollback(); } catch (SQLException rollbackFailure) {
+                failure.addSuppressed(rollbackFailure);
+            }
+            throw failure;
+        } finally {
+            connection.setAutoCommit(true);
+        }
+    }
+
+    private static void applySchemaMigration(Connection connection, int version) throws SQLException {
+        try (Statement statement = connection.createStatement()) {
+            switch (version) {
+                case 2 -> {
+                    statement.executeUpdate("CREATE INDEX IF NOT EXISTS idx_sale_items_uncosted "
+                            + "ON sale_items(unit_cost_cents) WHERE unit_cost_cents IS NULL OR unit_cost_cents<=0");
+                    statement.executeUpdate("CREATE INDEX IF NOT EXISTS idx_dispensing_uncosted "
+                            + "ON dispensing(unit_cost_cents) WHERE unit_cost_cents IS NULL OR unit_cost_cents<=0");
+                    statement.executeUpdate("CREATE INDEX IF NOT EXISTS idx_purchases_medicine_date "
+                            + "ON purchases(medicine_id,purchased_at DESC)");
+                }
+                default -> throw new SQLException("No MEDIPHARM database migration is registered for version " + version + ".");
+            }
+        }
+    }
+
+    private static void insertSchemaVersion(Connection connection, int version) throws SQLException {
+        try (PreparedStatement insert = connection.prepareStatement(
+                "INSERT INTO schema_version(version,applied_at) VALUES(?,CURRENT_TIMESTAMP)")) {
+            insert.setInt(1, version);
+            insert.executeUpdate();
         }
     }
 
@@ -422,7 +522,9 @@ public final class Database {
         if (backup.equals(DATABASE_FILE.toAbsolutePath().normalize()))
             throw new IllegalArgumentException("The live database cannot be restored over itself.");
 
+        boolean restartWalMaintenance = walMaintenance != null && !walMaintenance.isShutdown();
         char[] key = getEncryptionKey().clone();
+        stopWalMaintenance();
         Path convertedLegacyBackup = null;
         Path temporary = null;
         Path rollback = null;
@@ -470,6 +572,7 @@ public final class Database {
         } finally {
             if (convertedLegacyBackup != null) Files.deleteIfExists(convertedLegacyBackup);
             Arrays.fill(key, '\0');
+            if (restartWalMaintenance) startWalMaintenance();
         }
     }
 
