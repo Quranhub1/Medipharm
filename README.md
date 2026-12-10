@@ -2,6 +2,11 @@
 
 Medipharm is a desktop pharmacy management system for day-to-day community pharmacy operations. It combines medicine and batch inventory, point-of-sale checkout, patient registration, prescription dispensing, supplier purchasing, stock and expiry monitoring, user access control, pharmacy branding, and financial and operational reporting in one application.
 
+## Money storage
+
+All persisted monetary values use integer minor units (cents) in the `*_cents` columns. MEDIPHARM migrates existing `REAL` money values to cents during startup, verifies the migrated data through the schema migration tests, and then drops the legacy floating-point columns. New databases are created with cents columns only. POS, dispensing, purchasing, inventory-cost, payment, and reporting queries read and write the integer columns; floating-point values are used only at UI/model boundaries for display compatibility.
+
+
 ## Database encryption at rest
 
 MEDIPHARM uses the free SQLCipher Community Edition engine through Bloomberg Selekt JDBC (Java 21-compatible). The JDBC layer handles normal application queries; the Selekt native SQLite API is used for single-handle SQLCipher export operations.
