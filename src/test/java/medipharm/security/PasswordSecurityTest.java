@@ -109,7 +109,18 @@ class PasswordSecurityTest {
     }
 
     @Test
-    void sequentialSchemaMigrationCreatesCostReviewIndexesAndIsIdempotent() throws Exception {
+    void sequentialSchemaMigrationUpgradesVersionOneAndIsIdempotent() throws Exception {
+        // Recreate a genuine v1 state by removing only the indexes introduced by v2.
+        try (Connection connection = Database.getConnection(); Statement statement = connection.createStatement()) {
+            statement.executeUpdate("DROP INDEX IF EXISTS idx_sale_items_uncosted");
+            statement.executeUpdate("DROP INDEX IF EXISTS idx_dispensing_uncosted");
+            statement.executeUpdate("DROP INDEX IF EXISTS idx_purchases_medicine_date");
+            assertEquals(1, statement.executeUpdate(
+                    "DELETE FROM schema_version WHERE version=2"));
+        }
+
+        Database.initialize();
+
         try (Connection connection = Database.getConnection();
              PreparedStatement query = connection.prepareStatement(
                      "SELECT name FROM sqlite_master WHERE type='index' AND name IN "
@@ -121,6 +132,7 @@ class PasswordSecurityTest {
                         "idx_purchases_medicine_date"), names);
             }
         }
+
         Database.initialize();
         try (Connection connection = Database.getConnection();
              Statement statement = connection.createStatement();
