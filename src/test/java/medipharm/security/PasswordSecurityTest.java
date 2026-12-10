@@ -80,6 +80,8 @@ class PasswordSecurityTest {
         assertFalse(PasswordHasher.verify("WrongPass1!".toCharArray(), salt, hash));
         assertFalse(PasswordHasher.needsRehash(hash));
         assertTrue(PasswordHasher.needsRehash("legacy-pbkdf2-hash"));
+        assertFalse(PasswordHasher.verify(password, salt,
+                "$argon2id$v=19$m=999999999,t=3,p=1$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"));
         Arrays.fill(password, (char) 0);
     }
 
