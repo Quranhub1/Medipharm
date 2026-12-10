@@ -364,7 +364,7 @@ public final class Database {
         }
     }
 
-    /** Validates and restores a standalone backup; a pre-restore snapshot is retained automatically. */
+    /** Validates and restores an encrypted backup; a pre-restore encrypted snapshot is retained. */
     public static Path restoreFrom(Path source) throws SQLException, IOException {
         if (source == null) throw new IllegalArgumentException("Choose a database backup file.");
         Path backup = source.toAbsolutePath().normalize();
@@ -372,51 +372,87 @@ public final class Database {
         if (backup.equals(DATABASE_FILE.toAbsolutePath().normalize()))
             throw new IllegalArgumentException("The live database cannot be restored over itself.");
 
-        SelektDataSource candidateSource = new SelektDataSource();
-        candidateSource.setDatabasePath(backup.toString());
-        candidateSource.setForeignKeys(true);
-        candidateSource.setBusyTimeout(10_000);
+        char[] key = getEncryptionKey().clone();
+        Path convertedLegacyBackup = null;
+        Path temporary = null;
+        Path rollback = null;
         try {
-            try (Connection candidate = candidateSource.getConnection();
-                 Statement statement = candidate.createStatement()) {
-                try (ResultSet check = statement.executeQuery("PRAGMA integrity_check")) {
-                    if (!check.next() || !"ok".equalsIgnoreCase(check.getString(1)))
-                        throw new SQLException("The selected backup failed SQLite integrity validation.");
+            Path restoreSource = backup;
+            if (DatabaseKeyStore.isPlaintextDatabase(backup)) {
+                convertedLegacyBackup = DATA_DIR.resolve("Medipharm-legacy-restore-" + UUID.randomUUID() + ".tmp");
+                SelektDataSource plaintextBackup = createDataSource(backup, null);
+                try (Connection connection = plaintextBackup.getConnection()) {
+                    exportDatabase(connection, convertedLegacyBackup, "encrypted_legacy_restore", key);
+                } finally {
+                    plaintextBackup.close();
                 }
-                try (PreparedStatement p = candidate.prepareStatement(
-                        "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('users','medicines','patients')");
-                     ResultSet r = p.executeQuery()) {
-                    if (!r.next() || r.getInt(1) != 3)
-                        throw new SQLException("The selected file is not a MEDIPHARM database backup.");
-                }
+                validateEncryptedDatabase(convertedLegacyBackup, key);
+                restoreSource = convertedLegacyBackup;
+            } else {
+                validateEncryptedDatabase(backup, key);
             }
-        } finally {
-            candidateSource.close();
-        }
+            validateMedipharmDatabase(restoreSource, key);
 
-        Files.createDirectories(DATA_DIR);
-        checkpoint();
-        Path rollback = DATA_DIR.resolve("Medipharm-before-restore-" + UUID.randomUUID() + ".db");
-        backupTo(rollback);
-        Path temporary = Files.createTempFile(DATA_DIR, "Medipharm-restore-", ".db");
-        try {
-            Files.copy(backup, temporary, StandardCopyOption.REPLACE_EXISTING);
+            Files.createDirectories(DATA_DIR);
+            checkpoint();
+            rollback = DATA_DIR.resolve("Medipharm-before-restore-" + UUID.randomUUID() + ".db");
+            backupTo(rollback);
+
+            temporary = Files.createTempFile(DATA_DIR, "Medipharm-restore-", ".tmp");
+            Files.copy(restoreSource, temporary, StandardCopyOption.REPLACE_EXISTING);
             closeDataSource();
-            Files.deleteIfExists(DATABASE_FILE.resolveSibling(DATABASE_FILE.getFileName() + "-wal"));
-            Files.deleteIfExists(DATABASE_FILE.resolveSibling(DATABASE_FILE.getFileName() + "-shm"));
-            try {
-                Files.move(temporary, DATABASE_FILE, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            } catch (AtomicMoveNotSupportedException unsupported) {
-                Files.move(temporary, DATABASE_FILE, StandardCopyOption.REPLACE_EXISTING);
-            }
+            deleteDatabaseSidecars();
+            moveDatabaseFile(temporary, DATABASE_FILE);
+            temporary = null;
+
+            validateEncryptedDatabase(DATABASE_FILE, key);
             return rollback;
-        } catch (IOException | RuntimeException failure) {
-            Files.deleteIfExists(temporary);
+        } catch (SQLException | IOException | RuntimeException failure) {
+            if (temporary != null) Files.deleteIfExists(temporary);
+            if (rollback != null && Files.isRegularFile(rollback)) {
+                try {
+                    closeDataSource();
+                    Path rollbackTemporary = DATA_DIR.resolve("Medipharm-restore-rollback-" + UUID.randomUUID() + ".tmp");
+                    Files.copy(rollback, rollbackTemporary, StandardCopyOption.REPLACE_EXISTING);
+                    deleteDatabaseSidecars();
+                    moveDatabaseFile(rollbackTemporary, DATABASE_FILE);
+                    validateEncryptedDatabase(DATABASE_FILE, key);
+                } catch (Exception rollbackFailure) {
+                    failure.addSuppressed(rollbackFailure);
+                }
+            }
             throw failure;
+        } finally {
+            if (convertedLegacyBackup != null) Files.deleteIfExists(convertedLegacyBackup);
+            Arrays.fill(key, '\0');
         }
     }
 
-    /** Creates a consistent standalone SQLite backup using SQLite's online VACUUM INTO. */
+    private static void validateMedipharmDatabase(Path file, char[] key) throws SQLException, IOException {
+        SelektDataSource candidate = createDataSource(file, key);
+        try {
+            try (Connection connection = candidate.getConnection();
+                 Statement statement = connection.createStatement()) {
+                try (ResultSet check = statement.executeQuery("PRAGMA integrity_check")) {
+                    if (!check.next() || !"ok".equalsIgnoreCase(check.getString(1))) {
+                        throw new SQLException("The selected backup failed SQLCipher integrity validation.");
+                    }
+                }
+                try (PreparedStatement query = connection.prepareStatement(
+                        "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('users','medicines','patients')");
+                     ResultSet result = query.executeQuery()) {
+                    if (!result.next() || result.getInt(1) != 3) {
+                        throw new SQLException("The selected file is not a MEDIPHARM database backup.");
+                    }
+                }
+                statement.execute("PRAGMA wal_checkpoint(TRUNCATE)");
+            }
+        } finally {
+            candidate.close();
+        }
+    }
+
+    /** Creates a standalone encrypted backup using SQLCipher's export facility. */
     public static Path backupTo(Path destination) throws SQLException, IOException {
         if (destination == null) throw new IllegalArgumentException("A backup destination is required.");
         Path target = destination.toAbsolutePath().normalize();
@@ -425,11 +461,21 @@ public final class Database {
         if (Files.exists(target)) throw new FileAlreadyExistsException(target.toString());
         Path parent = target.getParent();
         if (parent != null) Files.createDirectories(parent);
-        String escaped = target.toString().replace("'", "''");
-        try (Connection c = getConnection(); Statement s = c.createStatement()) {
-            s.execute("VACUUM INTO '" + escaped + "'");
+
+        char[] key = getEncryptionKey().clone();
+        try {
+            try (Connection connection = getConnection()) {
+                exportDatabase(connection, target, "encrypted_backup", key);
+            }
+            validateEncryptedDatabase(target, key);
+            validateMedipharmDatabase(target, key);
+            return target;
+        } catch (SQLException | IOException | RuntimeException failure) {
+            Files.deleteIfExists(target);
+            throw failure;
+        } finally {
+            Arrays.fill(key, '\0');
         }
-        return target;
     }
 
     private static boolean tableExists(Connection c,String name)throws SQLException{try(PreparedStatement p=c.prepareStatement("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?")){p.setString(1,name);try(ResultSet r=p.executeQuery()){return r.next();}}}
