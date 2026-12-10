@@ -112,9 +112,9 @@ jobs:
         if: github.event_name != 'pull_request'
         shell: pwsh
         env:
-          WINDOWS_CODESIGN_CERT_BASE64: \${{ secrets.WINDOWS_CODESIGN_CERT_BASE64 }}
-          WINDOWS_CODESIGN_CERT_PASSWORD: \${{ secrets.WINDOWS_CODESIGN_CERT_PASSWORD }}
-          WINDOWS_CODESIGN_TIMESTAMP_URL: \${{ vars.WINDOWS_CODESIGN_TIMESTAMP_URL }}
+          WINDOWS_CODESIGN_CERT_BASE64: ${{ secrets.WINDOWS_CODESIGN_CERT_BASE64 }}
+          WINDOWS_CODESIGN_CERT_PASSWORD: ${{ secrets.WINDOWS_CODESIGN_CERT_PASSWORD }}
+          WINDOWS_CODESIGN_TIMESTAMP_URL: ${{ vars.WINDOWS_CODESIGN_TIMESTAMP_URL }}
         run: |
           if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CODESIGN_CERT_BASE64) -or
               [string]::IsNullOrWhiteSpace($env:WINDOWS_CODESIGN_CERT_PASSWORD)) {
@@ -253,9 +253,9 @@ jobs:
         if: github.event_name != 'pull_request'
         shell: pwsh
         env:
-          WINDOWS_CODESIGN_CERT_BASE64: \${{ secrets.WINDOWS_CODESIGN_CERT_BASE64 }}
-          WINDOWS_CODESIGN_CERT_PASSWORD: \${{ secrets.WINDOWS_CODESIGN_CERT_PASSWORD }}
-          WINDOWS_CODESIGN_TIMESTAMP_URL: \${{ vars.WINDOWS_CODESIGN_TIMESTAMP_URL }}
+          WINDOWS_CODESIGN_CERT_BASE64: ${{ secrets.WINDOWS_CODESIGN_CERT_BASE64 }}
+          WINDOWS_CODESIGN_CERT_PASSWORD: ${{ secrets.WINDOWS_CODESIGN_CERT_PASSWORD }}
+          WINDOWS_CODESIGN_TIMESTAMP_URL: ${{ vars.WINDOWS_CODESIGN_TIMESTAMP_URL }}
         run: |
           $installer = Get-ChildItem 'target/installer' -Filter '*.exe' | Select-Object -First 1
           if (-not $installer) { throw 'Installer not found.' }
@@ -288,7 +288,7 @@ jobs:
       - name: Upload installable application
         uses: actions/upload-artifact@v4
         with:
-          name: Medipharm-Windows-Installer-v\${{ steps.build.outputs.version }}-\${{ github.run_number }}
+          name: Medipharm-Windows-Installer-v${{ steps.build.outputs.version }}-${{ github.run_number }}
           path: target/installer/*.exe
           if-no-files-found: error
           retention-days: 30
@@ -297,6 +297,6 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          name: Medipharm v\${{ steps.build.outputs.version }}
+          name: Medipharm v${{ steps.build.outputs.version }}
           generate_release_notes: true
           files: target/installer/*.exe
