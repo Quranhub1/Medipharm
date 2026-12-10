@@ -72,20 +72,19 @@ public final class PurchasingService {
             }
 
             try (PreparedStatement p = c.prepareStatement(
-                    "UPDATE medicines SET stock=stock+?,cost_price=?,cost_price_cents=? WHERE id=? AND deleted_at IS NULL")) {
+                    "UPDATE medicines SET stock=stock+?,cost_price_cents=? WHERE id=? AND deleted_at IS NULL")) {
                 p.setInt(1,quantity);
-                p.setDouble(2,Money.fromMinorUnits(averageCostCents));
-                p.setLong(3,averageCostCents);
-                p.setInt(4,medicineId);
+                p.setLong(2,averageCostCents);
+                p.setInt(3,medicineId);
                 if (p.executeUpdate() != 1) throw new SQLException("Medicine not found or archived.");
             }
 
             long id;
             try (PreparedStatement p = c.prepareStatement(
-                    "INSERT INTO purchases(supplier_id,invoice_number,medicine_id,quantity,unit_cost,received_by,unit_cost_cents) "
-                            + "VALUES(?,?,?,?,?,?,?)", Statement.RETURN_GENERATED_KEYS)) {
+                    "INSERT INTO purchases(supplier_id,invoice_number,medicine_id,quantity,received_by,unit_cost_cents) "
+                            + "VALUES(?,?,?,?,?,?)", Statement.RETURN_GENERATED_KEYS)) {
                 p.setInt(1,supplierId);p.setString(2,blank(invoice));p.setInt(3,medicineId);p.setInt(4,quantity);
-                p.setDouble(5,Money.fromMinorUnits(unitCostCents));p.setString(6,username);p.setLong(7,unitCostCents);
+                p.setString(5,username);p.setLong(6,unitCostCents);
                 p.executeUpdate();
                 try (ResultSet r = p.getGeneratedKeys()) {
                     if (!r.next()) throw new SQLException("Purchase was not recorded.");
