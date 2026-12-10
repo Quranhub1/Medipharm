@@ -15,6 +15,8 @@ public final class Database {
     private static final Path DATA_DIR = resolveDataDirectory();
     private static final Path DATABASE_FILE = DATA_DIR.resolve("Medipharm.db");
     private static final String URL = "jdbc:sqlite:" + DATABASE_FILE;
+    /** Current schema version. Increment on every additive or breaking migration. */
+    private static final int SCHEMA_VERSION = 2;
 
     private static Path resolveDataDirectory() {
         String configured = System.getProperty("medipharm.dataDir");
@@ -36,6 +38,8 @@ public final class Database {
             // WAL is persistent in the database file. Configure it once at startup,
             // not on every connection acquisition.
             s.execute("PRAGMA journal_mode=WAL");
+            s.executeUpdate("CREATE TABLE IF NOT EXISTS schema_version(version INTEGER PRIMARY KEY,applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
+            recordSchemaVersion(c, SCHEMA_VERSION);
             s.executeUpdate("CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY AUTOINCREMENT,username TEXT NOT NULL UNIQUE,password_hash TEXT,password_salt TEXT,role TEXT NOT NULL DEFAULT 'CASHIER',active INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,must_change_password INTEGER NOT NULL DEFAULT 0)");
             s.executeUpdate("CREATE TABLE IF NOT EXISTS medicines(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,strength TEXT,price REAL NOT NULL DEFAULT 0 CHECK(price>=0),stock INTEGER NOT NULL DEFAULT 0 CHECK(stock>=0),voucher TEXT,batch TEXT,expiry TEXT,entry_date TEXT NOT NULL DEFAULT CURRENT_DATE,low_stock_level INTEGER NOT NULL DEFAULT 10)");
             s.executeUpdate("CREATE TABLE IF NOT EXISTS patients(id INTEGER PRIMARY KEY AUTOINCREMENT,patient_number TEXT UNIQUE,full_name TEXT NOT NULL,phone TEXT,age INTEGER,sex TEXT,allergies TEXT,notes TEXT,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
@@ -146,6 +150,22 @@ public final class Database {
                         + " FOR EACH ROW WHEN NEW.updated_at = OLD.updated_at BEGIN UPDATE " + name
                         + " SET updated_at=strftime('%Y-%m-%d %H:%M:%f','now') WHERE " + table[1]
                         + "=NEW." + table[1] + "; END");
+            }
+        }
+    }
+
+    /** Records (or confirms) the current schema version so upgrades are auditable. */
+    private static void recordSchemaVersion(Connection c, int version) throws SQLException {
+        try (Statement s = c.createStatement();
+             ResultSet r = s.executeQuery("SELECT MAX(version) FROM schema_version")) {
+            int current = 0;
+            if (r.next()) current = r.getInt(1);
+            if (current < version) {
+                try (PreparedStatement p = c.prepareStatement(
+                        "INSERT OR REPLACE INTO schema_version(version, applied_at) VALUES(?, CURRENT_TIMESTAMP)")) {
+                    p.setInt(1, version);
+                    p.executeUpdate();
+                }
             }
         }
     }
