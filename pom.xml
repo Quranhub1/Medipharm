@@ -11,11 +11,6 @@
     <dependency><groupId>com.bloomberg.selekt</groupId><artifactId>selekt-jdbc</artifactId><version>1.7.6</version></dependency>
     <!-- Unclassified uber-JAR bundles SQLCipher native binaries for Windows, Linux, and macOS. -->
     <dependency><groupId>com.bloomberg.selekt</groupId><artifactId>selekt-sqlite3-sqlcipher</artifactId><version>1.7.6</version></dependency>
-    <dependency><groupId>com.bloomberg.selekt</groupId><artifactId>selekt-sqlite3-sqlcipher</artifactId><version>1.7.6</version><classifier>windows-amd64</classifier></dependency>
-    <dependency><groupId>com.bloomberg.selekt</groupId><artifactId>selekt-sqlite3-sqlcipher</artifactId><version>1.7.6</version><classifier>windows-aarch64</classifier></dependency>
-    <dependency><groupId>com.bloomberg.selekt</groupId><artifactId>selekt-sqlite3-sqlcipher</artifactId><version>1.7.6</version><classifier>linux-amd64</classifier></dependency>
-    <dependency><groupId>com.bloomberg.selekt</groupId><artifactId>selekt-sqlite3-sqlcipher</artifactId><version>1.7.6</version><classifier>linux-aarch64</classifier></dependency>
-    <dependency><groupId>com.bloomberg.selekt</groupId><artifactId>selekt-sqlite3-sqlcipher</artifactId><version>1.7.6</version><classifier>darwin-aarch64</classifier></dependency>
     <!-- Public native API used for single-handle SQLCipher export/migration. -->
     <dependency><groupId>com.bloomberg.selekt</groupId><artifactId>selekt-java</artifactId><version>1.7.6</version></dependency>
     <dependency><groupId>com.bloomberg.selekt</groupId><artifactId>selekt-sqlite3-classes</artifactId><version>1.7.6</version></dependency>
