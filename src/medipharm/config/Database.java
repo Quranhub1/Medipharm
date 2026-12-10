@@ -223,11 +223,11 @@ public final class Database {
             // not on every connection acquisition.
             s.execute("PRAGMA journal_mode=WAL");
             s.executeUpdate("CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY AUTOINCREMENT,username TEXT NOT NULL UNIQUE,password_hash TEXT,password_salt TEXT,role TEXT NOT NULL DEFAULT 'CASHIER',active INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,must_change_password INTEGER NOT NULL DEFAULT 0)");
-            s.executeUpdate("CREATE TABLE IF NOT EXISTS medicines(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,strength TEXT,price REAL NOT NULL DEFAULT 0 CHECK(price>=0),stock INTEGER NOT NULL DEFAULT 0 CHECK(stock>=0),voucher TEXT,batch TEXT,expiry TEXT,entry_date TEXT NOT NULL DEFAULT CURRENT_DATE,low_stock_level INTEGER NOT NULL DEFAULT 10)");
+            s.executeUpdate("CREATE TABLE IF NOT EXISTS medicines(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,strength TEXT,stock INTEGER NOT NULL DEFAULT 0 CHECK(stock>=0),voucher TEXT,batch TEXT,expiry TEXT,entry_date TEXT NOT NULL DEFAULT CURRENT_DATE,low_stock_level INTEGER NOT NULL DEFAULT 10,price_cents INTEGER NOT NULL DEFAULT 0 CHECK(price_cents>=0),cost_price_cents INTEGER NOT NULL DEFAULT 0 CHECK(cost_price_cents>=0))");
             s.executeUpdate("CREATE TABLE IF NOT EXISTS patients(id INTEGER PRIMARY KEY AUTOINCREMENT,patient_number TEXT UNIQUE,full_name TEXT NOT NULL,phone TEXT,age INTEGER,sex TEXT,allergies TEXT,notes TEXT,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
-            s.executeUpdate("CREATE TABLE IF NOT EXISTS dispensing(id INTEGER PRIMARY KEY AUTOINCREMENT,medicine_id INTEGER NOT NULL,patient_id INTEGER,quantity INTEGER NOT NULL CHECK(quantity>0),unit_price REAL NOT NULL,total REAL NOT NULL,dispensed_by TEXT,diagnosis TEXT,prescription_ref TEXT,dispensed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,unit_cost REAL,FOREIGN KEY(medicine_id) REFERENCES medicines(id),FOREIGN KEY(patient_id) REFERENCES patients(id))");
+            s.executeUpdate("CREATE TABLE IF NOT EXISTS dispensing(id INTEGER PRIMARY KEY AUTOINCREMENT,medicine_id INTEGER NOT NULL,patient_id INTEGER,quantity INTEGER NOT NULL CHECK(quantity>0),dispensed_by TEXT,diagnosis TEXT,prescription_ref TEXT,dispensed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,unit_price_cents INTEGER NOT NULL DEFAULT 0 CHECK(unit_price_cents>=0),total_cents INTEGER NOT NULL DEFAULT 0 CHECK(total_cents>=0),unit_cost_cents INTEGER,FOREIGN KEY(medicine_id) REFERENCES medicines(id),FOREIGN KEY(patient_id) REFERENCES patients(id))");
             s.executeUpdate("CREATE TABLE IF NOT EXISTS suppliers(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,contact_person TEXT,phone TEXT,email TEXT,address TEXT,created_at TEXT DEFAULT CURRENT_TIMESTAMP)");
-            s.executeUpdate("CREATE TABLE IF NOT EXISTS purchases(id INTEGER PRIMARY KEY AUTOINCREMENT,supplier_id INTEGER,invoice_number TEXT,medicine_id INTEGER NOT NULL,quantity INTEGER NOT NULL CHECK(quantity>0),unit_cost REAL NOT NULL CHECK(unit_cost>=0),purchased_at TEXT DEFAULT CURRENT_TIMESTAMP,received_by TEXT,FOREIGN KEY(supplier_id) REFERENCES suppliers(id),FOREIGN KEY(medicine_id) REFERENCES medicines(id))");
+            s.executeUpdate("CREATE TABLE IF NOT EXISTS purchases(id INTEGER PRIMARY KEY AUTOINCREMENT,supplier_id INTEGER,invoice_number TEXT,medicine_id INTEGER NOT NULL,quantity INTEGER NOT NULL CHECK(quantity>0),purchased_at TEXT DEFAULT CURRENT_TIMESTAMP,received_by TEXT,unit_cost_cents INTEGER NOT NULL DEFAULT 0 CHECK(unit_cost_cents>=0),FOREIGN KEY(supplier_id) REFERENCES suppliers(id),FOREIGN KEY(medicine_id) REFERENCES medicines(id))");
             s.executeUpdate("CREATE TABLE IF NOT EXISTS audit_log(id INTEGER PRIMARY KEY AUTOINCREMENT,username TEXT,action TEXT NOT NULL,details TEXT,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
             addColumnIfMissing(c,"users","password_hash","TEXT");addColumnIfMissing(c,"users","password_salt","TEXT");addColumnIfMissing(c,"users","must_change_password","INTEGER NOT NULL DEFAULT 1");
             s.executeUpdate("CREATE TABLE IF NOT EXISTS login_attempts(username_key TEXT PRIMARY KEY,failed_attempts INTEGER NOT NULL DEFAULT 0,locked_until TEXT,last_attempt_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
@@ -240,13 +240,13 @@ public final class Database {
             addColumnIfMissing(c,"users","updated_at","TEXT");
             addColumnIfMissing(c,"suppliers","updated_at","TEXT");
             addColumnIfMissing(c,"dispensing","updated_at","TEXT");
-            addColumnIfMissing(c,"purchases","updated_at","TEXT");addColumnIfMissing(c,"medicines","barcode","TEXT");addColumnIfMissing(c,"medicines","category","TEXT");addColumnIfMissing(c,"medicines","cost_price","REAL NOT NULL DEFAULT 0");addColumnIfMissing(c,"medicines","dosage_form","TEXT");
+            addColumnIfMissing(c,"purchases","updated_at","TEXT");addColumnIfMissing(c,"medicines","barcode","TEXT");addColumnIfMissing(c,"medicines","category","TEXT");addColumnIfMissing(c,"medicines","dosage_form","TEXT");
             addColumnIfMissing(c,"dispensing","patient_id","INTEGER REFERENCES patients(id)");addColumnIfMissing(c,"dispensing","diagnosis","TEXT");addColumnIfMissing(c,"dispensing","prescription_ref","TEXT");
-            s.executeUpdate("CREATE TABLE IF NOT EXISTS sales(id INTEGER PRIMARY KEY AUTOINCREMENT,receipt_no TEXT NOT NULL UNIQUE,cashier_user_id INTEGER,cashier_username TEXT NOT NULL,subtotal REAL NOT NULL,discount REAL NOT NULL DEFAULT 0,total REAL NOT NULL,amount_paid REAL NOT NULL,change_due REAL NOT NULL DEFAULT 0,payment_method TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'COMPLETED',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,FOREIGN KEY(cashier_user_id) REFERENCES users(id))");
-            s.executeUpdate("CREATE TABLE IF NOT EXISTS sale_items(id INTEGER PRIMARY KEY AUTOINCREMENT,sale_id INTEGER NOT NULL,medicine_id INTEGER NOT NULL,medicine_name TEXT NOT NULL,strength TEXT,batch TEXT,quantity INTEGER NOT NULL CHECK(quantity>0),unit_price REAL NOT NULL,line_total REAL NOT NULL,unit_cost REAL,FOREIGN KEY(sale_id) REFERENCES sales(id) ON DELETE CASCADE,FOREIGN KEY(medicine_id) REFERENCES medicines(id))");
-            s.executeUpdate("CREATE TABLE IF NOT EXISTS sale_payments(id INTEGER PRIMARY KEY AUTOINCREMENT,sale_id INTEGER NOT NULL,payment_method TEXT NOT NULL,amount REAL NOT NULL,reference TEXT,paid_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,FOREIGN KEY(sale_id) REFERENCES sales(id) ON DELETE CASCADE)");
+            s.executeUpdate("CREATE TABLE IF NOT EXISTS sales(id INTEGER PRIMARY KEY AUTOINCREMENT,receipt_no TEXT NOT NULL UNIQUE,cashier_user_id INTEGER,cashier_username TEXT NOT NULL,payment_method TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'COMPLETED',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,subtotal_cents INTEGER NOT NULL DEFAULT 0 CHECK(subtotal_cents>=0),discount_cents INTEGER NOT NULL DEFAULT 0 CHECK(discount_cents>=0),total_cents INTEGER NOT NULL DEFAULT 0 CHECK(total_cents>=0),amount_paid_cents INTEGER NOT NULL DEFAULT 0 CHECK(amount_paid_cents>=0),change_due_cents INTEGER NOT NULL DEFAULT 0 CHECK(change_due_cents>=0),FOREIGN KEY(cashier_user_id) REFERENCES users(id))");
+            s.executeUpdate("CREATE TABLE IF NOT EXISTS sale_items(id INTEGER PRIMARY KEY AUTOINCREMENT,sale_id INTEGER NOT NULL,medicine_id INTEGER NOT NULL,medicine_name TEXT NOT NULL,strength TEXT,batch TEXT,quantity INTEGER NOT NULL CHECK(quantity>0),unit_price_cents INTEGER NOT NULL DEFAULT 0 CHECK(unit_price_cents>=0),line_total_cents INTEGER NOT NULL DEFAULT 0 CHECK(line_total_cents>=0),unit_cost_cents INTEGER,FOREIGN KEY(sale_id) REFERENCES sales(id) ON DELETE CASCADE,FOREIGN KEY(medicine_id) REFERENCES medicines(id))");
+            s.executeUpdate("CREATE TABLE IF NOT EXISTS sale_payments(id INTEGER PRIMARY KEY AUTOINCREMENT,sale_id INTEGER NOT NULL,payment_method TEXT NOT NULL,reference TEXT,paid_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,amount_cents INTEGER NOT NULL DEFAULT 0 CHECK(amount_cents>=0),FOREIGN KEY(sale_id) REFERENCES sales(id) ON DELETE CASCADE)");
             addColumnIfMissing(c,"sales","updated_at","TEXT");
-            addColumnIfMissing(c,"sale_items","unit_cost","REAL");addColumnIfMissing(c,"dispensing","unit_cost","REAL");
+            
             // Integer minor-unit columns are the canonical money representation.
             addColumnIfMissing(c,"medicines","price_cents","INTEGER NOT NULL DEFAULT 0");
             addColumnIfMissing(c,"medicines","cost_price_cents","INTEGER NOT NULL DEFAULT 0");
@@ -264,7 +264,7 @@ public final class Database {
             addColumnIfMissing(c,"sale_items","unit_cost_cents","INTEGER");
             addColumnIfMissing(c,"sale_payments","amount_cents","INTEGER NOT NULL DEFAULT 0");
             migrateLegacyMedicineTable(c);
-            migrateMoneyToMinorUnits(c);
+            migrateAndDropLegacyMoneyColumns(c);
             createMoneyConsistencyTriggers(c);
             s.executeUpdate("CREATE INDEX IF NOT EXISTS idx_medicines_barcode ON medicines(barcode)");
             s.executeUpdate("CREATE INDEX IF NOT EXISTS idx_medicines_name ON medicines(name COLLATE NOCASE)");
@@ -281,43 +281,78 @@ public final class Database {
             migrateLegacyUsers(c);bootstrapAdministrator(c);
         }
     }
-    private static void migrateMoneyToMinorUnits(Connection c) throws SQLException {
-        String[] statements = {
-            "UPDATE medicines SET price_cents=CAST(ROUND(price*100) AS INTEGER) WHERE price_cents=0 AND price>0",
-            "UPDATE medicines SET cost_price_cents=CAST(ROUND(cost_price*100) AS INTEGER) WHERE cost_price_cents=0 AND cost_price>0",
-            "UPDATE dispensing SET unit_price_cents=CAST(ROUND(unit_price*100) AS INTEGER) WHERE unit_price_cents=0 AND unit_price>0",
-            "UPDATE dispensing SET total_cents=CAST(ROUND(total*100) AS INTEGER) WHERE total_cents=0 AND total>0",
-            "UPDATE dispensing SET unit_cost_cents=CAST(ROUND(unit_cost*100) AS INTEGER) WHERE unit_cost_cents IS NULL AND unit_cost IS NOT NULL",
-            "UPDATE purchases SET unit_cost_cents=CAST(ROUND(unit_cost*100) AS INTEGER) WHERE unit_cost_cents=0 AND unit_cost>0",
-            "UPDATE sales SET subtotal_cents=CAST(ROUND(subtotal*100) AS INTEGER) WHERE subtotal_cents=0 AND subtotal>0",
-            "UPDATE sales SET discount_cents=CAST(ROUND(discount*100) AS INTEGER) WHERE discount_cents=0 AND discount>0",
-            "UPDATE sales SET total_cents=CAST(ROUND(total*100) AS INTEGER) WHERE total_cents=0 AND total>0",
-            "UPDATE sales SET amount_paid_cents=CAST(ROUND(amount_paid*100) AS INTEGER) WHERE amount_paid_cents=0 AND amount_paid>0",
-            "UPDATE sales SET change_due_cents=CAST(ROUND(change_due*100) AS INTEGER) WHERE change_due_cents=0 AND change_due>0",
-            "UPDATE sale_items SET unit_price_cents=CAST(ROUND(unit_price*100) AS INTEGER) WHERE unit_price_cents=0 AND unit_price>0",
-            "UPDATE sale_items SET line_total_cents=CAST(ROUND(line_total*100) AS INTEGER) WHERE line_total_cents=0 AND line_total>0",
-            "UPDATE sale_items SET unit_cost_cents=CAST(ROUND(unit_cost*100) AS INTEGER) WHERE unit_cost_cents IS NULL AND unit_cost IS NOT NULL",
-            "UPDATE sale_payments SET amount_cents=CAST(ROUND(amount*100) AS INTEGER) WHERE amount_cents=0 AND amount>0"
-        };
+    /** Migrate legacy REAL values to cents and drop the old columns atomically. */
+    private static void migrateAndDropLegacyMoneyColumns(Connection c) throws SQLException {
+        Savepoint savepoint = c.setSavepoint("medipharm_money_schema");
+        try {
+            String[][] mappings = {
+                    {"medicines","price","price_cents","required"},
+                    {"medicines","cost_price","cost_price_cents","required"},
+                    {"dispensing","unit_price","unit_price_cents","required"},
+                    {"dispensing","total","total_cents","required"},
+                    {"dispensing","unit_cost","unit_cost_cents","nullable"},
+                    {"purchases","unit_cost","unit_cost_cents","required"},
+                    {"sales","subtotal","subtotal_cents","required"},
+                    {"sales","discount","discount_cents","required"},
+                    {"sales","total","total_cents","required"},
+                    {"sales","amount_paid","amount_paid_cents","required"},
+                    {"sales","change_due","change_due_cents","required"},
+                    {"sale_items","unit_price","unit_price_cents","required"},
+                    {"sale_items","line_total","line_total_cents","required"},
+                    {"sale_items","unit_cost","unit_cost_cents","nullable"},
+                    {"sale_payments","amount","amount_cents","required"}
+            };
+            for (String[] mapping : mappings)
+                migrateLegacyMoneyColumn(c, mapping[0], mapping[1], mapping[2], "nullable".equals(mapping[3]));
+
+            try (Statement s = c.createStatement()) {
+                s.execute("DROP TRIGGER IF EXISTS trg_dispensing_total_insert");
+                s.execute("DROP TRIGGER IF EXISTS trg_dispensing_total_update");
+                s.execute("DROP TRIGGER IF EXISTS trg_sale_items_total_insert");
+                s.execute("DROP TRIGGER IF EXISTS trg_sale_items_total_update");
+            }
+            String[][] legacyColumns = {
+                    {"medicines","price"}, {"medicines","cost_price"},
+                    {"dispensing","unit_price"}, {"dispensing","total"}, {"dispensing","unit_cost"},
+                    {"purchases","unit_cost"}, {"sales","subtotal"}, {"sales","discount"},
+                    {"sales","total"}, {"sales","amount_paid"}, {"sales","change_due"},
+                    {"sale_items","unit_price"}, {"sale_items","line_total"}, {"sale_items","unit_cost"},
+                    {"sale_payments","amount"}
+            };
+            try (Statement s = c.createStatement()) {
+                for (String[] legacy : legacyColumns)
+                    if (columnExists(c, legacy[0], legacy[1]))
+                        s.execute("ALTER TABLE " + legacy[0] + " DROP COLUMN " + legacy[1]);
+            }
+            c.releaseSavepoint(savepoint);
+        } catch (SQLException | RuntimeException failure) {
+            try { c.rollback(savepoint); } catch (SQLException rollback) { failure.addSuppressed(rollback); }
+            throw failure;
+        }
+    }
+
+    private static void migrateLegacyMoneyColumn(Connection c, String table, String legacyColumn,
+                                                  String centsColumn, boolean nullable) throws SQLException {
+        if (!columnExists(c, table, legacyColumn)) return;
+        String condition = nullable
+                ? centsColumn + " IS NULL AND " + legacyColumn + " IS NOT NULL"
+                : centsColumn + "=0 AND " + legacyColumn + " IS NOT NULL AND " + legacyColumn + "<>0";
         try (Statement s = c.createStatement()) {
-            for (String sql : statements) s.executeUpdate(sql);
+            s.executeUpdate("UPDATE " + table + " SET " + centsColumn + "=CAST(ROUND("
+                    + legacyColumn + "*100) AS INTEGER) WHERE " + condition);
         }
     }
 
     private static void createMoneyConsistencyTriggers(Connection c) throws SQLException {
         try (Statement s = c.createStatement()) {
             s.execute("CREATE TRIGGER IF NOT EXISTS trg_dispensing_total_insert AFTER INSERT ON dispensing "
-                    + "FOR EACH ROW BEGIN UPDATE dispensing SET total_cents=NEW.unit_price_cents*NEW.quantity, "
-                    + "total=ROUND((NEW.unit_price_cents*NEW.quantity)/100.0,2) WHERE id=NEW.id; END");
+                    + "FOR EACH ROW BEGIN UPDATE dispensing SET total_cents=NEW.unit_price_cents*NEW.quantity WHERE id=NEW.id; END");
             s.execute("CREATE TRIGGER IF NOT EXISTS trg_dispensing_total_update AFTER UPDATE OF quantity,unit_price_cents ON dispensing "
-                    + "FOR EACH ROW BEGIN UPDATE dispensing SET total_cents=NEW.unit_price_cents*NEW.quantity, "
-                    + "total=ROUND((NEW.unit_price_cents*NEW.quantity)/100.0,2) WHERE id=NEW.id; END");
+                    + "FOR EACH ROW BEGIN UPDATE dispensing SET total_cents=NEW.unit_price_cents*NEW.quantity WHERE id=NEW.id; END");
             s.execute("CREATE TRIGGER IF NOT EXISTS trg_sale_items_total_insert AFTER INSERT ON sale_items "
-                    + "FOR EACH ROW BEGIN UPDATE sale_items SET line_total_cents=NEW.unit_price_cents*NEW.quantity, "
-                    + "line_total=ROUND((NEW.unit_price_cents*NEW.quantity)/100.0,2) WHERE id=NEW.id; END");
+                    + "FOR EACH ROW BEGIN UPDATE sale_items SET line_total_cents=NEW.unit_price_cents*NEW.quantity WHERE id=NEW.id; END");
             s.execute("CREATE TRIGGER IF NOT EXISTS trg_sale_items_total_update AFTER UPDATE OF quantity,unit_price_cents ON sale_items "
-                    + "FOR EACH ROW BEGIN UPDATE sale_items SET line_total_cents=NEW.unit_price_cents*NEW.quantity, "
-                    + "line_total=ROUND((NEW.unit_price_cents*NEW.quantity)/100.0,2) WHERE id=NEW.id; END");
+                    + "FOR EACH ROW BEGIN UPDATE sale_items SET line_total_cents=NEW.unit_price_cents*NEW.quantity WHERE id=NEW.id; END");
         }
     }
 
@@ -468,7 +503,7 @@ public final class Database {
             }
         }
     }
-    private static void migrateLegacyMedicineTable(Connection c)throws SQLException{if(!tableExists(c,"medicine"))return;try(Statement s=c.createStatement()){s.executeUpdate("INSERT OR IGNORE INTO medicines(id,name,price,stock,expiry) SELECT id,name,COALESCE(price,0),COALESCE(quantity,0),expiry_date FROM medicine");}}
+    private static void migrateLegacyMedicineTable(Connection c)throws SQLException{if(!tableExists(c,"medicine"))return;try(Statement s=c.createStatement()){s.executeUpdate("INSERT OR IGNORE INTO medicines(id,name,price_cents,stock,expiry) SELECT id,name,CAST(ROUND(COALESCE(price,0)*100) AS INTEGER),COALESCE(quantity,0),expiry_date FROM medicine");}}
     private static void migrateLegacyUsers(Connection c)throws SQLException{
         if(!columnExists(c,"users","password"))return;
         List<Integer> ids=new ArrayList<>();List<char[]> passwords=new ArrayList<>();
