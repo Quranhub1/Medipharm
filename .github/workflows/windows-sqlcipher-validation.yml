@@ -1,0 +1,31 @@
+name: Windows SQLCipher validation
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-sqlcipher-tests:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v5
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Run Windows database encryption and application tests
+        shell: pwsh
+        run: |
+          mvn --batch-mode --no-transfer-progress clean verify
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
