@@ -523,8 +523,8 @@ public final class Database {
             throw new IllegalArgumentException("The live database cannot be restored over itself.");
 
         boolean restartWalMaintenance = walMaintenance != null && !walMaintenance.isShutdown();
-        stopWalMaintenance();
         char[] key = getEncryptionKey().clone();
+        stopWalMaintenance();
         Path convertedLegacyBackup = null;
         Path temporary = null;
         Path rollback = null;
