@@ -1,0 +1,40 @@
+name: Dependency vulnerability scan
+
+on:
+  push:
+    branches: [main, recovery/**, feature/**, hardening/**]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '23 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Scan Maven dependencies for known vulnerabilities
+        run: >
+          mvn --batch-mode --no-transfer-progress
+          org.owasp:dependency-check-maven:12.1.0:check
+          -DfailBuildOnCVSS=8.0
+          -Dformats=HTML,JSON
+      - name: Upload dependency report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: medipharm-dependency-check-report
+          path: |
+            target/dependency-check-report.html
+            target/dependency-check-report.json
+          if-no-files-found: ignore
+          retention-days: 30
