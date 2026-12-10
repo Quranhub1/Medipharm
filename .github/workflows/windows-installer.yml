@@ -55,7 +55,57 @@ jobs:
           Copy-Item "target/medipharm-$version.jar" "target/installer-input/"
           if (-not (Test-Path "target/installer-input/medipharm-$version.jar")) { throw 'Application JAR was not staged.' }
 
-      - name: Create Windows installer
+          # jlink must receive only explicit JavaFX platform modules, not every
+          # third-party classpath dependency. The latter remain in the app input.
+          New-Item -ItemType Directory -Force -Path target/javafx-module-path | Out-Null
+          $javafxModules = Get-ChildItem target/installer-input -Filter 'javafx-*-win.jar'
+          if ($javafxModules.Count -lt 6) {
+            throw "Expected JavaFX Windows module JARs were not staged. Found $($javafxModules.Count)."
+          }
+          $javafxModules | Copy-Item -Destination target/javafx-module-path
+          if (-not (Test-Path 'packaging/Medipharm-EULA.rtf')) {
+            throw 'Installer licence file is missing: packaging/Medipharm-EULA.rtf'
+          }
+          if (-not (Test-Path 'src/assets/medipharm.ico')) {
+            throw 'Required Medipharm application icon is missing: src/assets/medipharm.ico'
+          }
+
+      - name: Create and smoke-test the Windows application image
+        shell: pwsh
+        run: |
+          $common = @(
+            '--name', 'Medipharm',
+            '--app-version', $env:APP_VERSION,
+            '--vendor', 'Joes Technologies',
+            '--description', 'Medipharm Pharmacy Management System',
+            '--input', 'target/installer-input',
+            '--main-jar', "medipharm-$env:APP_VERSION.jar",
+            '--main-class', 'medipharm.Main',
+            '--module-path', 'target/javafx-module-path',
+            '--add-modules', 'javafx.controls,javafx.fxml,javafx.web',
+            '--java-options', '--add-modules=javafx.controls,javafx.fxml,javafx.web',
+            '--icon', 'src/assets/medipharm.ico'
+          )
+          jpackage --type app-image @common --dest target/app-image
+          if ($LASTEXITCODE -ne 0) { throw 'jpackage failed to create the Windows application image.' }
+
+          $appExe = Join-Path (Resolve-Path 'target/app-image/Medipharm') 'Medipharm.exe'
+          if (-not (Test-Path $appExe)) { throw "Application launcher was not created: $appExe" }
+          $env:MEDIPHARM_DATA_DIR = (Join-Path (Resolve-Path 'target') 'smoke-test-data')
+          $stdout = Join-Path $env:RUNNER_TEMP 'medipharm-startup.stdout.log'
+          $stderr = Join-Path $env:RUNNER_TEMP 'medipharm-startup.stderr.log'
+          $process = Start-Process -FilePath $appExe -WorkingDirectory (Split-Path $appExe) -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+          Start-Sleep -Seconds 15
+          $process.Refresh()
+          if ($process.HasExited) {
+            $out = if (Test-Path $stdout) { Get-Content $stdout -Raw } else { '' }
+            $err = if (Test-Path $stderr) { Get-Content $stderr -Raw } else { '' }
+            throw "MEDIPHARM launcher exited during startup with code $($process.ExitCode). stdout: $out stderr: $err"
+          }
+          Write-Host "MEDIPHARM application process remained running after startup (PID $($process.Id))."
+          Stop-Process -Id $process.Id -Force
+
+      - name: Create Windows installer with displayed licence terms
         shell: pwsh
         run: |
           $arguments = @(
@@ -67,20 +117,21 @@ jobs:
             '--input', 'target/installer-input',
             '--main-jar', "medipharm-$env:APP_VERSION.jar",
             '--main-class', 'medipharm.Main',
+            '--module-path', 'target/javafx-module-path',
+            '--add-modules', 'javafx.controls,javafx.fxml,javafx.web',
+            '--java-options', '--add-modules=javafx.controls,javafx.fxml,javafx.web',
+            '--license-file', 'packaging/Medipharm-EULA.rtf',
             '--dest', 'target/installer',
             '--win-menu',
             '--win-menu-group', 'Medipharm',
             '--win-shortcut',
             '--win-dir-chooser',
             '--win-per-user-install',
-            '--win-upgrade-uuid', '7c36f3d1-1c5a-4e6d-a0d2-5c85b3d12a41'
+            '--win-upgrade-uuid', '7c36f3d1-1c5a-4e6d-a0d2-5c85b3d12a41',
+            '--icon', 'src/assets/medipharm.ico'
           )
-          if (-not (Test-Path 'src/assets/medipharm.ico')) {
-            throw 'Required Medipharm application icon is missing: src/assets/medipharm.ico'
-          }
-          $arguments += @('--icon', 'src/assets/medipharm.ico')
           jpackage @arguments
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($LASTEXITCODE -ne 0) { throw 'jpackage failed to create the Windows installer.' }
           $installer = Get-ChildItem 'target/installer' -Filter '*.exe' | Select-Object -First 1
           if (-not $installer) { throw 'jpackage did not produce a Windows installer.' }
           Get-FileHash $installer.FullName -Algorithm SHA256 | Format-List | Out-String | Write-Host
