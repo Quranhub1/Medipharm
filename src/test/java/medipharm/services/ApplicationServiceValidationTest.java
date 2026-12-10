@@ -51,6 +51,22 @@ class ApplicationServiceValidationTest {
         assertEquals(800L, view.costPriceCents());
     }
 
+    @Test void typedSalesDispensingAndPurchasingBoundariesClassifyInvalidRequests() {
+        var sale = SalesService.checkoutResult(null, java.util.List.of(), 0, 0, "CASH");
+        assertFalse(sale.isSuccess());
+        assertEquals(ServiceResult.ErrorKind.VALIDATION, sale.errorKind());
+
+        var dispense = DispensingService.dispenseFEFOFromFormResult(1, null,
+                "not-a-quantity", "tester", null, null);
+        assertFalse(dispense.isSuccess());
+        assertEquals(ServiceResult.ErrorKind.VALIDATION, dispense.errorKind());
+
+        var purchase = PurchasingService.receiveFromFormResult(1, null, 1,
+                "not-a-quantity", "2.00", "tester");
+        assertFalse(purchase.isSuccess());
+        assertEquals(ServiceResult.ErrorKind.VALIDATION, purchase.errorKind());
+    }
+
     @Test void inventoryServiceRejectsInvalidFormAmountsBeforePersistence() {
         assertThrows(IllegalArgumentException.class, () ->
                 InventoryService.addFromForm("Medicine","10 mg","not-money","5","B-1",
