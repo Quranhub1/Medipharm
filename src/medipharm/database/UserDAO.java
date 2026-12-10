@@ -57,6 +57,24 @@ public final class UserDAO {
                     return null;
                 }
 
+                // Upgrade a legacy PBKDF2 hash (or an outdated Argon2id cost profile)
+                // on successful authentication, inside the same transaction.
+                if (PasswordHasher.needsRehash(hash)) {
+                    String upgradedSalt = PasswordHasher.newSalt();
+                    String upgradedHash = PasswordHasher.hash(password, upgradedSalt);
+                    try (PreparedStatement p = c.prepareStatement(
+                            "UPDATE users SET password_hash=?,password_salt=? WHERE id=?")) {
+                        p.setString(1, upgradedHash);
+                        p.setString(2, upgradedSalt);
+                        p.setInt(3, user.id);
+                        if (p.executeUpdate() != 1) {
+                            throw new SQLException("Password hash upgrade could not be saved.");
+                        }
+                    }
+                    audit(c, user.username, "PASSWORD_HASH_UPGRADED",
+                            "Legacy or outdated password hash upgraded to Argon2id.");
+                }
+
                 try (PreparedStatement p = c.prepareStatement(
                         "DELETE FROM login_attempts WHERE username_key=?")) {
                     p.setString(1, attemptKey);
