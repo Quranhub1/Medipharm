@@ -22,9 +22,27 @@ public final class InventoryService {
     public static List<medipharm.models.view.MedicineView> medicineViews() throws SQLException {
         return medicines().stream().map(medicine -> new medipharm.models.view.MedicineView(
                 medicine.getId(), medicine.getName(), medicine.getStrength(), medicine.getDosageForm(),
-                medicine.getBatch(), medicine.getExpiry(), medicine.getStock(), medicine.getPriceCents(),
-                medicine.getCostPriceCents(), medicine.getBarcode(), medicine.getCategory())).toList();
+                medicine.getBatch(), medicine.getExpiry(), medicine.getStock(), medicine.getLowStockLevel(),
+                medicine.getPriceCents(), medicine.getCostPriceCents(), medicine.getBarcode(), medicine.getCategory())).toList();
     }
+    /** Paged immutable inventory projection for JavaFX table consumers. */
+    public static List<medipharm.models.view.MedicineView> medicineViews(int page, int pageSize) throws SQLException {
+        return medicines(page, pageSize).stream().map(InventoryService::toView).toList();
+    }
+
+    /** Search results are projected before reaching the JavaFX table. */
+    public static List<medipharm.models.view.MedicineView> searchViews(String query, int page, int pageSize)
+            throws SQLException {
+        return search(query, page, pageSize).stream().map(InventoryService::toView).toList();
+    }
+
+    private static medipharm.models.view.MedicineView toView(Medicine medicine) {
+        return new medipharm.models.view.MedicineView(medicine.getId(), medicine.getName(),
+                medicine.getStrength(), medicine.getDosageForm(), medicine.getBatch(), medicine.getExpiry(),
+                medicine.getStock(), medicine.getLowStockLevel(), medicine.getPriceCents(),
+                medicine.getCostPriceCents(), medicine.getBarcode(), medicine.getCategory());
+    }
+
     public static List<Medicine> medicines(int page, int pageSize) throws SQLException {
         return MedicineDAO.getMedicinesPage(page, pageSize);
     }
