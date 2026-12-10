@@ -20,7 +20,7 @@ The dashboard footer displays the version embedded in the built application. The
 - JavaFX 21.0.2
 - Maven
 - SQLite
-- PBKDF2 password hashing
+- Argon2id password hashing with transparent PBKDF2-SHA256 migration
 
 ## Application architecture
 
@@ -76,7 +76,7 @@ The application follows a layered structure:
 - Gross profit is not net profit; it does not deduct overheads such as rent, wages, utilities, or taxes.
 
 ### Security, roles, and pharmacy identity
-- Authenticate users with PBKDF2 password hashes and persistent per-username throttling: five failed attempts trigger a 15-minute lockout, including attempts against unknown usernames.
+- Authenticate users with Argon2id password hashes (64 MiB memory, three iterations, one lane) and persistent per-username throttling: five failed attempts trigger a 15-minute lockout, including attempts against unknown usernames. Existing PBKDF2-SHA256 hashes are verified during migration and upgraded to Argon2id automatically after successful login. Password-reset SQL generation uses the same Argon2id parameters and requires the Python package listed in `tools/requirements-password-reset.txt`.
 - Require passwords of at least 10 characters with an uppercase letter, a digit, and a symbol; prevent reuse of the current password and the previous five passwords.
 - Use wipeable `char[]` buffers at authentication and password hashing boundaries; clear password fields immediately after submission.
 - Generate an initial administrator credential file with owner-only POSIX permissions where supported; remove it after the bootstrap administrator's first successful login.
