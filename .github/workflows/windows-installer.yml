@@ -75,9 +75,10 @@ jobs:
             '--win-per-user-install',
             '--win-upgrade-uuid', '7c36f3d1-1c5a-4e6d-a0d2-5c85b3d12a41'
           )
-          if (Test-Path 'src/assets/medipharm.ico') {
-            $arguments += @('--icon', 'src/assets/medipharm.ico')
+          if (-not (Test-Path 'src/assets/medipharm.ico')) {
+            throw 'Required Medipharm application icon is missing: src/assets/medipharm.ico'
           }
+          $arguments += @('--icon', 'src/assets/medipharm.ico')
           jpackage @arguments
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $installer = Get-ChildItem 'target/installer' -Filter '*.exe' | Select-Object -First 1
