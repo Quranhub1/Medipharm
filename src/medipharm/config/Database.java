@@ -221,7 +221,7 @@ public final class Database {
 
         String escapedPath = target.toString().replace("'", "''");
         String rawKeyHex = new String(key, 2, key.length - 2);
-        String keyLiteral = "\\"x'" + rawKeyHex + "'\\"";
+        String keyLiteral = "\"x'" + rawKeyHex + "'\"";
         boolean restoreAutoCommit = source.getAutoCommit();
         boolean attached = false;
         if (restoreAutoCommit) source.setAutoCommit(false);
