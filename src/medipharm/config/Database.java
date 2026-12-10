@@ -522,6 +522,8 @@ public final class Database {
         if (backup.equals(DATABASE_FILE.toAbsolutePath().normalize()))
             throw new IllegalArgumentException("The live database cannot be restored over itself.");
 
+        boolean restartWalMaintenance = walMaintenance != null && !walMaintenance.isShutdown();
+        stopWalMaintenance();
         char[] key = getEncryptionKey().clone();
         Path convertedLegacyBackup = null;
         Path temporary = null;
@@ -570,6 +572,7 @@ public final class Database {
         } finally {
             if (convertedLegacyBackup != null) Files.deleteIfExists(convertedLegacyBackup);
             Arrays.fill(key, '\0');
+            if (restartWalMaintenance) startWalMaintenance();
         }
     }
 
