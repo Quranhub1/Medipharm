@@ -123,6 +123,16 @@ public final class InventoryService {
         TransactionManager.run(connection->{MedicineDAO.add(connection,medicine,lowStockThreshold);return null;});
     }
 
+    /** Typed alternative for controller boundaries; validation and system failures stay distinct. */
+    public static ServiceResult<Void> addFromFormResult(String name,String strength,String sellingPriceText,String stockText,
+                                   String batch,LocalDate expiry,String barcode,String category,
+                                   String buyingPriceText,String dosageForm) {
+        return ServiceResult.capture(() -> {
+            addFromForm(name,strength,sellingPriceText,stockText,batch,expiry,barcode,category,buyingPriceText,dosageForm);
+            return null;
+        });
+    }
+
     public static void add(Medicine medicine,int lowStockThreshold)throws SQLException{
         TransactionManager.run(connection->{MedicineDAO.add(connection,medicine,lowStockThreshold);return null;});
     }
