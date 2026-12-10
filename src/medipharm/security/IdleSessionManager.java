@@ -1,20 +1,37 @@
 package medipharm.security;
 
 import javafx.animation.PauseTransition;
+import javafx.collections.ListChangeListener;
 import javafx.event.EventHandler;
 import javafx.scene.Scene;
 import javafx.scene.input.InputEvent;
+import javafx.stage.Window;
 import javafx.util.Duration;
+
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Set;
 
 /**
  * Locks the authenticated desktop session after one hour without user input.
- * All methods must be called on the JavaFX Application Thread.
+ * Monitors the primary scene and JavaFX dialog windows so activity in modal
+ * workflows also resets the idle timer. All methods run on the JavaFX thread.
  */
 public final class IdleSessionManager implements AutoCloseable {
     public static final java.time.Duration IDLE_TIMEOUT = java.time.Duration.ofHours(1);
     private final PauseTransition timeout = new PauseTransition(Duration.seconds(IDLE_TIMEOUT.toSeconds()));
     private final EventHandler<InputEvent> activityHandler = event -> reset();
-    private Scene scene;
+    private final Set<Scene> monitoredScenes = Collections.newSetFromMap(new IdentityHashMap<>());
+    private final ListChangeListener<Window> windowListener = change -> {
+        while (change.next()) {
+            if (change.wasAdded()) {
+                for (Window window : change.getAddedSubList()) attach(window.getScene());
+            }
+            if (change.wasRemoved()) {
+                for (Window window : change.getRemoved()) detach(window.getScene());
+            }
+        }
+    };
     private Runnable onTimeout;
     private boolean closed;
 
@@ -22,7 +39,6 @@ public final class IdleSessionManager implements AutoCloseable {
         if (target == null) throw new IllegalArgumentException("A scene is required for idle monitoring.");
         if (timeoutAction == null) throw new IllegalArgumentException("A session-lock action is required.");
         stopMonitoring();
-        scene = target;
         onTimeout = timeoutAction;
         closed = false;
         timeout.setOnFinished(event -> {
@@ -31,8 +47,24 @@ public final class IdleSessionManager implements AutoCloseable {
                 onTimeout.run();
             }
         });
-        scene.addEventFilter(InputEvent.ANY, activityHandler);
+
+        // Attach to every existing window, then observe dialogs/windows opened later.
+        for (Window window : Window.getWindows()) attach(window.getScene());
+        attach(target);
+        Window.getWindows().addListener(windowListener);
         reset();
+    }
+
+    private void attach(Scene target) {
+        if (target != null && monitoredScenes.add(target)) {
+            target.addEventFilter(InputEvent.ANY, activityHandler);
+        }
+    }
+
+    private void detach(Scene target) {
+        if (target != null && monitoredScenes.remove(target)) {
+            target.removeEventFilter(InputEvent.ANY, activityHandler);
+        }
     }
 
     private void reset() {
@@ -42,8 +74,11 @@ public final class IdleSessionManager implements AutoCloseable {
 
     private void stopMonitoring() {
         timeout.stop();
-        if (scene != null) scene.removeEventFilter(InputEvent.ANY, activityHandler);
-        scene = null;
+        Window.getWindows().removeListener(windowListener);
+        for (Scene monitored : monitoredScenes) {
+            monitored.removeEventFilter(InputEvent.ANY, activityHandler);
+        }
+        monitoredScenes.clear();
     }
 
     @Override
