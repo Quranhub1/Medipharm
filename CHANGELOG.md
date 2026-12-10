@@ -1,13 +1,18 @@
 # Changelog
 
+## 1.2.4 — Inventory scale and date consistency
+
+- Keep database-level inventory search and paging; page display limits do not cap medicine or batch records.
+- Validate SQLite table and column identifiers before constructing schema DDL.
+- Use workstation-local calendar dates for inventory entry and expiry cutoffs.
+- Convert UTC sales, purchase, dispensing and audit timestamps to workstation-local time for display and daily reporting.
+
 ## 1.2.3 — Service-owned validation
 
 - Move form parsing and business validation for inventory, patients, POS, dispensing and purchasing from JavaFX controllers into application services.
 - Add connection-aware medicine DAO methods so inventory services own transaction boundaries.
 - Move dispensable batch filtering into the inventory service.
 - Preserve uncapped patient registry, 64-bit IDs and long-index paging from 1.2.2.
-
-# Changelog
 
 ## 1.2.2 — SQLite and architecture hardening
 

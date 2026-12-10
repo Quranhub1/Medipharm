@@ -104,7 +104,7 @@ public final class PurchasingService {
 
     public static List<medipharm.models.PurchaseRecord> recentPurchases(int limit) throws SQLException {
         List<medipharm.models.PurchaseRecord> out = new ArrayList<>();
-        String sql = "SELECT p.purchased_at,COALESCE(p.invoice_number,''),COALESCE(s.name,'Unspecified'),"
+        String sql = "SELECT datetime(p.purchased_at,'localtime'),COALESCE(p.invoice_number,''),COALESCE(s.name,'Unspecified'),"
                 + "m.name,p.quantity,p.unit_cost_cents,COALESCE(p.received_by,'') "
                 + "FROM purchases p JOIN medicines m ON m.id=p.medicine_id LEFT JOIN suppliers s ON s.id=p.supplier_id "
                 + "ORDER BY p.purchased_at DESC LIMIT ?";

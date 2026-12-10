@@ -6,6 +6,10 @@ Medipharm is a desktop pharmacy management system for day-to-day community pharm
 
 All persisted monetary values use integer minor units (cents) in the `*_cents` columns. MEDIPHARM migrates existing `REAL` money values to cents during startup, verifies the migrated data through the schema migration tests, and then drops the legacy floating-point columns. New databases are created with cents columns only. POS, dispensing, purchasing, inventory-cost, payment, and reporting queries read and write the integer columns; floating-point values are used only at UI/model boundaries for display compatibility.
 
+## Inventory scale and date handling
+
+Inventory search and paging operate at the database layer. The page size limits only the number of rows rendered at once; it does not cap the number of medicines or batches that can be stored. Patient and inventory totals use SQLite 64-bit counts. Calendar-date expiry rules use the workstation's local date. Transaction timestamps are stored in UTC and converted to workstation-local time when displayed or grouped into daily reports.
+
 
 ## Database encryption at rest
 
@@ -160,7 +164,7 @@ Administrators can review the latest account, inventory, dispensing, purchasing 
 
 ## Data storage and safety
 
-The runtime SQLite database is stored at ~/.medipharm/Medipharm.db. Startup applies additive schema migrations using CREATE TABLE IF NOT EXISTS and ALTER TABLE ADD COLUMN; existing medicines, patients, dispensing records, suppliers, purchases, and users are retained. Financial amounts are migrated to integer-cent columns with legacy decimal columns retained for compatibility. Sales checkout, dispensing, patient registration and purchase receiving use explicit transactions. WAL is configured once at startup and checkpointed at shutdown. The schema migration source of truth is `src/medipharm/config/Database.java`; a duplicate standalone schema snapshot is intentionally not maintained. The database directory can be relocated with the `medipharm.dataDir` Java system property or `MEDIPHARM_DATA_DIR` environment variable. Rotating local diagnostic logs are stored under `~/.medipharm/logs/` (or the configured data directory's `logs` subfolder).
+The runtime SQLite database is stored at ~/.medipharm/Medipharm.db. Startup applies additive schema migrations using CREATE TABLE IF NOT EXISTS and ALTER TABLE ADD COLUMN; existing medicines, patients, dispensing records, suppliers, purchases, and users are retained. Financial amounts are migrated to integer-cent columns and the legacy floating-point columns are removed after successful migration. Sales checkout, dispensing, patient registration and purchase receiving use explicit transactions. WAL is configured once at startup and checkpointed at shutdown. The schema migration source of truth is `src/medipharm/config/Database.java`; a duplicate standalone schema snapshot is intentionally not maintained. The database directory can be relocated with the `medipharm.dataDir` Java system property or `MEDIPHARM_DATA_DIR` environment variable. Rotating local diagnostic logs are stored under `~/.medipharm/logs/` (or the configured data directory's `logs` subfolder).
 
 Back up the database before deploying an application update. Existing historical transactions without stored unit-cost snapshots remain unknown-cost in profit reporting. Cash, card, and bank-transfer tenders are recorded locally; no external payment gateway is connected. Refund processing and mobile-money payment integration are not currently included.
 

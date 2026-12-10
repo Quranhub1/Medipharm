@@ -259,7 +259,7 @@ public final class SalesService {
         }
     }
     public static List<SaleRecord> salesBetween(LocalDate from,LocalDate to)throws SQLException{
-        List<SaleRecord> out=new ArrayList<>();String sql="SELECT id,receipt_no,cashier_username,total_cents,payment_method,status,created_at FROM sales WHERE date(created_at)>=date(?) AND date(created_at)<=date(?) ORDER BY created_at DESC";
+        List<SaleRecord> out=new ArrayList<>();String sql="SELECT id,receipt_no,cashier_username,total_cents,payment_method,status,datetime(created_at,'localtime') FROM sales WHERE date(created_at,'localtime')>=date(?) AND date(created_at,'localtime')<=date(?) ORDER BY created_at DESC";
         try(Connection c=Database.getConnection();PreparedStatement p=c.prepareStatement(sql)){p.setString(1,from.toString());p.setString(2,to.toString());try(ResultSet r=p.executeQuery()){while(r.next())out.add(new SaleRecord(r.getLong(1),r.getString(2),r.getString(3),medipharm.util.Money.fromMinorUnits(r.getLong(4)),r.getString(5),r.getString(6),r.getString(7)));}}return out;
     }
     public static String receipt(long id)throws SQLException{
@@ -268,7 +268,7 @@ public final class SalesService {
         StringBuilder rows = new StringBuilder();
         try (Connection c = Database.getConnection();
              PreparedStatement header = c.prepareStatement(
-                     "SELECT receipt_no,cashier_username,subtotal_cents,discount_cents,total_cents,amount_paid_cents,change_due_cents,payment_method,created_at FROM sales WHERE id=?")) {
+                     "SELECT receipt_no,cashier_username,subtotal_cents,discount_cents,total_cents,amount_paid_cents,change_due_cents,payment_method,datetime(created_at,'localtime') FROM sales WHERE id=?")) {
             header.setLong(1, id);
             try (ResultSet r = header.executeQuery()) {
                 if (!r.next()) throw new SQLException("Receipt not found.");
@@ -408,7 +408,7 @@ public final class SalesService {
                      SUM(CASE WHEN si.unit_cost_cents IS NULL THEN 1 ELSE 0 END) uncosted_lines,
                      SUM(CASE WHEN si.unit_cost_cents IS NOT NULL THEN si.quantity*si.unit_cost_cents ELSE 0 END) cogs_cents
               FROM sales s LEFT JOIN sale_items si ON si.sale_id=s.id
-              WHERE s.status='COMPLETED' AND date(s.created_at) BETWEEN date(?) AND date(?)
+              WHERE s.status='COMPLETED' AND date(s.created_at,'localtime') BETWEEN date(?) AND date(?)
               GROUP BY s.id,s.total_cents
             )
             SELECT COALESCE(SUM(total_cents),0) revenue_cents,
@@ -429,7 +429,7 @@ public final class SalesService {
                    COALESCE(SUM(CASE WHEN unit_cost_cents IS NOT NULL THEN total_cents ELSE 0 END),0) costed_revenue_cents,
                    COALESCE(SUM(CASE WHEN unit_cost_cents IS NULL THEN 1 ELSE 0 END),0) uncosted_count,
                    COALESCE(SUM(CASE WHEN unit_cost_cents IS NULL THEN total_cents ELSE 0 END),0) uncosted_revenue_cents
-            FROM dispensing WHERE date(dispensed_at) BETWEEN date(?) AND date(?)
+            FROM dispensing WHERE date(dispensed_at,'localtime') BETWEEN date(?) AND date(?)
             """;
         long dispensingRevenue,dispensingCogs,costedDispensingRevenue,dispensingUncostedRevenue,dispensingUncosted;
         try(Connection c=Database.getConnection();PreparedStatement p=c.prepareStatement(dispensingSql)){
@@ -446,8 +446,8 @@ public final class SalesService {
                 medipharm.util.Money.fromMinorUnits(dispensingUncostedRevenue));
     }
 
-    public static double salesTotal(LocalDate from,LocalDate to)throws SQLException{try(Connection c=Database.getConnection();PreparedStatement p=c.prepareStatement("SELECT COALESCE(SUM(total_cents),0) FROM sales WHERE status='COMPLETED' AND date(created_at) BETWEEN date(?) AND date(?)")){p.setString(1,from.toString());p.setString(2,to.toString());try(ResultSet r=p.executeQuery()){return r.next()?medipharm.util.Money.fromMinorUnits(r.getLong(1)):0;}}}
-    public static long salesCount(LocalDate from,LocalDate to)throws SQLException{try(Connection c=Database.getConnection();PreparedStatement p=c.prepareStatement("SELECT COUNT(*) FROM sales WHERE status='COMPLETED' AND date(created_at) BETWEEN date(?) AND date(?)")){p.setString(1,from.toString());p.setString(2,to.toString());try(ResultSet r=p.executeQuery()){return r.next()?r.getLong(1):0;}}}
+    public static double salesTotal(LocalDate from,LocalDate to)throws SQLException{try(Connection c=Database.getConnection();PreparedStatement p=c.prepareStatement("SELECT COALESCE(SUM(total_cents),0) FROM sales WHERE status='COMPLETED' AND date(created_at,'localtime') BETWEEN date(?) AND date(?)")){p.setString(1,from.toString());p.setString(2,to.toString());try(ResultSet r=p.executeQuery()){return r.next()?medipharm.util.Money.fromMinorUnits(r.getLong(1)):0;}}}
+    public static long salesCount(LocalDate from,LocalDate to)throws SQLException{try(Connection c=Database.getConnection();PreparedStatement p=c.prepareStatement("SELECT COUNT(*) FROM sales WHERE status='COMPLETED' AND date(created_at,'localtime') BETWEEN date(?) AND date(?)")){p.setString(1,from.toString());p.setString(2,to.toString());try(ResultSet r=p.executeQuery()){return r.next()?r.getLong(1):0;}}}
     private static void audit(Connection c,String user,String action,String details)throws SQLException{try(PreparedStatement p=c.prepareStatement("INSERT INTO audit_log(username,action,details) VALUES(?,?,?)")){p.setString(1,user);p.setString(2,action);p.setString(3,details);p.executeUpdate();}}
     private static double round(double n){return Math.round(n*100.0)/100.0;}
 }

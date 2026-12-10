@@ -27,13 +27,13 @@ public final class OverviewService {
         try (Connection c = Database.getConnection()) {
             String medicines = count(c, "SELECT COUNT(*) FROM medicines WHERE deleted_at IS NULL");
             String lowStock = count(c, "SELECT COUNT(*) FROM medicines WHERE deleted_at IS NULL AND stock<=low_stock_level");
-            String expiry = count(c, "SELECT COUNT(*) FROM medicines WHERE deleted_at IS NULL AND expiry IS NOT NULL AND date(expiry)<=date('now','+30 days')");
+            String expiry = count(c, "SELECT COUNT(*) FROM medicines WHERE deleted_at IS NULL AND expiry IS NOT NULL AND date(expiry)<=date(?)", today.plusDays(30).toString());
             String patients = count(c, "SELECT COUNT(*) FROM patients");
             String units = count(c, "SELECT COALESCE(SUM(stock),0) FROM medicines WHERE deleted_at IS NULL");
             return new Snapshot(salesToday, transactions, medicines, lowStock, expiry, patients, units,
                     String.format(Locale.ROOT, "%.2f", profit.knownGrossProfit()),
                     profit.uncostedTransactions() + " transaction(s)",
-                    recentSales(c), topMedicines(c), expiryAlerts(c), salesTrend(c), categoryStock(c));
+                    recentSales(c), topMedicines(c), expiryAlerts(c,today.plusDays(60)), salesTrend(c), categoryStock(c));
         }
     }
 
@@ -43,9 +43,16 @@ public final class OverviewService {
         }
     }
 
+    private static String count(Connection c,String sql,String parameter)throws SQLException {
+        try(PreparedStatement p=c.prepareStatement(sql)) {
+            p.setString(1,parameter);
+            try(ResultSet r=p.executeQuery()){return r.next()?r.getString(1):"0";}
+        }
+    }
+
     private static List<String> recentSales(Connection c) throws SQLException {
         List<String> rows = new ArrayList<>();
-        String sql = "SELECT receipt_no,cashier_username,total_cents,status,created_at FROM sales ORDER BY id DESC LIMIT 8";
+        String sql = "SELECT receipt_no,cashier_username,total_cents,status,datetime(created_at,'localtime') FROM sales ORDER BY id DESC LIMIT 8";
         try (PreparedStatement p = c.prepareStatement(sql); ResultSet r = p.executeQuery()) {
             while (r.next()) rows.add(r.getString(1) + " | " + r.getString(2) + " | "
                     + String.format(Locale.ROOT, "%.2f", medipharm.util.Money.fromMinorUnits(r.getLong(3))) + " | " + r.getString(4) + " | " + r.getString(5));
@@ -65,21 +72,24 @@ public final class OverviewService {
         return rows;
     }
 
-    private static List<String> expiryAlerts(Connection c) throws SQLException {
+    private static List<String> expiryAlerts(Connection c,LocalDate cutoff) throws SQLException {
         List<String> rows = new ArrayList<>();
         String sql = "SELECT name,batch,expiry,stock FROM medicines WHERE deleted_at IS NULL AND expiry IS NOT NULL "
-                + "AND date(expiry)<=date('now','+60 days') ORDER BY date(expiry) LIMIT 12";
-        try (PreparedStatement p = c.prepareStatement(sql); ResultSet r = p.executeQuery()) {
-            while (r.next()) rows.add(r.getString(1) + " | Batch " + Objects.toString(r.getString(2), "-")
-                    + " | " + r.getString(3) + " | Qty " + r.getInt(4));
+                + "AND date(expiry)<=date(?) ORDER BY date(expiry) LIMIT 12";
+        try (PreparedStatement p = c.prepareStatement(sql)) {
+            p.setString(1,cutoff.toString());
+            try(ResultSet r=p.executeQuery()) {
+                while (r.next()) rows.add(r.getString(1) + " | Batch " + Objects.toString(r.getString(2), "-")
+                        + " | " + r.getString(3) + " | Qty " + r.getInt(4));
+            }
         }
         return rows;
     }
 
     private static Map<LocalDate, Double> salesTrend(Connection c) throws SQLException {
         Map<LocalDate, Double> totals = new HashMap<>();
-        String sql = "SELECT date(created_at) day,SUM(total_cents)/100.0 total FROM sales WHERE status='COMPLETED' "
-                + "AND date(created_at)>=date('now','-6 days') GROUP BY date(created_at)";
+        String sql = "SELECT date(created_at,'localtime') day,SUM(total_cents)/100.0 total FROM sales WHERE status='COMPLETED' "
+                + "AND date(created_at,'localtime')>=date('now','localtime','-6 days') GROUP BY date(created_at,'localtime')";
         try (PreparedStatement p = c.prepareStatement(sql); ResultSet r = p.executeQuery()) {
             while (r.next()) totals.put(LocalDate.parse(r.getString(1)), r.getDouble(2));
         }
