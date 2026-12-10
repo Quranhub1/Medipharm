@@ -9,7 +9,7 @@ import java.util.*;
 
 public final class MedicineDAO {
     private MedicineDAO() {}
-    private static final String SELECT = "SELECT id,name,strength,price,stock,voucher,batch,expiry,entry_date,barcode,category,cost_price,dosage_form,price_cents,cost_price_cents,low_stock_level FROM medicines WHERE deleted_at IS NULL";
+    private static final String SELECT = "SELECT id,name,strength,stock,voucher,batch,expiry,entry_date,barcode,category,dosage_form,price_cents,cost_price_cents,low_stock_level FROM medicines WHERE deleted_at IS NULL";
     private static final String FEFO = " ORDER BY name,CASE WHEN expiry IS NULL OR expiry='' THEN 1 ELSE 0 END,date(expiry),batch,id";
 
     public static List<Medicine> getAllMedicines() throws SQLException { return query(SELECT + FEFO, null); }
@@ -82,13 +82,13 @@ public final class MedicineDAO {
         validate(m);
         if (lowStockLevel < 1 || lowStockLevel > 100000)
             throw new IllegalArgumentException("Low-stock threshold must be between 1 and 100000 units.");
-        String sql = "INSERT INTO medicines(name,strength,price,stock,voucher,batch,expiry,entry_date,barcode,category,cost_price,dosage_form,low_stock_level,price_cents,cost_price_cents) VALUES(?,?,?,?,?,?,?,COALESCE(?,CURRENT_DATE),?,?,?,?,?,?,?)";
+        String sql = "INSERT INTO medicines(name,strength,stock,voucher,batch,expiry,entry_date,barcode,category,dosage_form,low_stock_level,price_cents,cost_price_cents) VALUES(?,?,?,?,?,?,COALESCE(?,CURRENT_DATE),?,?,?,?,?,?)";
         try (PreparedStatement p=c.prepareStatement(sql)) {
-            p.setString(1,optionalName(m.getName()));p.setString(2,blank(m.getStrength()));p.setDouble(3,m.getPrice());
-            p.setInt(4,m.getStock());p.setString(5,blank(m.getVoucher()));p.setString(6,m.getBatch().trim());
-            p.setString(7,m.getExpiry());p.setString(8,m.getEntryDate());p.setString(9,blank(m.getBarcode()));
-            p.setString(10,blank(m.getCategory()));p.setDouble(11,m.getCostPrice());p.setString(12,m.getDosageForm().trim());
-            p.setInt(13,lowStockLevel);p.setLong(14,m.getPriceCents());p.setLong(15,m.getCostPriceCents());p.executeUpdate();
+            p.setString(1,optionalName(m.getName()));p.setString(2,blank(m.getStrength()));p.setInt(3,m.getStock());
+            p.setString(4,blank(m.getVoucher()));p.setString(5,m.getBatch().trim());p.setString(6,m.getExpiry());
+            p.setString(7,m.getEntryDate());p.setString(8,blank(m.getBarcode()));p.setString(9,blank(m.getCategory()));
+            p.setString(10,m.getDosageForm().trim());p.setInt(11,lowStockLevel);
+            p.setLong(12,m.getPriceCents());p.setLong(13,m.getCostPriceCents());p.executeUpdate();
         }
     }
 
@@ -97,13 +97,12 @@ public final class MedicineDAO {
     }
     public static void update(Connection c, Medicine m) throws SQLException {
         validate(m);
-        String sql="UPDATE medicines SET name=?,strength=?,price=?,stock=?,voucher=?,batch=?,expiry=?,barcode=?,category=?,cost_price=?,dosage_form=?,price_cents=?,cost_price_cents=? WHERE id=? AND deleted_at IS NULL";
+        String sql="UPDATE medicines SET name=?,strength=?,stock=?,voucher=?,batch=?,expiry=?,barcode=?,category=?,dosage_form=?,price_cents=?,cost_price_cents=? WHERE id=? AND deleted_at IS NULL";
         try(PreparedStatement p=c.prepareStatement(sql)){
-            p.setString(1,optionalName(m.getName()));p.setString(2,blank(m.getStrength()));p.setDouble(3,m.getPrice());
-            p.setInt(4,m.getStock());p.setString(5,blank(m.getVoucher()));p.setString(6,m.getBatch().trim());
-            p.setString(7,m.getExpiry());p.setString(8,blank(m.getBarcode()));p.setString(9,blank(m.getCategory()));
-            p.setDouble(10,m.getCostPrice());p.setString(11,m.getDosageForm().trim());p.setLong(12,m.getPriceCents());
-            p.setLong(13,m.getCostPriceCents());p.setInt(14,m.getId());
+            p.setString(1,optionalName(m.getName()));p.setString(2,blank(m.getStrength()));p.setInt(3,m.getStock());
+            p.setString(4,blank(m.getVoucher()));p.setString(5,m.getBatch().trim());p.setString(6,m.getExpiry());
+            p.setString(7,blank(m.getBarcode()));p.setString(8,blank(m.getCategory()));p.setString(9,m.getDosageForm().trim());
+            p.setLong(10,m.getPriceCents());p.setLong(11,m.getCostPriceCents());p.setInt(12,m.getId());
             if(p.executeUpdate()!=1)throw new SQLException("Medicine not found or archived.");
         }
     }
@@ -141,9 +140,9 @@ public final class MedicineDAO {
             try(ResultSet r=p.executeQuery()){
                 while(r.next()){
                     Medicine m=new Medicine(r.getInt("id"),r.getString("name"),r.getString("strength"),
-                            r.getDouble("price"),r.getInt("stock"),r.getString("voucher"),r.getString("batch"),
+                            0.0,r.getInt("stock"),r.getString("voucher"),r.getString("batch"),
                             r.getString("expiry"),r.getString("entry_date"),r.getString("barcode"),r.getString("category"),
-                            r.getDouble("cost_price"),r.getString("dosage_form"));
+                            0.0,r.getString("dosage_form"));
                     m.setPriceCents(r.getLong("price_cents"));m.setCostPriceCents(r.getLong("cost_price_cents"));
                     m.setLowStockLevel(r.getInt("low_stock_level"));list.add(m);
                 }
