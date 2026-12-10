@@ -36,7 +36,7 @@ public final class DatabaseKeyStore {
      */
     public static char[] loadOrCreate(Path databaseFile) throws SQLException {
         if (databaseFile == null) throw new IllegalArgumentException("Database path is required.");
-        if (Boolean.getBoolean("medipharm.testMode")) return testKey();
+        if (Boolean.getBoolean("medipharm.testMode") && isJUnitTestRuntime()) return testKey();
 
         final boolean plaintextOrMissing;
         try {
@@ -106,6 +106,15 @@ public final class DatabaseKeyStore {
             return MessageDigest.isEqual(SQLITE_HEADER, header);
         } finally {
             Arrays.fill(header, (byte) 0);
+        }
+    }
+
+    private static boolean isJUnitTestRuntime() {
+        try {
+            Class.forName("org.junit.jupiter.api.Test", false, DatabaseKeyStore.class.getClassLoader());
+            return true;
+        } catch (ClassNotFoundException | LinkageError unavailable) {
+            return false;
         }
     }
 
