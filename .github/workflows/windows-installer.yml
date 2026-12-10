@@ -2,7 +2,7 @@ name: Windows installer
 
 on:
   push:
-    branches: [main, hardening/**]
+    branches: [main]
     tags: ['v*']
   pull_request:
     branches: [main]
