@@ -49,11 +49,13 @@ public final class SqlCipherNative {
         Path parent = targetPath.getParent();
         if (parent != null) Files.createDirectories(parent);
 
-        byte[] sourceKeyBytes = sourceKey == null ? null : decodeRawKey(sourceKey);
-        byte[] targetKeyBytes = decodeRawKey(targetKey);
+        byte[] sourceKeyBytes = null;
+        byte[] targetKeyBytes = null;
         long[] handle = new long[1];
         Exception failure = null;
         try {
+            sourceKeyBytes = sourceKey == null ? null : decodeRawKey(sourceKey);
+            targetKeyBytes = decodeRawKey(targetKey);
             SQLITE.openV2(sourcePath.toString(), SQLITE_OPEN_READWRITE | SQLITE_OPEN_FULLMUTEX, handle);
             if (handle[0] == 0L) throw new SQLException("SQLCipher could not open the source database.");
 
@@ -81,7 +83,7 @@ public final class SqlCipherNative {
                 }
             }
             if (sourceKeyBytes != null) Arrays.fill(sourceKeyBytes, (byte) 0);
-            Arrays.fill(targetKeyBytes, (byte) 0);
+            if (targetKeyBytes != null) Arrays.fill(targetKeyBytes, (byte) 0);
         }
     }
 
