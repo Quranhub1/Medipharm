@@ -35,6 +35,14 @@ public final class PatientService {
         TransactionManager.run(connection -> { PatientDAO.add(connection, patient); return null; });
     }
 
+    /** Typed alternative for UI/API callers that need validation-vs-system error handling. */
+    public static ServiceResult<Void> registerResult(Patient patient) {
+        return ServiceResult.capture(() -> {
+            register(patient);
+            return null;
+        });
+    }
+
     public static void registerFromForm(String patientNumber,String fullName,String phone,String ageText,
                                         String sex,String allergies,String notes) throws SQLException {
         Integer age=null;
