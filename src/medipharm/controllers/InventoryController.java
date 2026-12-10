@@ -168,23 +168,23 @@ public class InventoryController implements UserAwareController {
     }
 
     @FXML private void handleAdd() {
-        try {
-            InventoryService.addFromForm(nameField.getText(),strengthField.getText(),priceField.getText(),
-                    stockField.getText(),batchField.getText(),expiryPicker.getValue(),barcodeField.getText(),
-                    categoryCombo.getValue(),costPriceField.getText(),dosageFormCombo.getValue());
-            clear();
-            currentPage = 0;
-            loadMedicines();
-            statusLabel.setText("Medicine / batch added successfully.");
-            NotificationDialog.success("Medicine / batch added successfully.", "Medicine added");
-        } catch (IllegalArgumentException e) {
-            statusLabel.setText(e.getMessage());
-            NotificationDialog.warning(e.getMessage(),"Check medicine details");
-        } catch (Exception e) {
-            AppLogger.error("Save medicine / batch",e);
-            statusLabel.setText("The inventory operation failed. Please check the details and try again.");
-            NotificationDialog.error("The inventory operation failed. Please try again.","Operation failed");
+        var result = InventoryService.addFromFormResult(nameField.getText(),strengthField.getText(),priceField.getText(),
+                stockField.getText(),batchField.getText(),expiryPicker.getValue(),barcodeField.getText(),
+                categoryCombo.getValue(),costPriceField.getText(),dosageFormCombo.getValue());
+        if (!result.isSuccess()) {
+            statusLabel.setText(result.message());
+            if (result.errorKind() == medipharm.services.ServiceResult.ErrorKind.VALIDATION) {
+                NotificationDialog.warning(result.message(), "Check medicine details");
+            } else {
+                NotificationDialog.error(result.message(), "Inventory operation failed");
+            }
+            return;
         }
+        clear();
+        currentPage = 0;
+        loadMedicines();
+        statusLabel.setText("Medicine / batch added successfully.");
+        NotificationDialog.success("Medicine / batch added successfully.", "Medicine added");
     }
 
     private void clear() {
