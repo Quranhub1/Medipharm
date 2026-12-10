@@ -22,6 +22,14 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+      - name: Restore dependency-check vulnerability database
+        uses: actions/cache@v4
+        with:
+          path: .dependency-check-data
+          key: dependency-check-${{ runner.os }}-${{ hashFiles('pom.xml') }}-${{ github.run_id }}
+          restore-keys: |
+            dependency-check-${{ runner.os }}-${{ hashFiles('pom.xml') }}-
+            dependency-check-${{ runner.os }}-
       - name: Scan Maven dependencies for known vulnerabilities
         env:
           NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
@@ -33,13 +41,33 @@ jobs:
             org.owasp:dependency-check-maven:12.1.0:check
             -DfailBuildOnCVSS=8.0
             -Dformats=HTML,JSON
+            "-DdataDirectory=$GITHUB_WORKSPACE/.dependency-check-data"
           )
           if [ -n "$NVD_API_KEY" ]; then
             args+=("-DnvdApiKey=$NVD_API_KEY")
           else
-            echo "::warning::NVD_API_KEY is not configured. NVD updates may be slow or rate-limited."
+            echo "::warning::NVD_API_KEY is not configured. Add it as a repository Actions secret to avoid NVD rate limits."
           fi
-          mvn "${args[@]}"
+
+          for attempt in 1 2 3; do
+            echo "Dependency scan attempt $attempt of 3"
+            if mvn "${args[@]}" 2>&1 | tee dependency-check.log; then
+              exit 0
+            fi
+
+            if ! grep -Eq 'NVD Returned Status Code: (429|5[0-9]{2})|Error updating the NVD Data' dependency-check.log; then
+              echo "Dependency analysis failed for a reason other than a transient NVD response. Not retrying."
+              exit 1
+            fi
+
+            if [ "$attempt" -lt 3 ]; then
+              echo "NVD temporarily unavailable; retrying after 45 seconds."
+              sleep 45
+            fi
+          done
+
+          echo "Dependency scan could not complete because the NVD service remained unavailable."
+          exit 1
       - name: Upload dependency report
         if: always()
         uses: actions/upload-artifact@v4
