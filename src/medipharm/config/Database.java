@@ -17,6 +17,7 @@ import java.sql.*;
 import java.util.*;
 
 public final class Database {
+    private static final int CURRENT_SCHEMA_VERSION = 1;
     private static volatile Path DATA_DIR = resolveDataDirectory();
     private static volatile Path DATABASE_FILE = DATA_DIR.resolve("Medipharm.db");
     private static volatile SelektDataSource dataSource;
@@ -279,8 +280,32 @@ public final class Database {
             s.executeUpdate("CREATE INDEX IF NOT EXISTS idx_sale_items_sale ON sale_items(sale_id)");
             createUpdatedAtTriggers(c);
             migrateLegacyUsers(c);bootstrapAdministrator(c);
+            // Record the baseline schema only after every startup migration succeeds.
+            // Future schema changes must increment CURRENT_SCHEMA_VERSION and add their
+            // migration before advancing this marker.
+            s.executeUpdate("CREATE TABLE IF NOT EXISTS schema_version(version INTEGER PRIMARY KEY,applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
+            recordSchemaVersion(c, CURRENT_SCHEMA_VERSION);
         }
     }
+    /**
+     * Keeps a monotonic schema-version history. This marker is written only after
+     * all schema creation and data migrations in initialize() have completed.
+     */
+    private static void recordSchemaVersion(Connection connection, int version) throws SQLException {
+        int current = 0;
+        try (Statement query = connection.createStatement();
+             ResultSet result = query.executeQuery("SELECT COALESCE(MAX(version),0) FROM schema_version")) {
+            if (result.next()) current = result.getInt(1);
+        }
+        if (current < version) {
+            try (PreparedStatement insert = connection.prepareStatement(
+                    "INSERT INTO schema_version(version,applied_at) VALUES(?,CURRENT_TIMESTAMP)")) {
+                insert.setInt(1, version);
+                insert.executeUpdate();
+            }
+        }
+    }
+
     /** Migrate legacy REAL values to cents and drop the old columns atomically. */
     private static void migrateAndDropLegacyMoneyColumns(Connection c) throws SQLException {
         boolean ownsTransaction = c.getAutoCommit();
