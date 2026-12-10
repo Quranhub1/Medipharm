@@ -129,26 +129,20 @@ public final class UserDAO {
     }
 
     private static void recordFailure(Connection c, String key) throws SQLException {
-        int attempts = 0;
-        try (PreparedStatement p = c.prepareStatement(
-                "SELECT failed_attempts FROM login_attempts WHERE username_key=?")) {
-            p.setString(1, key);
-            try (ResultSet r = p.executeQuery()) {
-                if (r.next()) attempts = r.getInt(1);
-            }
-        }
-        attempts++;
-        String lockedUntil = attempts >= MAX_FAILED_ATTEMPTS
-                ? Instant.now().plusSeconds(LOCKOUT_MINUTES * 60).toString() : null;
+        // Increment and apply the threshold in one SQLite statement. This avoids
+        // lost updates when two login attempts arrive concurrently.
+        String now = Instant.now().toString();
+        String lockedUntil = Instant.now().plusSeconds(LOCKOUT_MINUTES * 60).toString();
         try (PreparedStatement p = c.prepareStatement(
                 "INSERT INTO login_attempts(username_key,failed_attempts,locked_until,last_attempt_at) "
-                        + "VALUES(?,?,?,?) ON CONFLICT(username_key) DO UPDATE SET "
-                        + "failed_attempts=excluded.failed_attempts,locked_until=excluded.locked_until,"
-                        + "last_attempt_at=excluded.last_attempt_at")) {
+                        + "VALUES(?,1,NULL,?) ON CONFLICT(username_key) DO UPDATE SET "
+                        + "failed_attempts=login_attempts.failed_attempts+1,"
+                        + "locked_until=CASE WHEN login_attempts.failed_attempts+1>=? "
+                        + "THEN ? ELSE NULL END,last_attempt_at=excluded.last_attempt_at")) {
             p.setString(1, key);
-            p.setInt(2, attempts);
-            p.setString(3, lockedUntil);
-            p.setString(4, Instant.now().toString());
+            p.setString(2, now);
+            p.setInt(3, MAX_FAILED_ATTEMPTS);
+            p.setString(4, lockedUntil);
             p.executeUpdate();
         }
     }
