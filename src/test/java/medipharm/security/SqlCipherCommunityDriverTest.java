@@ -71,12 +71,26 @@ class SqlCipherCommunityDriverTest {
                 assertFalse(result.next());
                 try (ResultSet version = statement.executeQuery("SELECT sqlite_version()")) {
                     assertTrue(version.next(), "The embedded SQLite engine must report its version.");
-                    System.out.println("Embedded SQLite engine version: " + version.getString(1));
+                    String sqliteVersion = version.getString(1);
+                    System.out.println("Embedded SQLite engine version: " + sqliteVersion);
+                    assertTrue(compareVersions(sqliteVersion, "3.54.1") >= 0,
+                            "SQLCipher must bundle SQLite 3.54.1 or newer to include current security fixes.");
                 }
             }
         } finally {
             correctKeyDataSource.close();
         }
+    }
+
+    private static int compareVersions(String actual, String required) {
+        String[] a = actual.split("\\.");
+        String[] r = required.split("\\.");
+        for (int i = 0; i < Math.max(a.length, r.length); i++) {
+            int av = i < a.length ? Integer.parseInt(a[i]) : 0;
+            int rv = i < r.length ? Integer.parseInt(r[i]) : 0;
+            if (av != rv) return Integer.compare(av, rv);
+        }
+        return 0;
     }
 
     private static SelektDataSource open(Path database, String encodedKey) throws SQLException {
