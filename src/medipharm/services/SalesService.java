@@ -216,14 +216,9 @@ public final class SalesService {
                 long changeCents=paidCents-totalCents;
                 String receipt="MP-"+LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE)+"-"+UUID.randomUUID().toString().substring(0,8).toUpperCase(Locale.ROOT);
                 long id;
-                try(PreparedStatement p=c.prepareStatement("INSERT INTO sales(receipt_no,cashier_user_id,cashier_username,subtotal,discount,total,amount_paid,change_due,payment_method,status,subtotal_cents,discount_cents,total_cents,amount_paid_cents,change_due_cents) VALUES(?,?,?,?,?,?,?,?,?,'COMPLETED',?,?,?,?,?)",Statement.RETURN_GENERATED_KEYS)){
-                    p.setString(1,receipt);p.setInt(2,cashier.id);p.setString(3,cashier.username);
-                    p.setDouble(4,medipharm.util.Money.fromMinorUnits(subtotalCents));
-                    p.setDouble(5,medipharm.util.Money.fromMinorUnits(discountCents));
-                    p.setDouble(6,medipharm.util.Money.fromMinorUnits(totalCents));
-                    p.setDouble(7,medipharm.util.Money.fromMinorUnits(paidCents));
-                    p.setDouble(8,medipharm.util.Money.fromMinorUnits(changeCents));p.setString(9,paymentMethod);
-                    p.setLong(10,subtotalCents);p.setLong(11,discountCents);p.setLong(12,totalCents);p.setLong(13,paidCents);p.setLong(14,changeCents);
+                try(PreparedStatement p=c.prepareStatement("INSERT INTO sales(receipt_no,cashier_user_id,cashier_username,payment_method,status,subtotal_cents,discount_cents,total_cents,amount_paid_cents,change_due_cents) VALUES(?,?,?,?,'COMPLETED',?,?,?,?,?)",Statement.RETURN_GENERATED_KEYS)){
+                    p.setString(1,receipt);p.setInt(2,cashier.id);p.setString(3,cashier.username);p.setString(4,paymentMethod);
+                    p.setLong(5,subtotalCents);p.setLong(6,discountCents);p.setLong(7,totalCents);p.setLong(8,paidCents);p.setLong(9,changeCents);
                     p.executeUpdate();try(ResultSet k=p.getGeneratedKeys()){if(!k.next())throw new SQLException("Could not create sale record.");id=k.getLong(1);}
                 }
                 for(SaleLine line:cart){
@@ -239,18 +234,16 @@ public final class SalesService {
                         if(p.executeUpdate()!=1)throw new SQLException("Stock changed during checkout. Refresh and retry.");
                     }
                     long lineTotalCents=Math.multiplyExact(priceCents,(long)line.getQuantity());
-                    try(PreparedStatement p=c.prepareStatement("INSERT INTO sale_items(sale_id,medicine_id,medicine_name,strength,batch,quantity,unit_price,line_total,unit_cost,unit_price_cents,line_total_cents,unit_cost_cents) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)")){
+                    try(PreparedStatement p=c.prepareStatement("INSERT INTO sale_items(sale_id,medicine_id,medicine_name,strength,batch,quantity,unit_price_cents,line_total_cents,unit_cost_cents) VALUES(?,?,?,?,?,?,?,?,?)")){
                         p.setLong(1,id);p.setInt(2,line.getMedicineId());p.setString(3,name);p.setString(4,strength);p.setString(5,batch);p.setInt(6,line.getQuantity());
-                        p.setDouble(7,medipharm.util.Money.fromMinorUnits(priceCents));
-                        p.setDouble(8,medipharm.util.Money.fromMinorUnits(lineTotalCents));
+                        p.setLong(7,priceCents);p.setLong(8,lineTotalCents);
                         Long unitCost=unitCosts.get(line.getMedicineId());
-                        if(unitCost==null){p.setNull(9,Types.REAL);p.setNull(12,Types.INTEGER);}
-                        else{p.setDouble(9,medipharm.util.Money.fromMinorUnits(unitCost));p.setLong(12,unitCost);}
-                        p.setLong(10,priceCents);p.setLong(11,lineTotalCents);p.executeUpdate();
+                        if(unitCost==null)p.setNull(9,Types.INTEGER);else p.setLong(9,unitCost);
+                        p.executeUpdate();
                     }
                 }
-                try(PreparedStatement p=c.prepareStatement("INSERT INTO sale_payments(sale_id,payment_method,amount,amount_cents) VALUES(?,?,?,?)")){
-                    p.setLong(1,id);p.setString(2,paymentMethod);p.setDouble(3,medipharm.util.Money.fromMinorUnits(totalCents));p.setLong(4,totalCents);p.executeUpdate();
+                try(PreparedStatement p=c.prepareStatement("INSERT INTO sale_payments(sale_id,payment_method,amount_cents) VALUES(?,?,?)")){
+                    p.setLong(1,id);p.setString(2,paymentMethod);p.setLong(3,totalCents);p.executeUpdate();
                 }
                 audit(c,cashier.username,"POS_SALE","sale_id="+id+"; receipt="+receipt+"; total_cents="+totalCents);
                 c.commit();
