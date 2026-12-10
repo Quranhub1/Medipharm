@@ -98,19 +98,21 @@ public class PatientsController {
         saveInProgress=true;
         if(savePatientButton!=null)savePatientButton.setDisable(true);
         try{
-            PatientService.registerFromForm(numberField.getText(),nameField.getText(),phoneField.getText(),
+            var result = PatientService.registerFromFormResult(numberField.getText(),nameField.getText(),phoneField.getText(),
                     ageField.getText(),sexBox.getValue(),allergiesArea.getText(),notesArea.getText());
+            if (!result.isSuccess()) {
+                statusLabel.setText(result.message());
+                if (result.errorKind() == medipharm.services.ServiceResult.ErrorKind.VALIDATION) {
+                    NotificationDialog.warning(result.message(), "Check patient details");
+                } else {
+                    NotificationDialog.error(result.message(), "Patient operation failed");
+                }
+                return;
+            }
             clear();
             load();
             statusLabel.setText("Patient registered successfully. The registry has no patient-count limit.");
             NotificationDialog.success("Patient registered successfully.","Patient registered");
-        }catch(IllegalArgumentException error){
-            statusLabel.setText(error.getMessage());
-            NotificationDialog.warning(error.getMessage(),"Check patient details");
-        }catch(Exception error){
-            AppLogger.error("Save patient",error);
-            statusLabel.setText("The patient operation failed. Please check the details and try again.");
-            NotificationDialog.error("The patient operation failed. Please try again.","Operation failed");
         }finally{
             Platform.runLater(()->{
                 saveInProgress=false;
