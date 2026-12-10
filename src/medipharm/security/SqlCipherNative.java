@@ -22,7 +22,16 @@ import java.util.HexFormat;
 public final class SqlCipherNative {
     private static final int SQLITE_OPEN_READWRITE = 0x00000002;
     private static final int SQLITE_OPEN_FULLMUTEX = 0x00010000;
-    private static final SQLite SQLITE = new SQLite(ExternalSQLiteKt.externalSQLiteSingleton());
+    private static final SQLite SQLITE = createSQLite();
+
+    private static SQLite createSQLite() {
+        try {
+            SelektNativeLibraryLoader.prepare();
+        } catch (SQLException failure) {
+            throw new ExceptionInInitializerError(failure);
+        }
+        return new SQLite(ExternalSQLiteKt.externalSQLiteSingleton());
+    }
 
     private SqlCipherNative() {}
 
