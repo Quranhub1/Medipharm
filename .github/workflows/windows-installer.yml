@@ -179,6 +179,123 @@ jobs:
           if (-not $installer) { throw 'jpackage did not produce a Windows installer.' }
           Get-FileHash $installer.FullName -Algorithm SHA256 | Format-List | Out-String | Write-Host
 
+      - name: Install and verify the Windows installer end-to-end
+        shell: pwsh
+        timeout-minutes: 10
+        run: |
+          $installer = Get-ChildItem 'target/installer' -Filter '*.exe' | Select-Object -First 1
+          if (-not $installer) { throw 'Installer executable is missing; installation test cannot run.' }
+
+          $installLog = Join-Path $env:RUNNER_TEMP 'medipharm-installer-install.log'
+          $arguments = @('/quiet', '/norestart', '/log', $installLog)
+          Write-Host "Running unattended installer: $($installer.FullName)"
+          $process = Start-Process -FilePath $installer.FullName -ArgumentList $arguments -PassThru
+          if (-not $process.WaitForExit(300000)) {
+            try { $process.Kill() } catch {}
+            $logTail = if (Test-Path $installLog) { (Get-Content $installLog -Tail 100 | Out-String) } else { 'Installer did not create a log.' }
+            throw ("MEDIPHARM installer did not finish within five minutes. Installer log: $installLog" + [Environment]::NewLine + $logTail)
+          }
+          $process.Refresh()
+          $exitCode = $process.ExitCode
+          if ($exitCode -notin @(0, 3010)) {
+            $logTail = if (Test-Path $installLog) { (Get-Content $installLog -Tail 120 | Out-String) } else { 'Installer did not create a log.' }
+            throw ("MEDIPHARM installer failed with exit code $exitCode. Installer log: $installLog" + [Environment]::NewLine + $logTail)
+          }
+          Write-Host "Installer completed successfully with exit code $exitCode."
+
+          $uninstallPaths = @(
+            'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*',
+            'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*',
+            'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*'
+          )
+          $uninstallEntries = Get-ItemProperty $uninstallPaths -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -match '^Medipharm' }
+          $installedExe = $null
+          foreach ($entry in $uninstallEntries) {
+            if ($entry.InstallLocation) {
+              $candidate = Join-Path $entry.InstallLocation 'Medipharm.exe'
+              if (Test-Path $candidate) { $installedExe = $candidate; break }
+            }
+            if ($entry.DisplayIcon) {
+              $candidate = ($entry.DisplayIcon -replace ',\d+
+        if: github.event_name != 'pull_request' && steps.build.outcome == 'success'
+        shell: pwsh
+        env:
+          WINDOWS_CODESIGN_CERT_BASE64: ${{ secrets.WINDOWS_CODESIGN_CERT_BASE64 }}
+          WINDOWS_CODESIGN_CERT_PASSWORD: ${{ secrets.WINDOWS_CODESIGN_CERT_PASSWORD }}
+          WINDOWS_CODESIGN_TIMESTAMP_URL: ${{ vars.WINDOWS_CODESIGN_TIMESTAMP_URL }}
+        run: |
+          $installer = Get-ChildItem 'target/installer' -Filter '*.exe' | Select-Object -First 1
+          if (-not $installer) { throw 'Installer not found for signing.' }
+          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CODESIGN_CERT_BASE64) -or
+              [string]::IsNullOrWhiteSpace($env:WINDOWS_CODESIGN_CERT_PASSWORD)) {
+            Write-Warning 'No trusted code-signing certificate configured; publishing the installer unsigned.'
+          } else {
+          $certificatePath = Join-Path $env:RUNNER_TEMP 'medipharm-codesign.pfx'
+          try {
+            [IO.File]::WriteAllBytes($certificatePath, [Convert]::FromBase64String($env:WINDOWS_CODESIGN_CERT_BASE64))
+            $signTool = (Get-Command signtool.exe -ErrorAction SilentlyContinue).Source
+            if (-not $signTool) {
+              $signTool = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin' -Filter signtool.exe -Recurse -ErrorAction SilentlyContinue |
+                Where-Object { $_.Directory.Name -eq 'x64' } |
+                Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
+            }
+            if (-not $signTool) { throw 'Windows SDK signtool.exe was not found on the runner.' }
+            $timestamp = if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CODESIGN_TIMESTAMP_URL)) {
+              'http://timestamp.digicert.com'
+            } else { $env:WINDOWS_CODESIGN_TIMESTAMP_URL }
+            & $signTool sign /fd SHA256 /td SHA256 /tr $timestamp /f $certificatePath /p $env:WINDOWS_CODESIGN_CERT_PASSWORD $installer.FullName
+            if ($LASTEXITCODE -ne 0) { throw 'signtool failed to sign the installer.' }
+            & $signTool verify /pa /v $installer.FullName
+            if ($LASTEXITCODE -ne 0) { throw 'The signed installer failed Authenticode verification.' }
+            "INSTALLER_SIGNED=true" | Out-File -FilePath $env:GITHUB_ENV -Append
+          } finally {
+            if (Test-Path $certificatePath) { Remove-Item $certificatePath -Force }
+          }
+          }
+
+      - name: Upload installable application
+        uses: actions/upload-artifact@v4
+        with:
+          name: Medipharm-Windows-Installer-v${{ steps.build.outputs.version }}-${{ github.run_number }}
+          path: target/installer/*.exe
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish versioned GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Medipharm v${{ steps.build.outputs.version }}
+          generate_release_notes: true
+          files: target/installer/*.exe
+, '').Trim('"')
+              if (Test-Path $candidate -PathType Leaf) { $installedExe = $candidate; break }
+            }
+          }
+          if (-not $installedExe) {
+            $defaultPath = Join-Path $env:LOCALAPPDATA 'Programs\Medipharm\Medipharm.exe'
+            if (Test-Path $defaultPath) { $installedExe = $defaultPath }
+          }
+          if (-not $installedExe) {
+            $logTail = if (Test-Path $installLog) { (Get-Content $installLog -Tail 120 | Out-String) } else { 'Installer log unavailable.' }
+            throw ("Installer returned success but the installed Medipharm.exe could not be found. Installer log: $installLog" + [Environment]::NewLine + $logTail)
+          }
+          Write-Host "Installed launcher verified: $installedExe"
+
+          $env:MEDIPHARM_DATA_DIR = Join-Path $env:RUNNER_TEMP 'medipharm-installed-smoke-data'
+          $stdout = Join-Path $env:RUNNER_TEMP 'medipharm-installed.stdout.log'
+          $stderr = Join-Path $env:RUNNER_TEMP 'medipharm-installed.stderr.log'
+          $app = Start-Process -FilePath $installedExe -WorkingDirectory (Split-Path $installedExe) -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+          Start-Sleep -Seconds 20
+          $app.Refresh()
+          if ($app.HasExited) {
+            $out = if (Test-Path $stdout) { Get-Content $stdout -Raw } else { '' }
+            $err = if (Test-Path $stderr) { Get-Content $stderr -Raw } else { '' }
+            throw "Installed MEDIPHARM application exited during startup with code $($app.ExitCode). stdout: $out stderr: $err"
+          }
+          Write-Host "Installed MEDIPHARM application remained running for 20 seconds (PID $($app.Id))."
+          Stop-Process -Id $app.Id -Force
+
       - name: Sign Windows installer
         if: github.event_name != 'pull_request' && steps.build.outcome == 'success'
         shell: pwsh
