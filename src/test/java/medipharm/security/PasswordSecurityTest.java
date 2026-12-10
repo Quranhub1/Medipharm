@@ -52,6 +52,19 @@ class PasswordSecurityTest {
                  Statement statement = connection.createStatement()) {
                 statement.executeUpdate("CREATE TABLE migration_probe(id INTEGER PRIMARY KEY, value TEXT NOT NULL)");
                 statement.executeUpdate("INSERT INTO migration_probe(value) VALUES ('legacy-record')");
+                statement.executeUpdate("CREATE TABLE medicines(id INTEGER PRIMARY KEY,name TEXT NOT NULL,strength TEXT,price REAL NOT NULL DEFAULT 0 CHECK(price>=0),stock INTEGER NOT NULL DEFAULT 0,voucher TEXT,batch TEXT,expiry TEXT,entry_date TEXT DEFAULT CURRENT_DATE,low_stock_level INTEGER DEFAULT 10,cost_price REAL DEFAULT 0)");
+                statement.executeUpdate("CREATE TABLE dispensing(id INTEGER PRIMARY KEY,medicine_id INTEGER,patient_id INTEGER,quantity INTEGER,unit_price REAL NOT NULL,total REAL NOT NULL,dispensed_by TEXT,diagnosis TEXT,prescription_ref TEXT,dispensed_at TEXT DEFAULT CURRENT_TIMESTAMP,unit_cost REAL)");
+                statement.executeUpdate("CREATE TABLE purchases(id INTEGER PRIMARY KEY,supplier_id INTEGER,invoice_number TEXT,medicine_id INTEGER,quantity INTEGER,unit_cost REAL NOT NULL CHECK(unit_cost>=0),purchased_at TEXT DEFAULT CURRENT_TIMESTAMP,received_by TEXT)");
+                statement.executeUpdate("CREATE TABLE sales(id INTEGER PRIMARY KEY,receipt_no TEXT,cashier_user_id INTEGER,cashier_username TEXT,subtotal REAL,discount REAL,total REAL,amount_paid REAL,change_due REAL,payment_method TEXT,status TEXT,created_at TEXT DEFAULT CURRENT_TIMESTAMP)");
+                statement.executeUpdate("CREATE TABLE sale_items(id INTEGER PRIMARY KEY,sale_id INTEGER,medicine_id INTEGER,medicine_name TEXT,strength TEXT,batch TEXT,quantity INTEGER,unit_price REAL,line_total REAL,unit_cost REAL)");
+                statement.executeUpdate("CREATE TABLE sale_payments(id INTEGER PRIMARY KEY,sale_id INTEGER,payment_method TEXT,amount REAL,reference TEXT,paid_at TEXT DEFAULT CURRENT_TIMESTAMP)");
+                statement.executeUpdate("INSERT INTO medicines(id,name,price,stock,cost_price) VALUES(1,'Legacy Medicine',12.34,20,7.89)");
+                statement.executeUpdate("INSERT INTO dispensing(id,medicine_id,quantity,unit_price,total,unit_cost) VALUES(1,1,2,12.34,24.68,7.89)");
+                statement.executeUpdate("INSERT INTO purchases(id,medicine_id,quantity,unit_cost) VALUES(1,1,3,7.89)");
+                statement.executeUpdate("INSERT INTO sales(id,receipt_no,cashier_username,subtotal,discount,total,amount_paid,change_due,payment_method,status) VALUES(1,'LEGACY-1','legacy',24.68,1,23.68,25,1.32,'CASH','COMPLETED')");
+                statement.executeUpdate("INSERT INTO sale_items(id,sale_id,medicine_id,medicine_name,quantity,unit_price,line_total,unit_cost) VALUES(1,1,1,'Legacy Medicine',2,12.34,24.68,7.89)");
+                statement.executeUpdate("INSERT INTO sale_payments(id,sale_id,payment_method,amount) VALUES(1,1,'CASH',23.68)");
+
             }
         } finally {
             legacy.close();
@@ -214,6 +227,32 @@ class PasswordSecurityTest {
             p.executeUpdate();
         }
         assertNotNull(UserDAO.authenticate("rate_limited", "StrongPass1!".toCharArray()));
+    }
+
+    @Test
+    void startupMigratesLegacyMoneyValuesToCentsBeforeDroppingRealColumns() throws Exception {
+        try (Connection connection = Database.getConnection(); Statement statement = connection.createStatement()) {
+            assertEquals(1_234L, scalar(statement, "SELECT price_cents FROM medicines WHERE id=1"));
+            assertEquals(789L, scalar(statement, "SELECT cost_price_cents FROM medicines WHERE id=1"));
+            assertEquals(2_468L, scalar(statement, "SELECT total_cents FROM dispensing WHERE id=1"));
+            assertEquals(789L, scalar(statement, "SELECT unit_cost_cents FROM purchases WHERE id=1"));
+            assertEquals(2_468L, scalar(statement, "SELECT subtotal_cents FROM sales WHERE id=1"));
+            assertEquals(100L, scalar(statement, "SELECT discount_cents FROM sales WHERE id=1"));
+            assertEquals(2_368L, scalar(statement, "SELECT total_cents FROM sales WHERE id=1"));
+            assertEquals(2_500L, scalar(statement, "SELECT amount_paid_cents FROM sales WHERE id=1"));
+            assertEquals(132L, scalar(statement, "SELECT change_due_cents FROM sales WHERE id=1"));
+            assertEquals(1_234L, scalar(statement, "SELECT unit_price_cents FROM sale_items WHERE id=1"));
+            assertEquals(2_468L, scalar(statement, "SELECT line_total_cents FROM sale_items WHERE id=1"));
+            assertEquals(789L, scalar(statement, "SELECT unit_cost_cents FROM sale_items WHERE id=1"));
+            assertEquals(2_368L, scalar(statement, "SELECT amount_cents FROM sale_payments WHERE id=1"));
+        }
+    }
+
+    private static long scalar(Statement statement, String sql) throws Exception {
+        try (ResultSet result = statement.executeQuery(sql)) {
+            assertTrue(result.next());
+            return result.getLong(1);
+        }
     }
 
     @Test
