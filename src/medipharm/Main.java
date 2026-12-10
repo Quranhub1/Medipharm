@@ -1,19 +1,42 @@
 package medipharm;
 
 import javafx.application.Application;
+import javafx.application.Platform;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Scene;
+import javafx.scene.control.Alert;
 import javafx.scene.image.Image;
 import javafx.stage.Stage;
 import medipharm.config.Database;
 import medipharm.util.AppLogger;
 import medipharm.services.PharmacyBrandingService;
 
+import java.nio.file.Path;
+
 public class Main extends Application {
     @Override
     public void start(Stage stage) throws Exception {
         AppLogger.installUncaughtExceptionHandlers();
-        Database.initialize();
+
+        try {
+            Database.initialize();
+        } catch (Exception startupFailure) {
+            AppLogger.error("Initialize MEDIPHARM encrypted database", startupFailure);
+            Alert alert = new Alert(Alert.AlertType.ERROR);
+            alert.initOwner(stage);
+            alert.setTitle("MEDIPHARM startup failed");
+            alert.setHeaderText("MEDIPHARM could not initialize its secure database.");
+            String detail = startupFailure.getMessage();
+            if (detail == null || detail.isBlank()) detail = startupFailure.getClass().getSimpleName();
+            Path logDirectory = Database.getDataDirectory().resolve("logs");
+            alert.setContentText(detail + System.lineSeparator() + System.lineSeparator()
+                    + "Your existing database has not been intentionally deleted or reset."
+                    + System.lineSeparator() + "Diagnostic logs: " + logDirectory);
+            alert.showAndWait();
+            Platform.exit();
+            return;
+        }
+
         FXMLLoader loader = new FXMLLoader(getClass().getResource("/views/Login.fxml"));
         Scene scene = new Scene(loader.load(), 900, 600);
         try {
@@ -23,8 +46,6 @@ public class Main extends Application {
             stage.setTitle("MEDIPHARM");
         }
 
-        // Use the square application emblem for the window and Windows taskbar.
-        // The full wordmark remains on the login screen and in pharmacy branding.
         try {
             var iconUrl = getClass().getResource("/assets/medipharm-icon.png");
             if (iconUrl != null) {
@@ -41,7 +62,6 @@ public class Main extends Application {
         stage.setMinWidth(900);
         stage.setMinHeight(600);
         stage.show();
-        // Start in a real maximized state; do not simulate maximization with fixed scene dimensions.
         stage.setMaximized(true);
     }
 
