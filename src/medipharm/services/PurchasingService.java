@@ -32,6 +32,13 @@ public final class PurchasingService {
         }
     }
 
+    /** Typed stock-receipt boundary for UI callers. */
+    public static ServiceResult<Long> receiveFromFormResult(int supplierId,String invoice,int medicineId,
+                                                              String quantityText,String unitCostText,String username) {
+        return ServiceResult.capture(() ->
+                receiveFromForm(supplierId, invoice, medicineId, quantityText, unitCostText, username));
+    }
+
     public static long receiveFromForm(int supplierId,String invoice,int medicineId,String quantityText,
                                        String unitCostText,String username) throws SQLException {
         int quantity;
