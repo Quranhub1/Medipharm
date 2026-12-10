@@ -40,4 +40,19 @@ class FxmlDocumentTest {
         assertTrue(Files.isRegularFile(Path.of("src", "assets", "medipharm.ico")));
         assertTrue(Files.isRegularFile(Path.of("src", "views", "logo.png")));
     }
+
+    @Test void installerDisplaysDeveloperLicenceAndConfiguresJavaFxRuntime() throws Exception {
+        Path licencePath = Path.of("packaging", "Medipharm-EULA.rtf");
+        assertTrue(Files.isRegularFile(licencePath), "Installer EULA is missing.");
+        String licence = Files.readString(licencePath);
+        assertTrue(licence.contains("JOES TECHNOLOGIES"), "EULA must identify the developer.");
+        assertTrue(licence.contains("Malaba, Uganda"), "EULA must identify the developer location.");
+        assertTrue(licence.contains("END USER LICENSE AGREEMENT"), "EULA heading is missing.");
+
+        String workflow = Files.readString(Path.of(".github", "workflows", "windows-installer.yml"));
+        assertTrue(workflow.contains("--license-file"), "Windows installer must display the EULA.");
+        assertTrue(workflow.contains("--module-path"), "Windows launcher must package the JavaFX modules.");
+        assertTrue(workflow.contains("--add-modules"), "Windows launcher must resolve the JavaFX runtime modules.");
+        assertTrue(workflow.contains("smoke-test"), "Windows installer workflow must smoke-test application startup.");
+    }
 }
