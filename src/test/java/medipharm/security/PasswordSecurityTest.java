@@ -404,6 +404,62 @@ class PasswordSecurityTest {
     }
 
     @Test
+    void historicalUncostedDispensingRequiresAdminReviewAndAuditTrail() throws Exception {
+        Medicine medicine = new Medicine(0, "Uncosted Review Medicine", "10 mg", 9.00, 10,
+                null, "UNCOSTED-BATCH", java.time.LocalDate.now().plusYears(1).toString(),
+                null, null, "Other", 0.00, "Tablet");
+        MedicineDAO.add(medicine, 5);
+        Medicine saved = MedicineDAO.searchMedicine("Uncosted Review Medicine").get(0);
+        long dispensingId;
+        try (Connection connection = Database.getConnection();
+             PreparedStatement insert = connection.prepareStatement(
+                     "INSERT INTO dispensing(medicine_id,quantity,dispensed_by,dispensed_at,"
+                             + "unit_price_cents,total_cents,unit_cost_cents) "
+                             + "VALUES(?,2,'integration-test',CURRENT_TIMESTAMP,900,1800,NULL)",
+                     Statement.RETURN_GENERATED_KEYS)) {
+            insert.setInt(1, saved.getId());
+            assertEquals(1, insert.executeUpdate());
+            try (ResultSet keys = insert.getGeneratedKeys()) {
+                assertTrue(keys.next());
+                dispensingId = keys.getLong(1);
+            }
+        }
+
+        UserDAO.createUser("cost_review_admin", "StrongPass1!".toCharArray(), "ADMIN", "test");
+        User administrator = UserDAO.authenticate("cost_review_admin", "StrongPass1!".toCharArray());
+        assertNotNull(administrator);
+
+        var candidate = medipharm.services.UncostedTransactionService.findCandidates().stream()
+                .filter(item -> item.source() == medipharm.services.UncostedTransactionService.Source.DISPENSING
+                        && item.lineId() == dispensingId)
+                .findFirst().orElseThrow();
+        assertNull(candidate.suggestedUnitCostCents(),
+                "No purchase history means the system must not invent a suggested cost.");
+
+        medipharm.services.UncostedTransactionService.applyReviewedCost(candidate.source(),
+                candidate.lineId(), 275L, administrator);
+        try (Connection connection = Database.getConnection();
+             PreparedStatement query = connection.prepareStatement(
+                     "SELECT unit_cost_cents FROM dispensing WHERE id=?")) {
+            query.setLong(1, dispensingId);
+            try (ResultSet result = query.executeQuery()) {
+                assertTrue(result.next());
+                assertEquals(275L, result.getLong(1));
+            }
+        }
+        try (Connection connection = Database.getConnection();
+             PreparedStatement query = connection.prepareStatement(
+                     "SELECT COUNT(*) FROM audit_log WHERE action='HISTORICAL_COST_CORRECTED' "
+                             + "AND details LIKE ?")) {
+            query.setString(1, "%line_id=" + dispensingId + "%");
+            try (ResultSet result = query.executeQuery()) {
+                assertTrue(result.next());
+                assertEquals(1, result.getInt(1));
+            }
+        }
+    }
+
+    @Test
     void previousPasswordCannotBeReused() throws Exception {
         UserDAO.createUser("history_user", "FirstPass1!".toCharArray(), "CASHIER", "test");
         User user = UserDAO.authenticate("history_user", "FirstPass1!".toCharArray());
