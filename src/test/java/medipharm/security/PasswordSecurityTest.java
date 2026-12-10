@@ -1,6 +1,8 @@
 package medipharm.security;
 
 import medipharm.config.Database;
+import medipharm.security.DatabaseKeyStore;
+import com.bloomberg.selekt.jdbc.driver.SelektDataSource;
 import medipharm.database.UserDAO;
 import medipharm.database.PatientDAO;
 import medipharm.database.MedicineDAO;
@@ -16,6 +18,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.Statement;
 import java.time.Instant;
 import java.util.Arrays;
 
@@ -23,13 +27,34 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class PasswordSecurityTest {
     private static String previousHome;
+    private static String previousDataDirectory;
+    private static String previousTestMode;
     private static Path testHome;
 
     @BeforeAll
     static void initializeIsolatedDatabase() throws Exception {
         previousHome = System.getProperty("user.home");
+        previousDataDirectory = System.getProperty("medipharm.dataDir");
+        previousTestMode = System.getProperty("medipharm.testMode");
         testHome = Files.createTempDirectory("medipharm-security-test-");
         System.setProperty("user.home", testHome.toString());
+        System.setProperty("medipharm.dataDir", testHome.resolve(".medipharm").toString());
+        System.setProperty("medipharm.testMode", "true");
+
+        // Seed a genuine plaintext SQLite file to exercise first-start encryption migration.
+        Path legacyDatabase = testHome.resolve(".medipharm").resolve("Medipharm.db");
+        Files.createDirectories(legacyDatabase.getParent());
+        SelektDataSource legacy = new SelektDataSource();
+        legacy.setDatabasePath(legacyDatabase.toString());
+        try {
+            try (Connection connection = legacy.getConnection();
+                 Statement statement = connection.createStatement()) {
+                statement.executeUpdate("CREATE TABLE migration_probe(id INTEGER PRIMARY KEY, value TEXT NOT NULL)");
+                statement.executeUpdate("INSERT INTO migration_probe(value) VALUES ('legacy-record')");
+            }
+        } finally {
+            legacy.close();
+        }
         Database.initialize();
     }
 
@@ -37,12 +62,29 @@ class PasswordSecurityTest {
     static void restoreHome() throws Exception {
         Database.shutdown();
         if (previousHome != null) System.setProperty("user.home", previousHome);
+        if (previousDataDirectory == null) System.clearProperty("medipharm.dataDir");
+        else System.setProperty("medipharm.dataDir", previousDataDirectory);
+        if (previousTestMode == null) System.clearProperty("medipharm.testMode");
+        else System.setProperty("medipharm.testMode", previousTestMode);
         if (testHome != null) {
             try (var paths = Files.walk(testHome)) {
                 paths.sorted(java.util.Comparator.reverseOrder()).forEach(path -> {
                     try { Files.deleteIfExists(path); } catch (Exception ignored) { }
                 });
             }
+        }
+    }
+
+    @Test
+    void startupMigratesLegacyPlaintextDatabaseToSqlCipher() throws Exception {
+        Path database = testHome.resolve(".medipharm").resolve("Medipharm.db");
+        assertFalse(DatabaseKeyStore.isPlaintextDatabase(database),
+                "The live database must no longer have the standard plaintext SQLite header.");
+        try (Connection connection = Database.getConnection();
+             Statement statement = connection.createStatement();
+             ResultSet result = statement.executeQuery("SELECT value FROM migration_probe WHERE id=1")) {
+            assertTrue(result.next());
+            assertEquals("legacy-record", result.getString(1));
         }
     }
 
@@ -191,6 +233,8 @@ class PasswordSecurityTest {
         PatientDAO.add(new Patient(0L, "BACKUP-BEFORE", "Backup Snapshot Patient", null, null, null, null, null));
         Path backup = testHome.resolve("medipharm-test-backup.db");
         Database.backupTo(backup);
+        assertFalse(DatabaseKeyStore.isPlaintextDatabase(backup),
+                "MEDIPHARM backups must be encrypted, not ordinary SQLite files.");
         PatientDAO.add(new Patient(0L, "BACKUP-AFTER", "Post Backup Patient", null, null, null, null, null));
 
         Path safetyCopy = Database.restoreFrom(backup);
