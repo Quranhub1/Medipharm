@@ -56,6 +56,11 @@ public class DashboardController {
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/views/Login.fxml"));
             Parent root = loader.load();
             javafx.stage.Stage stage = (javafx.stage.Stage) centerPane.getScene().getWindow();
+            // Close modal dialogs and auxiliary windows before showing the lock screen.
+            // Otherwise a stale modal dialog could remain above the sign-in scene.
+            for (javafx.stage.Window window : java.util.List.copyOf(javafx.stage.Window.getWindows())) {
+                if (window != stage) window.hide();
+            }
             stage.setScene(new javafx.scene.Scene(root, 1180, 760));
             stage.setMaximized(true);
             stage.setTitle(PharmacyBrandingService.getBranding().pharmacyName());
