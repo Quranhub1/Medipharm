@@ -498,20 +498,34 @@ public final class Database {
     }
 
     private static boolean tableExists(Connection c,String name)throws SQLException{try(PreparedStatement p=c.prepareStatement("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?")){p.setString(1,name);try(ResultSet r=p.executeQuery()){return r.next();}}}
-    private static boolean columnExists(Connection c,String table,String column)throws SQLException{try(Statement s=c.createStatement();ResultSet r=s.executeQuery("PRAGMA table_info("+table+")")){while(r.next())if(column.equalsIgnoreCase(r.getString("name")))return true;}return false;}
+    private static String requireIdentifier(String value)throws SQLException{
+        if(value==null||!value.matches("[A-Za-z_][A-Za-z0-9_]*"))
+            throw new SQLException("Unsafe SQLite schema identifier rejected.");
+        return value;
+    }
+    private static boolean columnExists(Connection c,String table,String column)throws SQLException{
+        String safeTable=requireIdentifier(table),safeColumn=requireIdentifier(column);
+        try(Statement s=c.createStatement();ResultSet r=s.executeQuery("PRAGMA table_info(\""+safeTable+"\")")){
+            while(r.next())if(safeColumn.equalsIgnoreCase(r.getString("name")))return true;
+        }
+        return false;
+    }
     private static void addColumnIfMissing(Connection c,String table,String column,String definition)throws SQLException{
-        boolean added = false;
-        if(!columnExists(c,table,column)) {
-            try(Statement s=c.createStatement()) {
-                s.execute("ALTER TABLE "+table+" ADD COLUMN "+column+" "+definition);
-                added = true;
+        String safeTable=requireIdentifier(table),safeColumn=requireIdentifier(column);
+        if(definition==null||!definition.matches("[A-Za-z0-9_(), ]+"))
+            throw new SQLException("Unsafe SQLite column definition rejected.");
+        boolean added=false;
+        if(!columnExists(c,safeTable,safeColumn)){
+            try(Statement s=c.createStatement()){
+                s.execute("ALTER TABLE \""+safeTable+"\" ADD COLUMN \""+safeColumn+"\" "+definition);
+                added=true;
             }
         }
         // SQLite rejects non-constant defaults in ALTER TABLE ADD COLUMN.
         // Backfill updated_at separately; triggers maintain it on later updates.
-        if ("updated_at".equalsIgnoreCase(column) && added) {
-            try(Statement s=c.createStatement()) {
-                s.executeUpdate("UPDATE "+table+" SET updated_at=CURRENT_TIMESTAMP WHERE updated_at IS NULL OR updated_at=''");
+        if("updated_at".equalsIgnoreCase(safeColumn)&&added){
+            try(Statement s=c.createStatement()){
+                s.executeUpdate("UPDATE \""+safeTable+"\" SET updated_at=CURRENT_TIMESTAMP WHERE updated_at IS NULL OR updated_at=''");
             }
         }
     }
