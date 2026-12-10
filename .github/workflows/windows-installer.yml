@@ -28,10 +28,17 @@ jobs:
       - name: Install WiX Toolset for jpackage
         shell: pwsh
         run: |
-          choco install wixtoolset --yes --no-progress
-          $candle = Get-ChildItem 'C:\Program Files (x86)' -Filter candle.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
-          if (-not $candle) { throw 'WiX Toolset candle.exe was not found.' }
-          $wixBin = $candle.Directory.FullName
+          # Reuse the WiX version preinstalled on GitHub-hosted Windows runners.
+          # Only invoke Chocolatey when the expected toolchain is absent.
+          $candlePath = 'C:\\Program Files (x86)\\WiX Toolset v3.14\\bin\\candle.exe'
+          if (-not (Test-Path $candlePath)) {
+            choco install wixtoolset --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'Chocolatey could not install WiX Toolset.' }
+            $candle = Get-ChildItem 'C:\\Program Files (x86)' -Filter candle.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+            if (-not $candle) { throw 'WiX Toolset candle.exe was not found after installation.' }
+            $candlePath = $candle.FullName
+          }
+          $wixBin = Split-Path -Parent $candlePath
           $env:PATH = "$wixBin;$env:PATH"
           "WIX_BIN=$wixBin" | Out-File -FilePath $env:GITHUB_ENV -Append
           candle.exe -? | Out-Null
