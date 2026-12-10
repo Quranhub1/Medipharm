@@ -5,7 +5,6 @@ import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import medipharm.services.PatientService;
-import medipharm.models.Patient;
 import medipharm.models.view.PatientView;
 import medipharm.util.AppLogger;
 import medipharm.util.DominoLoading;
@@ -29,9 +28,9 @@ public class PatientsController {
     private long pageCount = 1;
 
     @FXML public void initialize() {
-        numberColumn.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(c.getValue().getPatientNumber()));
-        nameColumn.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(c.getValue().getFullName()));
-        phoneColumn.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(c.getValue().getPhone()));
+        numberColumn.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(c.getValue().patientNumber()));
+        nameColumn.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(c.getValue().fullName()));
+        phoneColumn.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(c.getValue().phone()));
         sexBox.getItems().setAll("FEMALE","MALE","OTHER","PREFER NOT TO SAY");
         sexBox.setPromptText("Sex (optional)");
         sexBox.setVisibleRowCount(4);
@@ -126,7 +125,7 @@ public class PatientsController {
         if (historyArea == null) return;
         if (patient == null) { historyArea.clear(); return; }
         try {
-            historyArea.setText(String.join("\n", PatientService.dispensingHistory(patient.getId())));
+            historyArea.setText(String.join("\n", PatientService.dispensingHistory(patient.id())));
         } catch (Exception e) {
             AppLogger.error("Load patient dispensing history", e);
             historyArea.setText("Patient history is temporarily unavailable.");
