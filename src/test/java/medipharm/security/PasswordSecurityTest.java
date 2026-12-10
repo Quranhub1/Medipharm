@@ -96,7 +96,7 @@ class PasswordSecurityTest {
              ResultSet result = statement.executeQuery(
                      "SELECT version,COUNT(*) OVER() AS version_count FROM schema_version ORDER BY version DESC LIMIT 1")) {
             assertTrue(result.next(), "A successful initialization must record its schema version.");
-            assertEquals(1, result.getInt("version"), "The initial schema baseline must be version 1.");
+            assertEquals(2, result.getInt("version"), "All registered sequential migrations must be applied.");
             assertEquals(1, result.getInt("version_count"), "A fresh database must not duplicate schema versions.");
         }
         Database.initialize();
@@ -104,7 +104,32 @@ class PasswordSecurityTest {
              Statement statement = connection.createStatement();
              ResultSet result = statement.executeQuery("SELECT COUNT(*) FROM schema_version")) {
             assertTrue(result.next());
-            assertEquals(1, result.getInt(1), "Repeated initialization must be idempotent.");
+            assertEquals(2, result.getInt(1), "Repeated initialization must not duplicate schema versions.");
+        }
+    }
+
+    @Test
+    void sequentialSchemaMigrationCreatesCostReviewIndexesAndIsIdempotent() throws Exception {
+        try (Connection connection = Database.getConnection();
+             PreparedStatement query = connection.prepareStatement(
+                     "SELECT name FROM sqlite_master WHERE type='index' AND name IN "
+                             + "('idx_sale_items_uncosted','idx_dispensing_uncosted','idx_purchases_medicine_date')")) {
+            try (ResultSet result = query.executeQuery()) {
+                java.util.Set<String> names = new java.util.HashSet<>();
+                while (result.next()) names.add(result.getString(1));
+                assertEquals(java.util.Set.of("idx_sale_items_uncosted", "idx_dispensing_uncosted",
+                        "idx_purchases_medicine_date"), names);
+            }
+        }
+        Database.initialize();
+        try (Connection connection = Database.getConnection();
+             Statement statement = connection.createStatement();
+             ResultSet result = statement.executeQuery("SELECT version FROM schema_version ORDER BY version")) {
+            assertTrue(result.next());
+            assertEquals(1, result.getInt(1));
+            assertTrue(result.next());
+            assertEquals(2, result.getInt(1));
+            assertFalse(result.next(), "Each migration version must be recorded exactly once.");
         }
     }
 
