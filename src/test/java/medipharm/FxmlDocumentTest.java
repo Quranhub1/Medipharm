@@ -23,4 +23,21 @@ class FxmlDocumentTest {
             }
         }
     }
+
+    @Test void medipharmBrandingAssetsArePresentAndPackaged() {
+        String[] assets = {
+                "/assets/medipharm-logo.png",
+                "/assets/medipharm-icon.png",
+                "/assets/medipharm.ico",
+                "/views/logo.png"
+        };
+        for (String asset : assets) {
+            assertNotNull(getClass().getResource(asset),
+                    () -> "Required Medipharm branding resource is missing from the application classpath: " + asset);
+        }
+        assertTrue(Files.isRegularFile(Path.of("src", "assets", "medipharm-logo.png")));
+        assertTrue(Files.isRegularFile(Path.of("src", "assets", "medipharm-icon.png")));
+        assertTrue(Files.isRegularFile(Path.of("src", "assets", "medipharm.ico")));
+        assertTrue(Files.isRegularFile(Path.of("src", "views", "logo.png")));
+    }
 }
