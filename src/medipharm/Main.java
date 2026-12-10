@@ -9,8 +9,6 @@ import medipharm.config.Database;
 import medipharm.util.AppLogger;
 import medipharm.services.PharmacyBrandingService;
 
-import java.io.InputStream;
-
 public class Main extends Application {
     @Override
     public void start(Stage stage) throws Exception {
@@ -25,15 +23,18 @@ public class Main extends Application {
             stage.setTitle("MEDIPHARM");
         }
 
-        // Keep the MEDIPHARM identity on the window and Windows taskbar.
+        // Use the square application emblem for the window and Windows taskbar.
+        // The full wordmark remains on the login screen and in pharmacy branding.
         try {
-            Image configuredLogo = PharmacyBrandingService.loadLogoImage();
-            if (configuredLogo != null) stage.getIcons().add(configuredLogo);
-            else try (InputStream icon = getClass().getResourceAsStream("/assets/medipharm-icon.png")) {
-                if (icon != null) stage.getIcons().add(new Image(icon));
+            var iconUrl = getClass().getResource("/assets/medipharm-icon.png");
+            if (iconUrl != null) {
+                stage.getIcons().add(new Image(iconUrl.toExternalForm(), true));
+            } else {
+                Image configuredLogo = PharmacyBrandingService.loadLogoImage();
+                if (configuredLogo != null) stage.getIcons().add(configuredLogo);
             }
         } catch (Exception brandingError) {
-            AppLogger.error("Load configured pharmacy window icon", brandingError);
+            AppLogger.error("Load Medipharm application window icon", brandingError);
         }
 
         stage.setScene(scene);
