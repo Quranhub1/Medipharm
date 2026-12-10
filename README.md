@@ -2,6 +2,20 @@
 
 Medipharm is a desktop pharmacy management system for day-to-day community pharmacy operations. It combines medicine and batch inventory, point-of-sale checkout, patient registration, prescription dispensing, supplier purchasing, stock and expiry monitoring, user access control, pharmacy branding, and financial and operational reporting in one application.
 
+## Database encryption at rest
+
+MEDIPHARM uses the free SQLCipher Community Edition engine through Bloomberg Selekt JDBC (Java 21-compatible). The JDBC layer handles normal application queries; the Selekt native SQLite API is used for single-handle SQLCipher export operations.
+
+- **Encryption key:** a cryptographically random 256-bit raw key is generated once and stored in the current operating-system user's credential store. Windows uses Windows Credential Manager; macOS uses Keychain; Linux uses the available GNOME Keyring or KWallet backend. The key is not written beside `Medipharm.db`.
+- **First startup migration:** if the existing database has the standard plaintext SQLite header, MEDIPHARM exports it to an encrypted temporary database and a separate encrypted safety copy. Both encrypted files are opened with the new key and pass SQLCipher/integrity checks before the live database is replaced.
+- **Fail-closed behavior:** if an encrypted database exists but its OS-stored key is unavailable or invalid, startup stops without replacing or recreating the database.
+- **Backups and restore:** application-created backups are encrypted. Restore validates the candidate with the key before switching files and retains an encrypted rollback snapshot. Legacy plaintext backups are converted to an encrypted temporary file before restore; the original external backup file is not modified.
+- **Database lifecycle:** the Selekt connection pool is closed before a database file is replaced and on application shutdown. The in-memory key buffers are cleared when the application shuts down.
+
+The credential-store key is tied to the operating-system user profile. Moving an encrypted database or backup to another workstation requires a secure key-transfer/recovery procedure; do not delete the original Windows/macOS/Linux credential-store entry or reformat the source workstation until that procedure is available and tested. Existing plaintext backups created before this upgrade are not retroactively encrypted. Securely remove them when they are no longer needed. App-level encryption does not guarantee forensic erasure of old plaintext blocks from SSDs, so full-disk encryption remains useful as defense in depth.
+
+The test suite uses a test-only in-memory key provider. Production startup does not fall back to a plaintext key file or an unencrypted database.
+
 ## Current application version
 
 **Version: 1.2.3**
