@@ -69,6 +69,10 @@ class SqlCipherCommunityDriverTest {
                 assertTrue(result.next());
                 assertEquals("ciphertext-only-on-disk", result.getString(1));
                 assertFalse(result.next());
+                try (ResultSet version = statement.executeQuery("SELECT sqlite_version()")) {
+                    assertTrue(version.next(), "The embedded SQLite engine must report its version.");
+                    System.out.println("Embedded SQLite engine version: " + version.getString(1));
+                }
             }
         } finally {
             correctKeyDataSource.close();
