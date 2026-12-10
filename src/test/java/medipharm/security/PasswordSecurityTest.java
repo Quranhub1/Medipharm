@@ -335,6 +335,30 @@ class PasswordSecurityTest {
     }
 
     @Test
+    void serviceViewModelsExposeReadOnlyProjectionsWithoutClinicalFreeText() throws Exception {
+        PatientDAO.add(new Patient(0L, "VIEW-PATIENT-1", "View Model Patient",
+                "0700000000", 30, "OTHER", "private allergy details", "private clinical notes"));
+        var patientView = medipharm.services.PatientService.patientViews().stream()
+                .filter(patient -> "VIEW-PATIENT-1".equals(patient.patientNumber()))
+                .findFirst().orElseThrow();
+        assertEquals("View Model Patient", patientView.fullName());
+        assertEquals(30, patientView.age());
+        assertFalse(patientView.toString().contains("private clinical notes"));
+        assertFalse(patientView.toString().contains("private allergy details"));
+
+        Medicine medicine = new Medicine(0, "View Model Medicine", "5 mg", 4.25, 3,
+                null, "VIEW-BATCH", java.time.LocalDate.now().plusYears(1).toString(),
+                null, "VIEW-BARCODE", "Analgesics", 2.10, "Tablet");
+        MedicineDAO.add(medicine, 5);
+        var medicineView = medipharm.services.InventoryService.medicineViews().stream()
+                .filter(item -> "View Model Medicine".equals(item.name()))
+                .findFirst().orElseThrow();
+        assertEquals(425L, medicineView.sellingPriceCents());
+        assertEquals(210L, medicineView.costPriceCents());
+        assertEquals("VIEW-BARCODE", medicineView.barcode());
+    }
+
+    @Test
     void databaseBackupAndRestorePreservesTheSelectedSnapshot() throws Exception {
         PatientDAO.add(new Patient(0L, "BACKUP-BEFORE", "Backup Snapshot Patient", null, null, null, null, null));
         Path backup = testHome.resolve("medipharm-test-backup.db");
