@@ -30,11 +30,15 @@ class SqlCipherCommunityDriverTest {
     void encryptsDatabaseAndRejectsIncorrectKey() throws Exception {
         Path database = temporaryDirectory.resolve("encrypted-test.db");
 
-        try (SelektDataSource dataSource = open(database, TEST_KEY);
-             Connection connection = dataSource.getConnection();
-             Statement statement = connection.createStatement()) {
-            statement.executeUpdate("CREATE TABLE encryption_probe(id INTEGER PRIMARY KEY, value TEXT NOT NULL)");
-            statement.executeUpdate("INSERT INTO encryption_probe(value) VALUES ('ciphertext-only-on-disk')");
+        SelektDataSource dataSource = open(database, TEST_KEY);
+        try {
+            try (Connection connection = dataSource.getConnection();
+                 Statement statement = connection.createStatement()) {
+                statement.executeUpdate("CREATE TABLE encryption_probe(id INTEGER PRIMARY KEY, value TEXT NOT NULL)");
+                statement.executeUpdate("INSERT INTO encryption_probe(value) VALUES ('ciphertext-only-on-disk')");
+            }
+        } finally {
+            dataSource.close();
         }
 
         byte[] fileHeader = new byte[SQLITE_HEADER.length];
@@ -44,7 +48,8 @@ class SqlCipherCommunityDriverTest {
         assertFalse(Arrays.equals(SQLITE_HEADER, fileHeader),
                 "An encrypted SQLCipher database must not expose the standard SQLite file header.");
 
-        try (SelektDataSource wrongKeyDataSource = open(database, WRONG_KEY)) {
+        SelektDataSource wrongKeyDataSource = open(database, WRONG_KEY);
+        try {
             assertThrows(SQLException.class, () -> {
                 try (Connection connection = wrongKeyDataSource.getConnection();
                      Statement statement = connection.createStatement();
@@ -52,15 +57,21 @@ class SqlCipherCommunityDriverTest {
                     assertTrue(result.next());
                 }
             }, "Opening an encrypted database with the wrong key must fail.");
+        } finally {
+            wrongKeyDataSource.close();
         }
 
-        try (SelektDataSource correctKeyDataSource = open(database, TEST_KEY);
-             Connection connection = correctKeyDataSource.getConnection();
-             Statement statement = connection.createStatement();
-             ResultSet result = statement.executeQuery("SELECT value FROM encryption_probe WHERE id = 1")) {
-            assertTrue(result.next());
-            assertEquals("ciphertext-only-on-disk", result.getString(1));
-            assertFalse(result.next());
+        SelektDataSource correctKeyDataSource = open(database, TEST_KEY);
+        try {
+            try (Connection connection = correctKeyDataSource.getConnection();
+                 Statement statement = connection.createStatement();
+                 ResultSet result = statement.executeQuery("SELECT value FROM encryption_probe WHERE id = 1")) {
+                assertTrue(result.next());
+                assertEquals("ciphertext-only-on-disk", result.getString(1));
+                assertFalse(result.next());
+            }
+        } finally {
+            correctKeyDataSource.close();
         }
     }
 
