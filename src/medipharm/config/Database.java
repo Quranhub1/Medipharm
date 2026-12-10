@@ -1,6 +1,7 @@
 package medipharm.config;
 
 import medipharm.security.PasswordHasher;
+import com.bloomberg.selekt.jdbc.driver.SelektDataSource;
 import java.io.IOException;
 import java.io.FileNotFoundException;
 import java.nio.charset.StandardCharsets;
@@ -14,7 +15,7 @@ import java.util.*;
 public final class Database {
     private static final Path DATA_DIR = resolveDataDirectory();
     private static final Path DATABASE_FILE = DATA_DIR.resolve("Medipharm.db");
-    private static final String URL = "jdbc:sqlite:" + DATABASE_FILE;
+    private static volatile SelektDataSource dataSource;
 
     private static Path resolveDataDirectory() {
         String configured = System.getProperty("medipharm.dataDir");
@@ -24,12 +25,41 @@ public final class Database {
                 : Path.of(configured.trim()).toAbsolutePath().normalize();
     }
     private Database() {}
+    private static synchronized SelektDataSource getDataSource() throws SQLException {
+        if (dataSource == null || dataSource.isClosed()) {
+            try {
+                Files.createDirectories(DATA_DIR);
+            } catch (IOException e) {
+                throw new SQLException("Cannot create Medipharm data directory: " + DATA_DIR, e);
+            }
+            SelektDataSource created = new SelektDataSource();
+            created.setDatabasePath(DATABASE_FILE.toString());
+            created.setForeignKeys(true);
+            created.setBusyTimeout(10_000);
+            created.setJournalMode("WAL");
+            dataSource = created;
+        }
+        return dataSource;
+    }
+
     public static Connection getConnection() throws SQLException {
-        try { Files.createDirectories(DATA_DIR); }
-        catch (IOException e) { throw new SQLException("Cannot create Medipharm data directory: " + DATA_DIR, e); }
-        Connection c=DriverManager.getConnection(URL);
-        try(Statement s=c.createStatement()){s.execute("PRAGMA foreign_keys=ON");s.execute("PRAGMA busy_timeout=10000");s.execute("PRAGMA synchronous=NORMAL");}
-        catch(SQLException e){c.close();throw e;} return c;
+        return getDataSource().getConnection();
+    }
+
+    /**
+     * Selekt keeps a database-scoped native connection pool. Close it before replacing
+     * the database file so subsequent connections cannot reuse handles to the old inode.
+     */
+    private static synchronized void closeDataSource() {
+        if (dataSource != null) {
+            dataSource.close();
+            dataSource = null;
+        }
+    }
+
+    public static void shutdown() throws SQLException {
+        checkpoint();
+        closeDataSource();
     }
     public static void initialize() throws SQLException {
         try(Connection c=getConnection();Statement s=c.createStatement()){
@@ -164,19 +194,26 @@ public final class Database {
         if (backup.equals(DATABASE_FILE.toAbsolutePath().normalize()))
             throw new IllegalArgumentException("The live database cannot be restored over itself.");
 
-        try (Connection candidate = DriverManager.getConnection("jdbc:sqlite:" + backup);
-             Statement statement = candidate.createStatement()) {
-            try (ResultSet check = statement.executeQuery("PRAGMA integrity_check")) {
-                if (!check.next() || !"ok".equalsIgnoreCase(check.getString(1)))
-                    throw new SQLException("The selected backup failed SQLite integrity validation.");
+        SelektDataSource candidateSource = new SelektDataSource();
+        candidateSource.setDatabasePath(backup.toString());
+        candidateSource.setForeignKeys(true);
+        candidateSource.setBusyTimeout(10_000);
+        try {
+            try (Connection candidate = candidateSource.getConnection();
+                 Statement statement = candidate.createStatement()) {
+                try (ResultSet check = statement.executeQuery("PRAGMA integrity_check")) {
+                    if (!check.next() || !"ok".equalsIgnoreCase(check.getString(1)))
+                        throw new SQLException("The selected backup failed SQLite integrity validation.");
+                }
+                try (PreparedStatement p = candidate.prepareStatement(
+                        "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('users','medicines','patients')");
+                     ResultSet r = p.executeQuery()) {
+                    if (!r.next() || r.getInt(1) != 3)
+                        throw new SQLException("The selected file is not a MEDIPHARM database backup.");
+                }
             }
-            try (PreparedStatement p = candidate.prepareStatement(
-                    "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('users','medicines','patients')");
-                 ResultSet r = p.executeQuery()) {
-                if (!r.next() || r.getInt(1) != 3)
-                    throw new SQLException("The selected file is not a MEDIPHARM database backup.");
-            }
-            statement.execute("PRAGMA wal_checkpoint(TRUNCATE)");
+        } finally {
+            candidateSource.close();
         }
 
         Files.createDirectories(DATA_DIR);
@@ -186,6 +223,7 @@ public final class Database {
         Path temporary = Files.createTempFile(DATA_DIR, "Medipharm-restore-", ".db");
         try {
             Files.copy(backup, temporary, StandardCopyOption.REPLACE_EXISTING);
+            closeDataSource();
             Files.deleteIfExists(DATABASE_FILE.resolveSibling(DATABASE_FILE.getFileName() + "-wal"));
             Files.deleteIfExists(DATABASE_FILE.resolveSibling(DATABASE_FILE.getFileName() + "-shm"));
             try {
