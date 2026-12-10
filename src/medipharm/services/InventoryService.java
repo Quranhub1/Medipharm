@@ -17,6 +17,14 @@ public final class InventoryService {
     private InventoryService() {}
 
     public static List<Medicine> medicines() throws SQLException { return MedicineDAO.getAllMedicines(); }
+
+    /** Immutable table projection; controllers need not expose mutable persistence models. */
+    public static List<medipharm.models.view.MedicineView> medicineViews() throws SQLException {
+        return medicines().stream().map(medicine -> new medipharm.models.view.MedicineView(
+                medicine.getId(), medicine.getName(), medicine.getStrength(), medicine.getDosageForm(),
+                medicine.getBatch(), medicine.getExpiry(), medicine.getStock(), medicine.getPriceCents(),
+                medicine.getCostPriceCents(), medicine.getBarcode(), medicine.getCategory())).toList();
+    }
     public static List<Medicine> medicines(int page, int pageSize) throws SQLException {
         return MedicineDAO.getMedicinesPage(page, pageSize);
     }
