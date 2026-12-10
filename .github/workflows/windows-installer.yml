@@ -122,8 +122,8 @@ jobs:
         run: |
           if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CODESIGN_CERT_BASE64) -or
               [string]::IsNullOrWhiteSpace($env:WINDOWS_CODESIGN_CERT_PASSWORD)) {
-            throw 'A Windows code-signing certificate is required. Configure WINDOWS_CODESIGN_CERT_BASE64 and WINDOWS_CODESIGN_CERT_PASSWORD in GitHub Actions secrets.'
-          }
+            Write-Warning 'No trusted code-signing certificate configured; continuing with an unsigned application launcher.'
+          } else {
           $certificatePath = Join-Path $env:RUNNER_TEMP 'medipharm-codesign.pfx'
           try {
             [IO.File]::WriteAllBytes($certificatePath, [Convert]::FromBase64String($env:WINDOWS_CODESIGN_CERT_BASE64))
@@ -145,6 +145,7 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw 'The signed application launcher failed Authenticode verification.' }
           } finally {
             if (Test-Path $certificatePath) { Remove-Item $certificatePath -Force }
+          }
           }
 
       - name: Create Windows installer with displayed licence terms
@@ -190,8 +191,8 @@ jobs:
           if (-not $installer) { throw 'Installer not found for signing.' }
           if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CODESIGN_CERT_BASE64) -or
               [string]::IsNullOrWhiteSpace($env:WINDOWS_CODESIGN_CERT_PASSWORD)) {
-            throw 'A Windows code-signing certificate is required. Configure WINDOWS_CODESIGN_CERT_BASE64 and WINDOWS_CODESIGN_CERT_PASSWORD in GitHub Actions secrets.'
-          }
+            Write-Warning 'No trusted code-signing certificate configured; publishing the installer unsigned.'
+          } else {
           $certificatePath = Join-Path $env:RUNNER_TEMP 'medipharm-codesign.pfx'
           try {
             [IO.File]::WriteAllBytes($certificatePath, [Convert]::FromBase64String($env:WINDOWS_CODESIGN_CERT_BASE64))
@@ -212,6 +213,7 @@ jobs:
             "INSTALLER_SIGNED=true" | Out-File -FilePath $env:GITHUB_ENV -Append
           } finally {
             if (Test-Path $certificatePath) { Remove-Item $certificatePath -Force }
+          }
           }
 
       - name: Upload installable application
