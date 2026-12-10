@@ -15,8 +15,8 @@ import java.sql.*;
 import java.util.*;
 
 public final class Database {
-    private static final Path DATA_DIR = resolveDataDirectory();
-    private static final Path DATABASE_FILE = DATA_DIR.resolve("Medipharm.db");
+    private static volatile Path DATA_DIR = resolveDataDirectory();
+    private static volatile Path DATABASE_FILE = DATA_DIR.resolve("Medipharm.db");
     private static volatile SelektDataSource dataSource;
     private static volatile char[] encryptionKey;
 
@@ -28,6 +28,18 @@ public final class Database {
                 : Path.of(configured.trim()).toAbsolutePath().normalize();
     }
     private Database() {}
+
+    private static synchronized void refreshDataDirectory() throws SQLException {
+        Path resolved = resolveDataDirectory();
+        if (!resolved.equals(DATA_DIR)) {
+            closeDataSource();
+            DATA_DIR = resolved;
+            DATABASE_FILE = resolved.resolve("Medipharm.db");
+            if (encryptionKey != null) Arrays.fill(encryptionKey, '\\0');
+            encryptionKey = null;
+        }
+    }
+
     private static synchronized char[] getEncryptionKey() throws SQLException {
         if (encryptionKey == null) encryptionKey = DatabaseKeyStore.loadOrCreate(DATABASE_FILE);
         return encryptionKey;
@@ -56,6 +68,7 @@ public final class Database {
     }
 
     private static synchronized SelektDataSource getDataSource() throws SQLException {
+        refreshDataDirectory();
         if (dataSource == null || dataSource.isClosed()) {
             try {
                 Files.createDirectories(DATA_DIR);
@@ -239,6 +252,7 @@ public final class Database {
     }
 
     public static void initialize() throws SQLException {
+        refreshDataDirectory();
         ensureEncryptedDatabase();
         try(Connection c=getConnection();Statement s=c.createStatement()){
             // WAL is persistent in the database file. Configure it once at startup,
