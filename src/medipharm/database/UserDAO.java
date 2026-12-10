@@ -129,21 +129,25 @@ public final class UserDAO {
     }
 
     private static void recordFailure(Connection c, String key) throws SQLException {
-        // Increment and apply the threshold in one SQLite statement. This avoids
-        // lost updates when two login attempts arrive concurrently.
+        // Keep the increment and threshold update in the caller's transaction.
+        // Separating them avoids relying on SQLite's evaluation order for multiple
+        // assignments in an UPSERT's DO UPDATE clause.
         String now = Instant.now().toString();
         String lockedUntil = Instant.now().plusSeconds(LOCKOUT_MINUTES * 60).toString();
-        try (PreparedStatement p = c.prepareStatement(
+        try (PreparedStatement increment = c.prepareStatement(
                 "INSERT INTO login_attempts(username_key,failed_attempts,locked_until,last_attempt_at) "
                         + "VALUES(?,1,NULL,?) ON CONFLICT(username_key) DO UPDATE SET "
-                        + "failed_attempts=login_attempts.failed_attempts+1,"
-                        + "locked_until=CASE WHEN login_attempts.failed_attempts+1>=? "
-                        + "THEN ? ELSE NULL END,last_attempt_at=excluded.last_attempt_at")) {
-            p.setString(1, key);
-            p.setString(2, now);
-            p.setInt(3, MAX_FAILED_ATTEMPTS);
-            p.setString(4, lockedUntil);
-            p.executeUpdate();
+                        + "failed_attempts=failed_attempts+1,locked_until=NULL,last_attempt_at=excluded.last_attempt_at")) {
+            increment.setString(1, key);
+            increment.setString(2, now);
+            increment.executeUpdate();
+        }
+        try (PreparedStatement applyLockout = c.prepareStatement(
+                "UPDATE login_attempts SET locked_until=? WHERE username_key=? AND failed_attempts>=?")) {
+            applyLockout.setString(1, lockedUntil);
+            applyLockout.setString(2, key);
+            applyLockout.setInt(3, MAX_FAILED_ATTEMPTS);
+            applyLockout.executeUpdate();
         }
     }
 
