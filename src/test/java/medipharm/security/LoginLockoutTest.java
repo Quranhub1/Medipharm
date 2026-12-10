@@ -4,6 +4,7 @@ import medipharm.config.Database;
 import medipharm.database.UserDAO;
 import medipharm.database.MedicineDAO;
 import medipharm.models.Medicine;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -22,6 +23,11 @@ class LoginLockoutTest {
     static void initializeIsolatedDatabase() throws SQLException {
         System.setProperty("medipharm.dataDir", dataDirectory.toString());
         Database.initialize();
+    }
+
+    @AfterAll
+    static void closeDatabase() throws SQLException {
+        Database.shutdown();
     }
 
     @Test
