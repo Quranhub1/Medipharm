@@ -147,8 +147,8 @@ public final class Database {
             try (Connection connection = plaintextSource.getConnection();
                  Statement statement = connection.createStatement()) {
                 statement.execute("PRAGMA wal_checkpoint(TRUNCATE)");
-                exportDatabase(connection, encryptedTemporary, "encrypted_migration", key);
-                exportDatabase(connection, encryptedSafetyCopy, "encrypted_safety", key);
+                exportDatabase(connection, encryptedTemporary, "enc", key);
+                exportDatabase(connection, encryptedSafetyCopy, "safe", key);
                 statement.execute("PRAGMA wal_checkpoint(TRUNCATE)");
             }
         } catch (SQLException | IOException failure) {
@@ -396,7 +396,7 @@ public final class Database {
                 convertedLegacyBackup = DATA_DIR.resolve("Medipharm-legacy-restore-" + UUID.randomUUID() + ".tmp");
                 SelektDataSource plaintextBackup = createDataSource(backup, null);
                 try (Connection connection = plaintextBackup.getConnection()) {
-                    exportDatabase(connection, convertedLegacyBackup, "encrypted_legacy_restore", key);
+                    exportDatabase(connection, convertedLegacyBackup, "enc", key);
                 } finally {
                     plaintextBackup.close();
                 }
@@ -479,7 +479,7 @@ public final class Database {
         char[] key = getEncryptionKey().clone();
         try {
             try (Connection connection = getConnection()) {
-                exportDatabase(connection, target, "encrypted_backup", key);
+                exportDatabase(connection, target, "bak", key);
             }
             validateEncryptedDatabase(target, key);
             validateMedipharmDatabase(target, key);
