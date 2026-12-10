@@ -47,7 +47,7 @@ public class Main extends Application {
     @Override
     public void stop() {
         try {
-            Database.checkpoint();
+            Database.shutdown();
         } catch (Exception error) {
             AppLogger.error("Checkpoint SQLite database during shutdown", error);
         }
