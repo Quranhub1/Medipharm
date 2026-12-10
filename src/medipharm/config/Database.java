@@ -228,7 +228,20 @@ public final class Database {
         try (Statement statement = source.createStatement()) {
             statement.execute("ATTACH DATABASE '" + escapedPath + "' AS " + alias + " KEY " + keyLiteral);
             attached = true;
-            try (ResultSet exported = statement.executeQuery("SELECT sqlcipher_export('" + alias + "')")) {
+            boolean attachedDatabaseVisible = false;
+            try (ResultSet databases = statement.executeQuery("PRAGMA database_list")) {
+                while (databases.next()) {
+                    if (alias.equalsIgnoreCase(databases.getString("name"))) {
+                        attachedDatabaseVisible = true;
+                        break;
+                    }
+                }
+            }
+            if (!attachedDatabaseVisible) {
+                throw new SQLException("SQLCipher ATTACH did not retain the target database on the active connection.");
+            }
+            try (ResultSet exported = statement.executeQuery(
+                    "SELECT sqlcipher_export('" + alias + "','main')")) {
                 if (!exported.next()) throw new SQLException("SQLCipher did not complete the database export.");
             }
             statement.execute("DETACH DATABASE " + alias);
