@@ -24,16 +24,6 @@ jobs:
           java-version: '21'
           cache: maven
 
-      - name: Inspect bundled SQLCipher native resources
-        shell: pwsh
-        run: |
-          mvn --batch-mode --no-transfer-progress dependency:copy-dependencies -DincludeArtifactIds=selekt-sqlite3-sqlcipher -DoutputDirectory=target/native-inspect
-          Get-ChildItem target/native-inspect | Format-Table Name, Length
-          Get-ChildItem target/native-inspect -Filter *.jar | ForEach-Object {
-            Write-Host "Native entries in $($_.Name)"
-            jar tf $_.FullName | Select-String 'jni/.*(dll|so|dylib)'
-          }
-
       - name: Run Windows database encryption and application tests
         shell: pwsh
         run: |
