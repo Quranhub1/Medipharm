@@ -12,12 +12,14 @@ import medipharm.models.User;
 import medipharm.services.PharmacyBrandingService;
 import medipharm.util.AppLogger;
 import medipharm.util.AppVersion;
+import medipharm.security.IdleSessionManager;
 
 public class DashboardController {
     @FXML private StackPane centerPane;
     @FXML private Label pharmacyNameLabel, pharmacyMottoLabel, pharmacyFooterNameLabel, appVersionLabel;
     @FXML private ImageView brandIcon;
     private User currentUser;
+    private final IdleSessionManager idleSessionManager = new IdleSessionManager();
 
     @FXML public void initialize() {
         appVersionLabel.setText("Version " + AppVersion.getVersion());
@@ -40,7 +42,31 @@ public class DashboardController {
         }
         loadScreen("Overview.fxml");
     }
-    public void setUser(User user){currentUser=user;NotificationDialog.success("Welcome, "+user.username+" ("+user.role+").","Login successful");if(user.mustChangePassword)loadChangePasswordScreen();else loadScreen("Overview.fxml");}
+    public void setUser(User user){
+        currentUser=user;
+        idleSessionManager.start(centerPane.getScene(), this::lockIdleSession);
+        NotificationDialog.success("Welcome, "+user.username+" ("+user.role+").","Login successful");
+        if(user.mustChangePassword)loadChangePasswordScreen();else loadScreen("Overview.fxml");
+    }
+
+    private void lockIdleSession() {
+        if (currentUser == null) return;
+        currentUser = null;
+        try {
+            FXMLLoader loader = new FXMLLoader(getClass().getResource("/views/Login.fxml"));
+            Parent root = loader.load();
+            javafx.stage.Stage stage = (javafx.stage.Stage) centerPane.getScene().getWindow();
+            stage.setScene(new javafx.scene.Scene(root, 1180, 760));
+            stage.setMaximized(true);
+            stage.setTitle(PharmacyBrandingService.getBranding().pharmacyName());
+            NotificationDialog.warning("Your session was locked after 1 hour of inactivity. Sign in again to continue.",
+                    "Session locked");
+        } catch (Exception e) {
+            AppLogger.error("Lock inactive MEDIPHARM session", e);
+            NotificationDialog.error("The inactive session could not return to the sign-in screen. Close and reopen MEDIPHARM.",
+                    "Session lock failed");
+        }
+    }
     @FXML private void handleOverview(){loadScreen("Overview.fxml");}
     @FXML private void handlePOS(){loadScreen("POS.fxml");}
     @FXML private void handleInventory(){loadScreen("Inventory.fxml");}
@@ -56,7 +82,7 @@ public class DashboardController {
     @FXML private void handlePharmacySettings(){if(!hasRole("ADMIN")){deny();return;}loadScreen("PharmacySettings.fxml");}
     private boolean hasRole(String... roles){if(currentUser==null)return false;for(String role:roles)if(role.equalsIgnoreCase(currentUser.role))return true;return false;}
     private void deny(){NotificationDialog.warning("Your account does not have permission to open this module.", "Access restricted");}
-    @FXML private void handleLogout(){try{FXMLLoader loader=new FXMLLoader(getClass().getResource("/views/Login.fxml"));Parent root=loader.load();javafx.stage.Stage stage=(javafx.stage.Stage)centerPane.getScene().getWindow();stage.setScene(new javafx.scene.Scene(root,1180,760));stage.setMaximized(true);stage.setTitle(PharmacyBrandingService.getBranding().pharmacyName());currentUser=null;}catch(Exception e){AppLogger.error("Logout / return to login screen",e);NotificationDialog.error("The requested screen could not be opened. Please try again.", "Operation failed");}}
+    @FXML private void handleLogout(){idleSessionManager.close();try{FXMLLoader loader=new FXMLLoader(getClass().getResource("/views/Login.fxml"));Parent root=loader.load();javafx.stage.Stage stage=(javafx.stage.Stage)centerPane.getScene().getWindow();stage.setScene(new javafx.scene.Scene(root,1180,760));stage.setMaximized(true);stage.setTitle(PharmacyBrandingService.getBranding().pharmacyName());currentUser=null;}catch(Exception e){AppLogger.error("Logout / return to login screen",e);NotificationDialog.error("The requested screen could not be opened. Please try again.", "Operation failed");}}
     private void refreshBranding(){
         try {
             var branding = PharmacyBrandingService.getBranding();
