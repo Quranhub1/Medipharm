@@ -24,11 +24,12 @@ public class DashboardController {
     @FXML public void initialize() {
         appVersionLabel.setText("Version " + AppVersion.getVersion());
         try {
-            Image configuredLogo = PharmacyBrandingService.loadLogoImage();
-            if (configuredLogo != null) brandIcon.setImage(configuredLogo);
-            else {
-                var iconUrl = getClass().getResource("/assets/medipharm-icon.png");
-                if (iconUrl != null) brandIcon.setImage(new Image(iconUrl.toExternalForm(), true));
+            var iconUrl = getClass().getResource("/assets/medipharm-icon.png");
+            if (iconUrl != null) {
+                brandIcon.setImage(new Image(iconUrl.toExternalForm(), true));
+            } else {
+                Image configuredLogo = PharmacyBrandingService.loadLogoImage();
+                if (configuredLogo != null) brandIcon.setImage(configuredLogo);
             }
             var branding = PharmacyBrandingService.getBranding();
             pharmacyNameLabel.setText(branding.pharmacyName());
@@ -56,8 +57,6 @@ public class DashboardController {
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/views/Login.fxml"));
             Parent root = loader.load();
             javafx.stage.Stage stage = (javafx.stage.Stage) centerPane.getScene().getWindow();
-            // Close modal dialogs and auxiliary windows before showing the lock screen.
-            // Otherwise a stale modal dialog could remain above the sign-in scene.
             for (javafx.stage.Window window : java.util.List.copyOf(javafx.stage.Window.getWindows())) {
                 if (window != stage) window.hide();
             }
@@ -95,7 +94,7 @@ public class DashboardController {
             pharmacyMottoLabel.setText(branding.motto());
             pharmacyFooterNameLabel.setText(branding.pharmacyName());
             Image logo = PharmacyBrandingService.loadLogoImage();
-            if (logo != null) brandIcon.setImage(logo);
+            if (logo != null && brandIcon.getImage() == null) brandIcon.setImage(logo);
         } catch (Exception e) {
             AppLogger.error("Refresh pharmacy branding", e);
         }
