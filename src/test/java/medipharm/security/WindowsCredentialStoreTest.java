@@ -18,7 +18,8 @@ class WindowsCredentialStoreTest {
         String account = "sqlcipher-key-test";
         String secret = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
-        try (Keyring keyring = Keyring.create(KeyringStorageType.WINDOWS_CREDENTIAL_STORE)) {
+        try (Keyring keyring = Keyring.create()) {
+            assertEquals(KeyringStorageType.WINDOWS_CREDENTIAL_STORE, keyring.getKeyringStorageType());
             try {
                 keyring.setPassword(service, account, secret);
                 assertEquals(secret, keyring.getPassword(service, account));
