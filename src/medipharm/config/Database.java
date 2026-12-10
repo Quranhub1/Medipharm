@@ -35,7 +35,7 @@ public final class Database {
             closeDataSource();
             DATA_DIR = resolved;
             DATABASE_FILE = resolved.resolve("Medipharm.db");
-            if (encryptionKey != null) Arrays.fill(encryptionKey, '\\0');
+            if (encryptionKey != null) Arrays.fill(encryptionKey, '\0');
             encryptionKey = null;
         }
     }
@@ -108,7 +108,7 @@ public final class Database {
         } finally {
             closeDataSource();
             synchronized (Database.class) {
-                if (encryptionKey != null) Arrays.fill(encryptionKey, '\\0');
+            if (encryptionKey != null) Arrays.fill(encryptionKey, '\0');
                 encryptionKey = null;
             }
         }
