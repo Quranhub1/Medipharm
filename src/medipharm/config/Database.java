@@ -45,7 +45,7 @@ public final class Database {
                 try {
                     created.setEncryption(new EncryptionKeySource.Literal(keyCopy));
                 } finally {
-                    Arrays.fill(keyCopy, '\\0');
+                    Arrays.fill(keyCopy, '\0');
                 }
             }
             return created;
@@ -118,7 +118,7 @@ public final class Database {
         } catch (IOException error) {
             throw new SQLException("Could not safely inspect or migrate the MEDIPHARM database.", error);
         } finally {
-            Arrays.fill(key, '\\0');
+            Arrays.fill(key, '\0');
         }
     }
 
@@ -208,7 +208,7 @@ public final class Database {
 
         String escapedPath = target.toString().replace("'", "''");
         String rawKeyHex = new String(key, 2, key.length - 2);
-        String keyLiteral = "\\"x'" + rawKeyHex + "'\\"";
+        String keyLiteral = "\"x'" + rawKeyHex + "'\"";
         try (Statement statement = source.createStatement()) {
             statement.execute("ATTACH DATABASE '" + escapedPath + "' AS " + alias + " KEY " + keyLiteral);
             try {
