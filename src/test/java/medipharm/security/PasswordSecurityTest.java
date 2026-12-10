@@ -97,7 +97,7 @@ class PasswordSecurityTest {
                      "SELECT version,COUNT(*) OVER() AS version_count FROM schema_version ORDER BY version DESC LIMIT 1")) {
             assertTrue(result.next(), "A successful initialization must record its schema version.");
             assertEquals(2, result.getInt("version"), "All registered sequential migrations must be applied.");
-            assertEquals(1, result.getInt("version_count"), "A fresh database must not duplicate schema versions.");
+            assertEquals(2, result.getInt("version_count"), "A fresh database must record versions 1 and 2 exactly once.");
         }
         Database.initialize();
         try (Connection connection = Database.getConnection();
