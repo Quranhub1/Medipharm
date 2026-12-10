@@ -9,6 +9,8 @@
     <dependency><groupId>org.bouncycastle</groupId><artifactId>bcprov-jdk18on</artifactId><version>1.80</version></dependency>
     <!-- SQLCipher Community Edition through Bloomberg Selekt JDBC (Java 11+, Windows/Linux/macOS natives). -->
     <dependency><groupId>com.bloomberg.selekt</groupId><artifactId>selekt-jdbc</artifactId><version>1.7.6</version></dependency>
+    <!-- Unclassified uber-JAR bundles SQLCipher native binaries for Windows, Linux, and macOS. -->
+    <dependency><groupId>com.bloomberg.selekt</groupId><artifactId>selekt-sqlite3-sqlcipher</artifactId><version>1.7.6</version></dependency>
     <!-- Public native API used for single-handle SQLCipher export/migration. -->
     <dependency><groupId>com.bloomberg.selekt</groupId><artifactId>selekt-java</artifactId><version>1.7.6</version></dependency>
     <dependency><groupId>com.bloomberg.selekt</groupId><artifactId>selekt-sqlite3-classes</artifactId><version>1.7.6</version></dependency>
