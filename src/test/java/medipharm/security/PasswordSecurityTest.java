@@ -35,6 +35,7 @@ class PasswordSecurityTest {
 
     @AfterAll
     static void restoreHome() throws Exception {
+        Database.shutdown();
         if (previousHome != null) System.setProperty("user.home", previousHome);
         if (testHome != null) {
             try (var paths = Files.walk(testHome)) {
