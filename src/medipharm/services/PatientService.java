@@ -29,6 +29,15 @@ public final class PatientService {
         return PatientDAO.searchPage(query, pageSize, offset);
     }
 
+    /** Paged, immutable patient-list projection for JavaFX table consumers. */
+    public static List<medipharm.models.view.PatientView> searchPageViews(String query, int pageSize, long offset)
+            throws SQLException {
+        return PatientDAO.searchPage(query, pageSize, offset).stream()
+                .map(patient -> new medipharm.models.view.PatientView(patient.getId(), patient.getPatientNumber(),
+                        patient.getFullName(), patient.getPhone(), patient.getAge(), patient.getSex()))
+                .toList();
+    }
+
     public static long countMatching(String query) throws SQLException {
         return PatientDAO.countMatching(query);
     }
