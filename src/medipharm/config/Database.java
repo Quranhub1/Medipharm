@@ -226,7 +226,10 @@ public final class Database {
         boolean attached = false;
         if (restoreAutoCommit) source.setAutoCommit(false);
         try (Statement statement = source.createStatement()) {
-            statement.execute("ATTACH DATABASE '" + escapedPath + "' AS " + alias + " KEY " + keyLiteral);
+            try (ResultSet attachResult = statement.executeQuery(
+                    "ATTACH DATABASE '" + escapedPath + "' AS " + alias + " KEY " + keyLiteral)) {
+                while (attachResult.next()) { /* ATTACH has no result rows; execute it in the JDBC session. */ }
+            }
             attached = true;
             boolean attachedDatabaseVisible = false;
             try (ResultSet databases = statement.executeQuery("PRAGMA database_list")) {
@@ -244,7 +247,9 @@ public final class Database {
                     "SELECT sqlcipher_export('" + alias + "','main')")) {
                 if (!exported.next()) throw new SQLException("SQLCipher did not complete the database export.");
             }
-            statement.execute("DETACH DATABASE " + alias);
+            try (ResultSet detachResult = statement.executeQuery("DETACH DATABASE " + alias)) {
+                while (detachResult.next()) { /* DETACH has no result rows. */ }
+            }
             attached = false;
             source.commit();
         } catch (SQLException | RuntimeException failure) {
@@ -253,7 +258,9 @@ public final class Database {
         } finally {
             if (attached) {
                 try (Statement detach = source.createStatement()) {
-                    detach.execute("DETACH DATABASE " + alias);
+                    try (ResultSet detached = detach.executeQuery("DETACH DATABASE " + alias)) {
+                        while (detached.next()) { /* DETACH has no result rows. */ }
+                    }
                 } catch (SQLException ignored) { }
             }
             if (restoreAutoCommit) source.setAutoCommit(true);
