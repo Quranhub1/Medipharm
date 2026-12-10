@@ -101,6 +101,143 @@ public final class Database {
         }
     }
 
+    /**
+     * Converts a legacy plaintext SQLite file before any application DAO can open it.
+     * The original remains untouched until encrypted output and an encrypted safety
+     * copy both pass SQLCipher integrity validation.
+     */
+    private static void ensureEncryptedDatabase() throws SQLException {
+        char[] key = getEncryptionKey().clone();
+        try {
+            if (!Files.exists(DATABASE_FILE)) return;
+            if (DatabaseKeyStore.isPlaintextDatabase(DATABASE_FILE)) {
+                migratePlaintextDatabase(key);
+            } else {
+                validateEncryptedDatabase(DATABASE_FILE, key);
+            }
+        } catch (IOException error) {
+            throw new SQLException("Could not safely inspect or migrate the MEDIPHARM database.", error);
+        } finally {
+            Arrays.fill(key, '\\0');
+        }
+    }
+
+    private static void migratePlaintextDatabase(char[] key) throws SQLException, IOException {
+        Files.createDirectories(DATA_DIR);
+        closeDataSource();
+
+        Path encryptedTemporary = DATA_DIR.resolve("Medipharm-encrypted-" + UUID.randomUUID() + ".tmp");
+        Path encryptedSafetyCopy = DATA_DIR.resolve("Medipharm-before-encryption-" + UUID.randomUUID() + ".db");
+        SelektDataSource plaintextSource = createDataSource(DATABASE_FILE, null);
+        boolean safetyCopyValidated = false;
+        try {
+            try (Connection connection = plaintextSource.getConnection();
+                 Statement statement = connection.createStatement()) {
+                statement.execute("PRAGMA wal_checkpoint(TRUNCATE)");
+                exportDatabase(connection, encryptedTemporary, "encrypted_migration", key);
+                exportDatabase(connection, encryptedSafetyCopy, "encrypted_safety", key);
+                statement.execute("PRAGMA wal_checkpoint(TRUNCATE)");
+            }
+        } catch (SQLException | IOException failure) {
+            Files.deleteIfExists(encryptedTemporary);
+            Files.deleteIfExists(encryptedSafetyCopy);
+            throw failure;
+        } finally {
+            plaintextSource.close();
+        }
+
+        try {
+            validateEncryptedDatabase(encryptedTemporary, key);
+            validateEncryptedDatabase(encryptedSafetyCopy, key);
+            safetyCopyValidated = true;
+
+            closeDataSource();
+            deleteDatabaseSidecars();
+            moveDatabaseFile(encryptedTemporary, DATABASE_FILE);
+            validateEncryptedDatabase(DATABASE_FILE, key);
+        } catch (SQLException | IOException failure) {
+            Files.deleteIfExists(encryptedTemporary);
+            if (safetyCopyValidated && Files.isRegularFile(encryptedSafetyCopy)) {
+                try {
+                    closeDataSource();
+                    Path rollback = DATA_DIR.resolve("Medipharm-encryption-rollback-" + UUID.randomUUID() + ".tmp");
+                    Files.copy(encryptedSafetyCopy, rollback, StandardCopyOption.REPLACE_EXISTING);
+                    deleteDatabaseSidecars();
+                    moveDatabaseFile(rollback, DATABASE_FILE);
+                    validateEncryptedDatabase(DATABASE_FILE, key);
+                } catch (Exception rollbackFailure) {
+                    failure.addSuppressed(rollbackFailure);
+                }
+            } else {
+                Files.deleteIfExists(encryptedSafetyCopy);
+            }
+            throw failure;
+        }
+    }
+
+    private static void validateEncryptedDatabase(Path file, char[] key) throws SQLException, IOException {
+        if (!Files.isRegularFile(file) || DatabaseKeyStore.isPlaintextDatabase(file)) {
+            throw new SQLException("The database encryption check failed: the file is missing or still has a plaintext SQLite header.");
+        }
+        SelektDataSource candidate = createDataSource(file, key);
+        try {
+            try (Connection connection = candidate.getConnection();
+                 Statement statement = connection.createStatement()) {
+                try (ResultSet cipher = statement.executeQuery("PRAGMA cipher_version")) {
+                    if (!cipher.next() || cipher.getString(1) == null || cipher.getString(1).isBlank()) {
+                        throw new SQLException("The SQLCipher engine did not confirm an encrypted database connection.");
+                    }
+                }
+                try (ResultSet integrity = statement.executeQuery("PRAGMA integrity_check")) {
+                    if (!integrity.next() || !"ok".equalsIgnoreCase(integrity.getString(1))) {
+                        throw new SQLException("The encrypted database failed its integrity check.");
+                    }
+                }
+            }
+        } finally {
+            candidate.close();
+        }
+    }
+
+    private static void exportDatabase(Connection source, Path destination, String alias, char[] key)
+            throws SQLException, IOException {
+        Path target = destination.toAbsolutePath().normalize();
+        if (Files.exists(target)) throw new FileAlreadyExistsException(target.toString());
+        Path parent = target.getParent();
+        if (parent != null) Files.createDirectories(parent);
+
+        String escapedPath = target.toString().replace("'", "''");
+        String rawKeyHex = new String(key, 2, key.length - 2);
+        String keyLiteral = "\\"x'" + rawKeyHex + "'\\"";
+        try (Statement statement = source.createStatement()) {
+            statement.execute("ATTACH DATABASE '" + escapedPath + "' AS " + alias + " KEY " + keyLiteral);
+            try {
+                try (ResultSet exported = statement.executeQuery("SELECT sqlcipher_export('" + alias + "')")) {
+                    if (!exported.next()) throw new SQLException("SQLCipher did not complete the database export.");
+                }
+            } finally {
+                try { statement.execute("DETACH DATABASE " + alias); }
+                catch (SQLException detachFailure) {
+                    // Closing the source connection also detaches the database. Preserve the export error.
+                }
+            }
+        }
+    }
+
+    private static void deleteDatabaseSidecars() throws IOException {
+        Files.deleteIfExists(DATABASE_FILE.resolveSibling(DATABASE_FILE.getFileName() + "-wal"));
+        Files.deleteIfExists(DATABASE_FILE.resolveSibling(DATABASE_FILE.getFileName() + "-shm"));
+        Files.deleteIfExists(DATABASE_FILE.resolveSibling(DATABASE_FILE.getFileName() + "-journal"));
+    }
+
+    private static void moveDatabaseFile(Path source, Path destination) throws IOException {
+        try {
+            Files.move(source, destination, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (AtomicMoveNotSupportedException unsupported) {
+            Files.move(source, destination, StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
     public static void initialize() throws SQLException {
         ensureEncryptedDatabase();
         try(Connection c=getConnection();Statement s=c.createStatement()){
