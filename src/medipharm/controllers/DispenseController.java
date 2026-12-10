@@ -137,7 +137,7 @@ public class DispenseController implements UserAwareController {
             DispensableMedicine medicine = medicineBox.getValue();
             if (medicine == null) throw new IllegalArgumentException("Select an available medicine.");
             Patient patient = patientBox.getValue();
-            DispensingService.FefoDispenseResult result;
+            medipharm.services.ServiceResult<DispensingService.FefoDispenseResult> operation;
             if (registerNewPatientCheckBox.isSelected()) {
                 String ageText = newPatientAgeField.getText();
                 Integer age = null;
@@ -150,13 +150,23 @@ public class DispenseController implements UserAwareController {
                 int quantity;
                 try { quantity = Integer.parseInt(quantityField.getText() == null ? "" : quantityField.getText().trim()); }
                 catch (NumberFormatException invalid) { throw new IllegalArgumentException("Quantity must be a whole number greater than zero."); }
-                result = DispensingService.registerAndDispenseFEFO(newPatient, medicine.id(),
+                operation = DispensingService.registerAndDispenseFEFOResult(newPatient, medicine.id(),
                         quantity, user.username, null, null);
             } else {
-                result = DispensingService.dispenseFEFOFromForm(medicine.id(),
+                operation = DispensingService.dispenseFEFOFromFormResult(medicine.id(),
                         patient == null ? null : patient.getId(), quantityField.getText(),
                         user.username, null, null);
             }
+            if (!operation.isSuccess()) {
+                statusLabel.setText(operation.message());
+                if (operation.errorKind() == medipharm.services.ServiceResult.ErrorKind.VALIDATION) {
+                    NotificationDialog.warning(operation.message(), "Check dispensing details");
+                } else {
+                    NotificationDialog.error(operation.message(), "Dispensing failed");
+                }
+                return;
+            }
+            DispensingService.FefoDispenseResult result = operation.value();
             String transactionList = result.transactionIds().stream()
                     .map(id -> "#" + id).collect(java.util.stream.Collectors.joining(", "));
             String allocationSummary = String.join("; ", result.allocations());
