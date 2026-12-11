@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?><?import javafx.scene.layout.*?>
+<BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="medipharm.controllers.ExpensesController">
+ <top><VBox spacing="10" style="-fx-padding:14;">
+  <Label text="PHARMACY EXPENSES" maxWidth="Infinity" alignment="CENTER" style="-fx-font-size:22px;-fx-font-weight:bold;"/>
+  <GridPane hgap="8" vgap="8">
+   <Label text="Payment date" GridPane.rowIndex="0" GridPane.columnIndex="0"/><DatePicker fx:id="expenseDatePicker" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+   <Label text="Category" GridPane.rowIndex="0" GridPane.columnIndex="2"/><ComboBox fx:id="categoryCombo" promptText="Select expense category" maxWidth="Infinity" GridPane.rowIndex="0" GridPane.columnIndex="3"/>
+   <Label text="Subcategory" GridPane.rowIndex="1" GridPane.columnIndex="0"/><ComboBox fx:id="subcategoryCombo" promptText="Optional details" maxWidth="Infinity" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+   <Label text="Amount" GridPane.rowIndex="1" GridPane.columnIndex="2"/><TextField fx:id="amountField" promptText="Amount in UGX" GridPane.rowIndex="1" GridPane.columnIndex="3"/>
+   <Label text="Description" GridPane.rowIndex="2" GridPane.columnIndex="0"/><TextField fx:id="descriptionField" promptText="What was paid for?" maxWidth="Infinity" GridPane.columnIndex="1" GridPane.rowIndex="2" GridPane.columnSpan="3"/>
+   <Label text="Paid to / staff" GridPane.rowIndex="3" GridPane.columnIndex="0"/><TextField fx:id="payeeField" promptText="Recipient or staff member" GridPane.rowIndex="3" GridPane.columnIndex="1"/>
+   <Label text="Receipt / reference" GridPane.rowIndex="3" GridPane.columnIndex="2"/><TextField fx:id="referenceField" promptText="Receipt, URA or transaction reference" GridPane.rowIndex="3" GridPane.columnIndex="3"/>
+  </GridPane>
+  <HBox spacing="8"><Button fx:id="recordButton" text="RECORD EXPENSE" onAction="#handleRecord"/><Label fx:id="statusLabel" wrapText="true" HBox.hgrow="ALWAYS"/></HBox>
+  <Separator/>
+  <HBox spacing="8" alignment="CENTER_LEFT"><Label text="From"/><DatePicker fx:id="fromDatePicker"/><Label text="To"/><DatePicker fx:id="toDatePicker"/><Button text="REFRESH REGISTER" onAction="#handleRefresh"/><Region HBox.hgrow="ALWAYS"/><Label fx:id="totalLabel" text="Total expenses: 0.00" style="-fx-font-size:15px;-fx-font-weight:bold;"/></HBox>
+ </VBox></top>
+ <center><TableView fx:id="expensesTable"><columns>
+  <TableColumn fx:id="dateColumn" text="Payment date" prefWidth="105"/><TableColumn fx:id="categoryColumn" text="Category" prefWidth="135"/>
+  <TableColumn fx:id="subcategoryColumn" text="Subcategory" prefWidth="120"/><TableColumn fx:id="descriptionColumn" text="Description" prefWidth="200"/>
+  <TableColumn fx:id="payeeColumn" text="Paid to" prefWidth="130"/><TableColumn fx:id="referenceColumn" text="Reference" prefWidth="130"/>
+  <TableColumn fx:id="amountColumn" text="Amount (UGX)" prefWidth="120"/><TableColumn fx:id="recordedByColumn" text="Recorded by" prefWidth="110"/>
+ </columns></TableView></center>
+</BorderPane>
